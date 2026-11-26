@@ -27,10 +27,10 @@ it("cambia la contraseña de forma atómica en SQLite en archivo", async () => {
         const { database: connection, close } = open();
         return { database: gate(connection), close };
       },
-      (enabled) =>
+      (enabled, event = "password_changed") =>
         client.execute(
           enabled
-            ? "CREATE TRIGGER reject_password_change BEFORE INSERT ON audit_log_system WHEN NEW.event='password_changed' BEGIN SELECT RAISE(ABORT, 'fixture'); END"
+            ? `CREATE TRIGGER reject_password_change BEFORE INSERT ON audit_log_system WHEN NEW.event='${event}' BEGIN SELECT RAISE(ABORT, 'fixture'); END`
             : "DROP TRIGGER reject_password_change",
         ),
     );

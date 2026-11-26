@@ -1,13 +1,20 @@
 """Run against a generated Auth backend with its dependencies installed.
 
 Usage: python3 scripts/test-bootstrap-tty.py BACKEND sqlite|postgres
+       python3 scripts/test-bootstrap-tty.py FRESH_BACKEND sqlite setup
+       python3 scripts/test-bootstrap-tty.py FRONTEND frontend presentation
+Setup mode installs dependencies and creates .env and the SQLite database.
 Requires a POSIX pseudo-terminal. With no fixture URL, PostgreSQL mode only
 exercises rejected configuration. Use the bootstrap-tty mode of
 test-postgres-audit-privileges.sh for successful PostgreSQL bootstrap.
 """
+import fcntl
 import os
 import pty
+import re
 import select
+import signal
+import struct
 import subprocess
 import sys
 import tempfile
@@ -21,10 +28,14 @@ SECRET = b" test-only-PHRASE-94! "
 OTHER = b"test-only-PHRASE-94!"
 URL_SECRET = "test-only-connection-secret"
 EMAIL = b"initial@example.test\r"
+EMAIL_PROMPT = "Correo electrónico: ".encode()
+HIDDEN_PROMPT = b"      > "
+SGR = re.compile(rb"\x1b\[[0-9;]*m")
 
 
-def interactive(backend, env, steps, expected, code, command=COMMAND):
+def interactive(backend, env, steps, expected, code, command=COMMAND, columns=54):
     master, slave = pty.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, columns, 0, 0))
     original = termios.tcgetattr(slave)
     child = None
     output = bytearray()
@@ -41,10 +52,19 @@ def interactive(backend, env, steps, expected, code, command=COMMAND):
         child = subprocess.Popen(
             command, cwd=backend, env=env, stdin=slave, stdout=slave, stderr=slave,
         )
+
+        def plain_output():
+            return SGR.sub(b"", output).replace("❯".encode(), b">")
+
+        offset = 0
         for prompt, answer in steps:
-            read_until(lambda: prompt in output)
-            assert not termios.tcgetattr(slave)[3] & termios.ECHO
-            os.write(master, answer)
+            read_until(lambda: plain_output().find(prompt, offset) != -1)
+            offset = plain_output().index(prompt, offset) + len(prompt)
+            if answer is None:
+                child.send_signal(signal.SIGTERM)
+            else:
+                assert not termios.tcgetattr(slave)[3] & termios.ECHO
+                os.write(master, answer)
         read_until(lambda: expected in output)
         assert child.wait(timeout=12) == code
         while select.select([master], [], [], 0)[0]:
@@ -59,6 +79,7 @@ def interactive(backend, env, steps, expected, code, command=COMMAND):
                     sensitive.append(password.encode())
         assert not any(value in output for value in sensitive)
         assert termios.tcgetattr(slave) == original
+        return bytes(output)
     finally:
         if child is not None and child.poll() is None:
             child.kill()
@@ -66,6 +87,111 @@ def interactive(backend, env, steps, expected, code, command=COMMAND):
         termios.tcsetattr(slave, termios.TCSANOW, original)
         os.close(slave)
         os.close(master)
+
+
+def corrected_credentials():
+    return [
+        (EMAIL_PROMPT, b"bad-email\r"),
+        (EMAIL_PROMPT, EMAIL),
+        (HIDDEN_PROMPT, b"short-secret\r"),
+        (HIDDEN_PROMPT, EMAIL.upper()),
+        (HIDDEN_PROMPT, SECRET + b"\r"),
+        (HIDDEN_PROMPT, OTHER + b"\r"),
+        (HIDDEN_PROMPT, SECRET + b"\r"),
+        (HIDDEN_PROMPT, SECRET + b"\r"),
+    ]
+
+
+def assert_corrections(output):
+    assert output.count(EMAIL_PROMPT) == 2
+    assert output.count(b"Correo validado") == 1
+    assert output.count(b"Usa entre 14 y 40 caracteres.") == 1
+    assert b"Introduce un correo v" in output
+    assert b"debe tener entre 14 y 40 caracteres." in output
+    assert b"contrase\xc3\xb1a debe ser distinta de tu correo" in output
+    assert b"Las contrase\xc3\xb1as no coinciden." in output
+    assert b"short-secret" not in output and EMAIL.upper().strip() not in output
+
+
+def setup(backend, env):
+    # Usa un proyecto generado desechable SQLite con Auth, sin .env inicial.
+    location = backend / ".env"
+    assert not location.exists()
+    env.pop("DATABASE_URL", None)
+    env.pop("LOGIN_ABUSE_HMAC_KEY", None)
+    env.update(AUTH_PASSWORD_MIN_LENGTH="14", AUTH_PASSWORD_MAX_LENGTH="40")
+    output = interactive(
+        backend, env, corrected_credentials(), b"Administrador inicial creado.", 0,
+        ("npm", "run", "setup"),
+    )
+    assert_corrections(output)
+    assert len(re.findall(rb"Backend {2,}\d+\.\d s\r\n", output)) == 1
+    assert len(re.findall(rb"Migraciones {2,}Completadas\r\n", output)) == 1
+    assert output.count(b"Creado con permisos 0600") == 1
+    before = location.read_bytes()
+    key = next(
+        line.split(b"=", 1)[1] for line in before.splitlines()
+        if line.startswith(b"LOGIN_ABUSE_HMAC_KEY=")
+    )
+    assert len(key) == 64 and key not in output
+    subsequent = subprocess.run(
+        (*COMMAND, "--", "--if-needed"), cwd=backend, env=env, capture_output=True, timeout=12,
+    )
+    assert subsequent.returncode == 0 and b"ya est" in subsequent.stdout
+    assert EMAIL_PROMPT not in subsequent.stdout and location.read_bytes() == before
+    print("SQLite setup PTY: corrección, etapas únicas y .env conservado")
+
+
+def presentation(frontend, env):
+    # Fake only npm installation, to make the elapsed time and interruption deterministic.
+    with tempfile.TemporaryDirectory(prefix="brixa-setup-tty-") as directory:
+        fake = Path(directory) / "npm.mjs"
+        fake.write_text(
+            'if (process.argv.includes("install")) setTimeout(() => {'
+            'console.error("test-only-connection-secret");'
+            'process.exit(Number(process.env.INSTALL_STATUS ?? 0)); }, 420);',
+            encoding="utf8",
+        )
+        env = {
+            **env, "TERM": "xterm-256color", "COLORTERM": "truecolor",
+            "LC_ALL": "C.UTF-8", "TERM_PROGRAM": "WezTerm", "npm_execpath": str(fake),
+        }
+        env.pop("NO_COLOR", None)
+        env.pop("FORCE_COLOR", None)
+        env.pop("TMUX", None)
+        env.pop("STY", None)
+        command = ("node", "scripts/setup.mjs")
+        spinner_label = b"Instalando dependencias"
+        clear = b"\x1b[2K"
+        violet = b"\x1b[38;2;180;160;255m"
+        ready = b"Preparaci\xc3\xb3n completada"
+        success = interactive(frontend, env, [], ready, 0, command)
+        assert violet in success and success.count(spinner_label) >= 3
+        assert clear in success and "│".encode() in success and b"Siguientes pasos" in success
+        assert b"$ npm run dev" in success
+        readme = (frontend.resolve() / "README.md").as_uri().encode()
+        assert b"\x1b]8;;" + readme + b"\x1b\\README.md\x1b]8;;\x1b\\" in success
+        without_links = interactive(
+            frontend, {**env, "TERM_PROGRAM": "", "TMUX": "fixture"}, [], ready, 0, command,
+        )
+        assert b"README.md" in without_links and b"\x1b]8;" not in without_links
+        for overrides in ({"NO_COLOR": "1"}, {"TERM": "dumb"}):
+            plain = interactive(frontend, {**env, **overrides}, [], ready, 0, command)
+            assert b"\x1b" not in plain and spinner_label not in plain
+            if overrides.get("TERM") == "dumb":
+                assert b"[OK]" in plain
+        narrow = interactive(frontend, env, [], ready, 0, command, columns=30)
+        assert b"Siguientes pasos" in narrow and b"$ npm run dev" in narrow
+        assert "┌".encode() not in narrow
+        for failure_env, steps, message, code in (
+            ({**env, "INSTALL_STATUS": "31"}, [], b"fall\xc3\xb3 (c\xc3\xb3digo 31)", 1),
+            (env, [(spinner_label, None)], b"preparaci\xc3\xb3n interrumpida", 130),
+        ):
+            failure = interactive(frontend, failure_env, steps, message, code, command)
+            assert clear in failure and failure.rfind(clear) < failure.index(message)
+            assert spinner_label not in failure[failure.index(message):]
+            assert b"Preparaci\xc3\xb3n completada" not in failure
+    print("Setup PTY: color, texto plano, animación y limpieza al completar, fallar o cancelar")
 
 
 def recovery(backend, engine, env):
@@ -97,7 +223,7 @@ def recovery(backend, engine, env):
             subprocess.run(migration, cwd=backend, env=env, check=True, timeout=20)
             interactive(backend, env, prompts, failure, 1, command)
             interactive(
-                backend, env, [(b"Email: ", EMAIL), first, confirm],
+                backend, env, [(EMAIL_PROMPT, EMAIL), (HIDDEN_PROMPT, first[1]), (HIDDEN_PROMPT, confirm[1])],
                 b"Administrador inicial creado.", 0,
             )
             alternate = [(first[0], OTHER + b"\r"), (confirm[0], OTHER + b"\r")]
@@ -110,13 +236,21 @@ def main():
     env = {**os.environ}
     env.pop("MIGRATION_DATABASE_URL", None)
     env.pop("POSTGRES_PASSWORD", None)
+    if sys.argv[3:] == ["presentation"]:
+        assert engine == "frontend"
+        presentation(backend, env)
+        return
     if sys.argv[3:] == ["recover"]:
         recovery(backend, engine, env)
         return
+    if sys.argv[3:] == ["setup"]:
+        assert engine == "sqlite"
+        setup(backend, env)
+        return
     prompts = [
-        (b"Email: ", EMAIL),
-        ("Contraseña: ".encode(), SECRET + b"\r"),
-        ("Confirma la contraseña: ".encode(), SECRET + b"\r"),
+        (EMAIL_PROMPT, EMAIL),
+        (HIDDEN_PROMPT, SECRET + b"\r"),
+        (HIDDEN_PROMPT, SECRET + b"\r"),
     ]
     non_tty = subprocess.run(
         COMMAND, cwd=backend, env=env, input=EMAIL + SECRET, capture_output=True, timeout=12,
@@ -128,16 +262,16 @@ def main():
         runtime_url = env.get("DATABASE_URL")
         env["DATABASE_URL"] = f"postgres://app_exec:{URL_SECRET}@localhost:1/test"
         failure = b"No se pudo completar el bootstrap."
-        interactive(backend, env, prompts, failure, 1)
+        interactive(backend, env, [], failure, 1)
         env["MIGRATION_DATABASE_URL"] = env["DATABASE_URL"]
-        interactive(backend, env, prompts, failure, 1)
+        interactive(backend, env, [], failure, 1)
         print("PostgreSQL PTY: URL privilegiada ausente y credencial runtime rechazada")
         if fixture_url:
             assert runtime_url
             env["DATABASE_URL"] = runtime_url
             env["MIGRATION_DATABASE_URL"] = fixture_url
             interactive(backend, env, prompts, b"Administrador inicial creado.", 0)
-            interactive(backend, env, prompts, b"ya est", 1)
+            interactive(backend, env, [], b"ya est", 1)
             print("PostgreSQL PTY: alta y reintento con conexión privilegiada aislada")
         return
     assert engine == "sqlite"
@@ -151,15 +285,13 @@ def main():
         subprocess.run(migration, cwd=backend, env=env, check=True, timeout=20)
         for key in (b"\x03", b"\x04"):
             interactive(backend, env, prompts[:1] + [(prompts[1][0], key)], b"Bootstrap cancelado.", 130)
-        interactive(
-            backend, env, prompts[:2] + [(prompts[2][0], OTHER + b"\r")],
-            b"no coinciden", 1,
-        )
-        invalid = [(prompts[0][0], b"bad-email\r"), *prompts[1:]]
-        interactive(backend, env, invalid, b"Introduce un email", 1)
-        interactive(backend, env, prompts, b"Administrador inicial creado.", 0)
-        interactive(backend, env, prompts, b"ya est", 1)
-        interactive(backend, {**env, "DATABASE_URL": ":memory:"}, prompts, b"No se pudo completar", 1)
+        interactive(backend, env, prompts[:2] + [(prompts[2][0], b"\x04")], b"Bootstrap cancelado.", 130)
+        broken = interactive(backend, {**env, "DATABASE_URL": ":memory:"}, [], b"No se pudo completar", 1)
+        assert EMAIL_PROMPT not in broken
+        configured = {**env, "AUTH_PASSWORD_MIN_LENGTH": "14", "AUTH_PASSWORD_MAX_LENGTH": "40"}
+        output = interactive(backend, configured, corrected_credentials(), b"Administrador inicial creado.", 0)
+        assert_corrections(output)
+        interactive(backend, env, [], b"ya est", 1)
     print("SQLite PTY: entrada oculta, terminal restaurada, cancelación, validación, éxito y reintento")
 
 

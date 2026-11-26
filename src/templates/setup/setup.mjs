@@ -4,6 +4,7 @@ import { constants } from "node:fs";
 import { link, lstat, mkdir, open, readdir, rename, rmdir, unlink } from "node:fs/promises";
 import path from "node:path";
 import { parseEnv } from "node:util";
+import { terminalView as view } from "./setup-terminal.mjs";
 import project from "./setup.config.json" with { type: "json" };
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -160,7 +161,9 @@ async function prepareEnvironment(directory) {
   const example = parseEnv(content);
   if (project.auth && example.LOGIN_ABUSE_HMAC_KEY)
     fail("Retira LOGIN_ABUSE_HMAC_KEY de .env.example y guárdala solo en un .env privado.");
-  if (project.auth && (project.docker || process.env.LOGIN_ABUSE_HMAC_KEY === undefined))
+  const generatedKey =
+    project.auth && (project.docker || process.env.LOGIN_ABUSE_HMAC_KEY === undefined);
+  if (generatedKey)
     content = setExampleValue(content, "LOGIN_ABUSE_HMAC_KEY", randomBytes(32).toString("hex"));
   if (project.database === "postgres") {
     if (example.DATABASE_URL && !/^postgresql:\/\/app_exec:CLAVE@/.test(example.DATABASE_URL))
@@ -181,12 +184,13 @@ async function prepareEnvironment(directory) {
       fail("Revisa AUTH_PUBLIC_ORIGIN en .env.example.");
     content = setExampleValue(content, "ACTIVATION_PAGE_URL", url.origin + "/activate");
   }
-  return { content, pending: pendingValues(content, true), destination };
+  return { content, pending: pendingValues(content, true), destination, generatedKey };
 }
 
 let child;
 let childGroup;
 let stopping;
+let endProgress;
 let interrupted = false;
 
 function signalChild(signal) {
@@ -201,6 +205,7 @@ function signalChild(signal) {
 
 function stop() {
   interrupted = true;
+  endProgress?.();
   if (!child || stopping) return;
   signalChild("SIGTERM");
   stopping = setTimeout(() => signalChild("SIGKILL"), 2_000);
@@ -219,7 +224,9 @@ async function run(
   args,
   cwd,
   {
-    installing = false,
+    timed = false,
+    resultLabel = label,
+    resultStatus = "Completado",
     databaseEnv,
     tty = false,
     input,
@@ -231,13 +238,15 @@ async function run(
   } = {},
 ) {
   if (!afterInterrupt) checkInterruption(label);
-  console.log(`${label}…`);
+  const began = performance.now();
+  const clearProgress = view.progress(label, tty, interrupted);
+  endProgress = () => {
+    clearProgress();
+    endProgress = undefined;
+  };
   const env = { ...(exactEnv ?? process.env) };
   if (!exactEnv) for (const name of secretNames) delete env[name];
   Object.assign(env, databaseEnv);
-  const timer = installing
-    ? setInterval(() => console.log("  La instalación sigue en curso…"), 10_000)
-    : undefined;
   const deadline =
     timeout === undefined ? undefined : setTimeout(() => signalChild("SIGKILL"), timeout);
   const separateGroup = !windows && (!tty || command === process.execPath);
@@ -281,14 +290,16 @@ async function run(
       fail(
         `${label}: falló (código ${result.code ?? "sin salida"}). ${failureHint?.(diagnostic) ?? "Consulta el README antes de reintentar."}`,
       );
-    console.log("  OK");
+    endProgress?.();
+    const elapsed = (performance.now() - began) / 1000;
+    if (resultLabel) view.success(resultLabel, timed ? `${elapsed.toFixed(1)} s` : resultStatus);
     return output.trim();
   } finally {
+    endProgress?.();
     clearTimeout(stopping);
     stopping = undefined;
     child = undefined;
     childGroup = undefined;
-    clearInterval(timer);
     clearTimeout(deadline);
   }
 }
@@ -324,7 +335,8 @@ try { await (${check})(); } finally { await pool.end(); }`,
 }
 
 async function prepareDatabase(backend, plan) {
-  if (project.database === "none") return;
+  if (project.database === "none") return true;
+  view.section(project.database === "postgres" ? "PostgreSQL" : "SQLite");
   const directory = path.join(backend, "drizzle");
   const migrations = await statIfPresent(directory);
   if (migrations && !migrations.isDirectory())
@@ -332,8 +344,8 @@ async function prepareDatabase(backend, plan) {
   const entries = migrations ? await readdir(directory, { withFileTypes: true }) : [];
   if (!entries.some((entry) => entry.isFile() && entry.name.endsWith(".sql"))) {
     if (project.auth) fail("Faltan las migraciones incluidas de Auth en el directorio drizzle.");
-    console.log("Pendiente: define el esquema y ejecuta npm run db:generate antes de migrar.");
-    return;
+    view.warn("Pendiente: define el esquema y ejecuta npm run db:generate antes de migrar.");
+    return false;
   }
 
   const settings = parseEnv(plan.content);
@@ -344,10 +356,10 @@ async function prepareDatabase(backend, plan) {
     const migrationUrl = process.env.MIGRATION_DATABASE_URL;
     if (!runtimeUrl || !migrationUrl) {
       const missing = [!runtimeUrl && "DATABASE_URL", !migrationUrl && "MIGRATION_DATABASE_URL"];
-      console.log(
+      view.warn(
         `Migraciones pendientes: proporciona ${missing.filter(Boolean).join(" y ")} tras aprovisionar PostgreSQL.`,
       );
-      return;
+      return false;
     }
     const app = URL.parse(runtimeUrl);
     const owner = URL.parse(migrationUrl);
@@ -369,8 +381,11 @@ async function prepareDatabase(backend, plan) {
   }
   await npm("Aplicando migraciones pendientes", ["run", "--silent", "db:migrate"], backend, {
     databaseEnv: operation,
+    resultLabel: "Migraciones",
+    resultStatus: "Completadas",
   });
-  if (!project.auth) return;
+  if (!project.auth) return true;
+  view.section("Autenticación");
   if (project.database === "postgres") await checkPostgres(backend, runtime, true);
   const bootstrapEnv = { ...operation };
   for (const name of ["AUTH_PASSWORD_MIN_LENGTH", "AUTH_PASSWORD_MAX_LENGTH"]) {
@@ -381,8 +396,102 @@ async function prepareDatabase(backend, plan) {
     "Comprobando el administrador inicial",
     ["run", "--silent", "auth:bootstrap", "--", "--if-needed"],
     backend,
-    { databaseEnv: bootstrapEnv, tty: true },
+    {
+      databaseEnv: bootstrapEnv,
+      tty: true,
+      resultLabel: null,
+    },
   );
+  return true;
+}
+
+function showProject() {
+  view.heading();
+  view.rule();
+  view.text(path.basename(root).replace(/[\p{Cc}\p{Cf}]/gu, "�"));
+  view.detail(
+    [
+      project.language === "ts" ? "TypeScript" : "JavaScript",
+      project.modality !== "backend" && "React · Vite · Tailwind CSS",
+      project.modality !== "frontend" && "Express",
+      project.database === "postgres" && "PostgreSQL",
+      project.database === "sqlite" && "SQLite",
+      project.auth && "Auth",
+      project.docker && "Docker Compose",
+      project.apiDocs && "OpenAPI",
+      project.i18n && "i18n",
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  );
+}
+
+function summarize(plan, complete, docker) {
+  const settings = parseEnv(plan?.content ?? "");
+  if (project.apiDocs) {
+    view.section("Documentación de API");
+    const enabled = project.docker
+      ? (docker?.swagger ?? (settings.ENABLE_API_DOCS || "false"))
+      : (process.env.ENABLE_API_DOCS ?? settings.ENABLE_API_DOCS);
+    if (enabled === "true") view.success("Swagger UI", "Habilitado en .env o entorno");
+    else if (enabled === "false" || enabled === undefined) {
+      view.info("Swagger UI", "Deshabilitado");
+      view.detail("Para habilitarlo: ENABLE_API_DOCS=true en .env.");
+    } else {
+      view.warn("Swagger UI: revisa ENABLE_API_DOCS (true o false).");
+      complete = false;
+    }
+    if (project.auth) view.detail("El acceso requiere el administrador inicial.");
+  }
+  view.rule();
+  const next = [];
+  if (docker?.running) {
+    view.success("Servicios Docker iniciados y comprobados.");
+    if (docker.url) next.push(docker.url, "");
+    else next.push(`$ ${docker.portCommand}`);
+    next.push(`$ ${docker.command} ps`);
+  } else {
+    if (complete) {
+      view.success("Preparación completada");
+      view.text("Tu proyecto está preparado para iniciar.");
+    } else {
+      view.warn("Preparación parcial");
+      view.text("Completa los requisitos pendientes antes de iniciar.");
+    }
+    if (project.docker) {
+      const tls = project.auth && project.modality === "fullstack";
+      const command = tls
+        ? "docker compose --env-file .env -f compose.yaml -f compose.tls.yaml"
+        : "docker compose";
+      next.push(`$ ${command} ps`);
+      if (tls || !project.auth)
+        next.push("", "Tras completar los requisitos:", `$ ${command} up -d`);
+      if (tls) view.detail("Acceso HTTPS aún sin verificar.");
+    } else {
+      const fullstack = project.modality === "fullstack";
+      if (project.modality !== "frontend") {
+        if (fullstack) next.push("Terminal 1 · Backend", "$ cd backend");
+        next.push("$ npm run dev");
+        const port = process.env.PORT ?? settings.PORT ?? "3000";
+        if (/^\d{1,5}$/.test(port) && Number(port) > 0 && Number(port) <= 65535)
+          next.push(`http://localhost:${Number(port)}/health`);
+        if (project.auth && !fullstack)
+          view.detail("Auth requiere HTTPS fuera de la excepción local de desarrollo.");
+      }
+      if (project.modality !== "backend") {
+        if (fullstack) next.push("", "Terminal 2 · Frontend", "$ cd frontend");
+        next.push(`$ npm run dev${fullstack && project.auth ? " -- --strictPort" : ""}`);
+        next.push("http://localhost:5173 (puerto habitual)");
+      }
+    }
+  }
+  view.nextSteps(next);
+  view.text("");
+  view.documentation(
+    root,
+    project.modality === "frontend" ? ["README.md"] : ["README.md", "docs/deployment.md"],
+  );
+  if (!complete) view.detail("Puedes continuar sin repetir las etapas completadas.");
 }
 
 async function publish(plan, lock) {
@@ -411,9 +520,11 @@ async function publish(plan, lock) {
 }
 
 async function setup() {
+  showProject();
+  view.section("Entorno");
   const major = Number(process.versions.node.split(".")[0]);
   if (major !== 24 && major < 26) fail("Se requiere Node.js 24 o 26 en adelante.");
-  console.log("Preparación de Brixa: comprobaciones, dependencias y entorno.");
+  view.success("Node.js", `v${process.versions.node}`);
   const applications = project.modality === "fullstack" ? ["backend", "frontend"] : ["."];
   for (const directory of applications) {
     const location = path.join(root, directory);
@@ -470,40 +581,48 @@ async function setup() {
       await readFile(path.join(root, "compose.yaml"));
     } else {
       if (!process.env.npm_execpath) fail("Ejecuta el asistente con npm run setup.");
-      await run("Comprobando npm", process.execPath, [process.env.npm_execpath, "--version"], root);
+      await run(
+        "Comprobando npm",
+        process.execPath,
+        [process.env.npm_execpath, "--version"],
+        root,
+        {
+          resultLabel: "npm",
+          resultStatus: "Disponible",
+        },
+      );
     }
 
     const envLabel = path.posix.join(project.environment ?? ".", ".env");
     const plan = project.environment === null ? undefined : await prepareEnvironment(directory);
-    if (project.environment === null)
-      console.log("Entorno: omitido, la variante no requiere .env.");
-    else if (plan.previous !== undefined)
-      console.log(`Entorno: ${envLabel} reutilizado sin cambios.`);
-    else console.log(`Entorno: ${envLabel} preparado para creación.`);
+    if (project.environment === null) view.info("Configuración .env", "No requerida");
+    else if (plan.previous !== undefined) view.success(envLabel, "Reutilizado sin cambios");
 
-    if (project.docker)
-      console.log("Dependencias en el host: omitidas. Docker las instala al construir.");
+    if (project.docker) view.info("Dependencias en el host", "Las instala Docker");
     else {
+      view.section("Dependencias");
       for (const app of applications) {
+        const appName = app === "." ? project.modality : app;
         await npm(
-          `Instalando dependencias en ${app}`,
+          `Instalando dependencias en ${appName}`,
           ["install", "--loglevel=silent", "--no-audit", "--no-fund"],
           path.join(root, app),
-          { installing: true },
+          { timed: true, resultLabel: appName === "frontend" ? "Frontend" : "Backend" },
         );
       }
     }
     if (plan && plan.previous === undefined) {
       await publish(plan, lock);
       plan.previous = plan.content;
-      console.log(`Entorno: ${envLabel} creado con permisos 0600.`);
-      if (plan.pending.length) console.log(`Configuración pendiente: ${plan.pending.join(", ")}.`);
+      view.success(envLabel, "Creado con permisos 0600");
+      if (plan.generatedKey) view.success("Clave HMAC de Auth", "Generada y guardada");
+      if (plan.pending.length) view.warn(`Configuración pendiente: ${plan.pending.join(", ")}.`);
     }
     checkInterruption();
     const backend = path.join(root, project.modality === "fullstack" ? "backend" : ".");
     if (project.docker) {
       const { setupDocker } = await import("./setup-docker.mjs");
-      await setupDocker({
+      const result = await setupDocker({
         project,
         root,
         backend,
@@ -514,9 +633,10 @@ async function setup() {
         wasInterrupted: () => interrupted,
         publish: (next) => publish(next, lock),
       });
+      summarize(plan, Boolean(result?.running), result);
     } else {
-      await prepareDatabase(backend, plan);
-      console.log("Sigue el README para completar la configuración e iniciar la aplicación.");
+      const databaseReady = await prepareDatabase(backend, plan);
+      summarize(plan, databaseReady && !plan?.pending.length);
     }
   } finally {
     if (recordedOwner) await unlink(owner);
@@ -529,14 +649,14 @@ process.on("SIGTERM", stop);
 try {
   await setup();
 } catch (error) {
-  console.error(
+  view.error(
     interrupted && !(error instanceof SetupError)
       ? "Preparación interrumpida. Repite npm run setup para continuar."
       : error instanceof SetupError
         ? error.message
         : "No se pudo preparar el proyecto. Revisa la estructura y los permisos.",
   );
-  console.error(
+  view.error(
     "Las etapas marcadas OK terminaron. Revisa las pendientes y conserva los datos, credenciales y recursos ya creados.",
   );
   process.exitCode = interrupted ? 130 : 1;

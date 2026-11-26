@@ -5,7 +5,9 @@ import express from "express";
 import { z } from "zod";
 import { notFoundHandler, parseInput, ValidationError } from "../errors.js";
 
+import { AdminDenialRateLimitedError } from "./admin-denial-budget.js";
 import { Argon2SaturatedError } from "./argon2-limiter.js";
+import { PasswordChangeRateLimitedError } from "./change-password.js";
 
 import { emailSchema } from "./email.js";
 import { LoginRateLimitedError } from "./login.js";
@@ -71,7 +73,11 @@ const handleError = (error, _req, res, next) => {
     res.status(403).json({ error: "Forbidden" });
   } else if (error instanceof ManagedActivationError && error.code === "ACCOUNT_NOT_PENDING") {
     res.status(409).json({ error: "Conflict" });
-  } else if (error instanceof LoginRateLimitedError) {
+  } else if (
+    error instanceof LoginRateLimitedError ||
+    error instanceof AdminDenialRateLimitedError ||
+    error instanceof PasswordChangeRateLimitedError
+  ) {
     res
       .set("Retry-After", String(error.retryAfterSeconds))
       .status(429)

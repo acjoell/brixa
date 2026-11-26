@@ -1,16 +1,18 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { Buffer } from "node:buffer";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { setImmediate } from "node:timers/promises";
 import { and, eq, isNull } from "drizzle-orm";
 import { Argon2SaturatedError, getArgon2Limiter } from "../src/auth/argon2-limiter.js";
 import { bootstrapInitialAdministrator } from "../src/auth/bootstrap.js";
 import { createPasswordChangeService } from "../src/auth/change-password.js";
-import { testLogin } from "./login-contract.js";
+import { testLogin, testLoginEnv } from "./login-contract.js";
+import { createLoginAbuseService } from "../src/auth/login-abuse.js";
 import { hashPassword } from "../src/auth/password-crypto.js";
 import { createSessionService, tokenDigest } from "../src/auth/sessions.js";
 import type { ActivationDatabase } from "../src/db/activation-write.js";
 import type { db } from "../src/db/client.js";
-import { auditLogSystem, sessions, users } from "../src/db/schema.js";
+import { auditLogSystem, loginAbuseCounters, sessions, users } from "../src/db/schema.js";
 
 type Database = typeof db;
 
@@ -65,7 +67,10 @@ export async function checkPasswordChange(
     writer: ActivationDatabase,
     gate: (database: Database) => Database,
   ) => ActivationDatabase,
-  failAudit: (enabled: boolean) => Promise<unknown>,
+  failAudit: (
+    enabled: boolean,
+    event?: "password_changed" | "password_change_abuse_detected",
+  ) => Promise<unknown>,
 ) {
   const email = "change@example.test";
   const old = "initial test credential";
@@ -86,8 +91,12 @@ export async function checkPasswordChange(
   const validate = createSessionService(runtime, {}, clock);
   const remoteSessions = createSessionService(other, {}, clock);
   const login = await testLogin(writer, clock);
-  const change = createPasswordChangeService(writer, {}, clock);
-  const remoteChange = createPasswordChangeService(remoteWriter, {}, clock);
+  const env = {
+    LOGIN_ABUSE_HMAC_KEY: randomBytes(32).toString("hex"),
+    AUTH_PASSWORD_CHANGE_USER_REQUEST_LIMIT: "30",
+  };
+  const change = createPasswordChangeService(writer, env, clock);
+  const remoteChange = createPasswordChangeService(remoteWriter, env, clock);
   const getCredential = async () =>
     (await runtime.select({ phc: users.passwordHash }).from(users).where(eq(users.id, userId)))[0]
       .phc;
@@ -174,8 +183,8 @@ export async function checkPasswordChange(
     const barrier = holdWrite(skip);
     return { barrier, database: pauseWrite(writer, barrier.gate) };
   }
-  let paused = gateWriter();
-  const staleChange = createPasswordChangeService(paused.database, {}, clock)(
+  let paused = gateWriter(1);
+  const staleChange = createPasswordChangeService(paused.database, env, clock)(
     token,
     next,
     old,
@@ -202,7 +211,7 @@ export async function checkPasswordChange(
   assert.equal((await activeSessions()).length, 0);
 
   async function duringVerification(requestId: string, intervene: () => Promise<void>) {
-    const credentialRead = Promise.withResolvers<void>();
+    const admitted = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     const held = [limit(() => release.promise), limit(() => release.promise)];
     const parked = pauseWrite(
@@ -210,33 +219,20 @@ export async function checkPasswordChange(
       (connection) =>
         new Proxy(connection, {
           get(target, key, receiver) {
-            if (key !== "select") return Reflect.get(target, key, receiver);
-            return (fields: { passwordHash?: typeof users.passwordHash }) => {
-              if (!fields.passwordHash) return target.select(fields);
-              return {
-                from: () => ({
-                  where: async (condition: ReturnType<typeof eq>) => {
-                    const row = await target
-                      .select({
-                        passwordHash: users.passwordHash,
-                        email: users.canonicalIdentifier,
-                      })
-                      .from(users)
-                      .where(condition);
-                    // El servicio recibe la fila y encola Argon2id antes del siguiente turno.
-                    void setImmediate().then(() => credentialRead.resolve());
-                    return row;
-                  },
-                }),
-              };
+            if (key !== "transaction") return Reflect.get(target, key, receiver);
+            return async (operation: Parameters<Database["transaction"]>[0]) => {
+              const value = await target.transaction(operation);
+              // Wait until the committed admission can queue its verification.
+              void setImmediate().then(() => admitted.resolve());
+              return value;
             };
           },
         }),
     );
-    const pending = createPasswordChangeService(parked, {}, clock)(token, next, third, requestId);
+    const pending = createPasswordChangeService(parked, env, clock)(token, next, third, requestId);
     try {
       await Promise.race([
-        credentialRead.promise,
+        admitted.promise,
         pending.then(() => {
           throw new Error("El cambio terminó antes de encolar la verificación.");
         }),
@@ -292,4 +288,100 @@ export async function checkPasswordChange(
   const log = JSON.stringify(logs);
   for (const secret of [first, second, token, tokenDigest(token), original, old, next, third])
     assert(secret && !log.includes(secret));
+
+  const quotaEnv = testLoginEnv;
+  const localBudget = createPasswordChangeService(writer, quotaEnv, clock);
+  const remoteBudget = createPasswordChangeService(remoteWriter, quotaEnv, clock);
+  const counterKey = createHmac("sha256", Buffer.from(quotaEnv.LOGIN_ABUSE_HMAC_KEY, "hex"))
+    .update("password-change-user:" + outsider)
+    .digest("hex");
+  const counter = async () =>
+    (
+      await owner
+        .select()
+        .from(loginAbuseCounters)
+        .where(eq(loginAbuseCounters.keyDigest, counterKey))
+    )[0];
+  const detections = () =>
+    owner
+      .select()
+      .from(auditLogSystem)
+      .where(eq(auditLogSystem.event, "password_change_abuse_detected"));
+
+  const attempts = await Promise.allSettled(
+    Array.from({ length: 8 }, (_, index) =>
+      (index % 2 ? localBudget : remoteBudget)(unrelated, "wrong", third, "quota-" + index),
+    ),
+  );
+  assert.equal(
+    attempts.filter((result) => result.status === "fulfilled" && result.value === false).length,
+    5,
+  );
+  assert.equal(
+    attempts.filter(
+      (result) =>
+        result.status === "rejected" && result.reason.message === "PASSWORD_CHANGE_RATE_LIMITED",
+    ).length,
+    3,
+  );
+  const full = await counter();
+  assert.equal(full.hits, 5);
+  const [detection] = await detections();
+  assert.equal((await detections()).length, 1);
+  assert.equal(detection.actorId, outsider);
+  assert.match(detection.requestId, /^quota-[0-7]$/);
+
+  const releaseQuotaTest = Promise.withResolvers<void>();
+  const busy = Array.from({ length: 10 }, () => limit(() => releaseQuotaTest.promise));
+  try {
+    await assert.rejects(
+      createPasswordChangeService(remoteWriter, quotaEnv, clock)(
+        unrelated,
+        old,
+        third,
+        "still-blocked",
+      ),
+      { message: "PASSWORD_CHANGE_RATE_LIMITED" },
+    );
+  } finally {
+    releaseQuotaTest.resolve();
+    await Promise.allSettled(busy);
+  }
+  assert.deepEqual(await counter(), full);
+  const otherBudgets = createLoginAbuseService(remoteWriter, quotaEnv);
+  assert.equal((await otherBudgets.consumeActivationIp("192.0.2.200")).accepted, true);
+  assert.equal((await otherBudgets.consumeActivationValidationIp("192.0.2.200")).accepted, true);
+  const independent = await session(third, "independent-account");
+  assert.equal(await localBudget(independent, "wrong", next, "independent-quota"), false);
+  assert.equal((await detections()).length, 1);
+
+  await owner
+    .update(loginAbuseCounters)
+    .set({ expiresAtMs: 0 })
+    .where(eq(loginAbuseCounters.keyDigest, counterKey));
+  const single = createPasswordChangeService(
+    writer,
+    {
+      ...quotaEnv,
+      AUTH_PASSWORD_CHANGE_USER_REQUEST_LIMIT: "1",
+      AUTH_PASSWORD_CHANGE_WINDOW_MINUTES: "1",
+    },
+    clock,
+  );
+  const expired = await counter();
+  await failAudit(true, "password_change_abuse_detected");
+  try {
+    await assert.rejects(single(unrelated, old, third, "quota-rollback"), {
+      message: "PASSWORD_CHANGE_FAILED",
+    });
+  } finally {
+    await failAudit(false, "password_change_abuse_detected");
+  }
+  assert.deepEqual(await counter(), expired);
+  assert.equal((await detections()).length, 1);
+  assert.equal(await validate.validateSession(unrelated), outsider);
+  assert.equal(await single(unrelated, old, third, "quota-new-window"), true);
+  assert.equal(await remoteSessions.validateSession(unrelated), null);
+  assert.equal((await counter()).hits, 1);
+  assert.equal((await detections()).length, 2);
 }

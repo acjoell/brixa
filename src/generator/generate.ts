@@ -393,6 +393,7 @@ async function applySqliteOverlay(targetBackendDir: string, language: Language):
       },
       dependencies: {
         "@libsql/client": "0.18.0",
+        "@libsql/core": "0.18.0",
         "drizzle-orm": "0.45.4",
       },
       devDependencies: {
@@ -429,6 +430,21 @@ function dockerMigrationCommand(language: Language, postgres: boolean): string {
   return `docker compose run --rm ${postgres ? "-e MIGRATION_DATABASE_URL " : ""}backend ${command}`;
 }
 
+async function copyBackendDockerfile(source: string, destination: string, database: Database) {
+  if (database !== "sqlite") {
+    await fs.copyFile(source, destination);
+    return;
+  }
+  const content = await fs.readFile(source, "utf8");
+  const setupData = "RUN mkdir -p data && chown -R node:node /app";
+  if (!content.includes(setupData)) throw new Error("El Dockerfile no contiene el paso de datos.");
+  await fs.writeFile(
+    destination,
+    content.replace(setupData, "RUN install -d -m 0700 -o node -g node /app/data"),
+    "utf8",
+  );
+}
+
 async function applyDockerOverlay(
   targetBackendDir: string,
   language: Language,
@@ -440,7 +456,7 @@ async function applyDockerOverlay(
   const hasDb = database === "postgres" || database === "sqlite";
   const dockerfileName = hasDb ? "Dockerfile.db" : "Dockerfile";
   const dockerfileSrc = path.join(dockerTemplates, language, dockerfileName);
-  await fs.copyFile(dockerfileSrc, path.join(targetBackendDir, "Dockerfile"));
+  await copyBackendDockerfile(dockerfileSrc, path.join(targetBackendDir, "Dockerfile"), database);
 
   // 2. .dockerignore
   const dockerignoreSrc = path.join(dockerTemplates, "_dockerignore");
@@ -471,7 +487,7 @@ async function applyFullstackDockerOverlay(
   const hasDb = database === "postgres" || database === "sqlite";
   const dockerfileName = hasDb ? "Dockerfile.db" : "Dockerfile";
   const backendDockerfileSrc = path.join(dockerTemplates, language, dockerfileName);
-  await fs.copyFile(backendDockerfileSrc, path.join(backendDest, "Dockerfile"));
+  await copyBackendDockerfile(backendDockerfileSrc, path.join(backendDest, "Dockerfile"), database);
   const backendDockerignoreSrc = path.join(dockerTemplates, "_dockerignore");
   await fs.copyFile(backendDockerignoreSrc, path.join(backendDest, ".dockerignore"));
 
@@ -563,6 +579,8 @@ const AUTH_ENV_EXAMPLE =
   "ACTIVATION_IP_REQUEST_LIMIT=10\nACTIVATION_ABUSE_WINDOW_MINUTES=15\n" +
   "ACTIVATION_VALIDATION_IP_REQUEST_LIMIT=20\nACTIVATION_VALIDATION_ABUSE_WINDOW_MINUTES=15\n" +
   "LOGIN_IDENTIFIER_FAILURE_LIMIT=5\nLOGIN_IP_REQUEST_LIMIT=10\nLOGIN_ABUSE_WINDOW_MINUTES=15\n" +
+  "AUTH_PASSWORD_CHANGE_USER_REQUEST_LIMIT=5\nAUTH_PASSWORD_CHANGE_WINDOW_MINUTES=15\n" +
+  "AUTH_ADMIN_DENIAL_LIMIT=20\nAUTH_ADMIN_DENIAL_WINDOW_MINUTES=15\n" +
   "LOGIN_ABUSE_HMAC_KEY=\nAUTH_TRUSTED_PROXIES=\n";
 
 async function composeDockerEnv(outputDir: string, options: UserOptions): Promise<void> {
@@ -597,6 +615,10 @@ async function composeDockerEnv(outputDir: string, options: UserOptions): Promis
         '      LOGIN_IDENTIFIER_FAILURE_LIMIT: "${LOGIN_IDENTIFIER_FAILURE_LIMIT-5}"\n' +
         '      LOGIN_IP_REQUEST_LIMIT: "${LOGIN_IP_REQUEST_LIMIT-10}"\n' +
         '      LOGIN_ABUSE_WINDOW_MINUTES: "${LOGIN_ABUSE_WINDOW_MINUTES-15}"\n' +
+        '      AUTH_PASSWORD_CHANGE_USER_REQUEST_LIMIT: "${AUTH_PASSWORD_CHANGE_USER_REQUEST_LIMIT-5}"\n' +
+        '      AUTH_PASSWORD_CHANGE_WINDOW_MINUTES: "${AUTH_PASSWORD_CHANGE_WINDOW_MINUTES-15}"\n' +
+        '      AUTH_ADMIN_DENIAL_LIMIT: "${AUTH_ADMIN_DENIAL_LIMIT-20}"\n' +
+        '      AUTH_ADMIN_DENIAL_WINDOW_MINUTES: "${AUTH_ADMIN_DENIAL_WINDOW_MINUTES-15}"\n' +
         '      LOGIN_ABUSE_HMAC_KEY: "${LOGIN_ABUSE_HMAC_KEY-}"\n' +
         '      AUTH_TRUSTED_PROXIES: "${AUTH_TRUSTED_PROXIES-}"\n' +
         '      AUTH_PUBLIC_ORIGIN: "${AUTH_PUBLIC_ORIGIN-}"',
@@ -911,6 +933,7 @@ async function documentAuthRoutes(backendDir: string, options: UserOptions) {
           ...rejected,
           400: passwordRejected,
           204: noContent,
+          429: { description: "Presupuesto de cambio de contraseña agotado", ...retry },
           503: { description: "Verificación saturada", ...retry },
         },
       },
@@ -923,6 +946,10 @@ async function documentAuthRoutes(backendDir: string, options: UserOptions) {
         requestBody: requestBody({ email: { type: "string", format: "email" } }),
         responses: {
           ...rejected,
+          429: {
+            description: "Presupuesto de denegaciones administrativas agotado o saturado",
+            ...retry,
+          },
           200: { description: "Identidad existente, sin enlace nuevo" },
           201: { description: "Identidad pendiente y enlace privado de activación" },
         },
@@ -934,7 +961,14 @@ async function documentAuthRoutes(backendDir: string, options: UserOptions) {
         ...secured,
         ...csrf,
         requestBody: requestBody({ userId: { type: "string", format: "uuid" } }),
-        responses: { ...rejected, 204: noContent },
+        responses: {
+          ...rejected,
+          204: noContent,
+          429: {
+            description: "Presupuesto de denegaciones administrativas agotado o saturado",
+            ...retry,
+          },
+        },
       },
     },
     "/auth/activation/regenerate": {
@@ -945,6 +979,10 @@ async function documentAuthRoutes(backendDir: string, options: UserOptions) {
         requestBody: requestBody({ userId: { type: "string", format: "uuid" } }),
         responses: {
           ...rejected,
+          429: {
+            description: "Presupuesto de denegaciones administrativas agotado o saturado",
+            ...retry,
+          },
           200: { description: "Enlace privado nuevo" },
           409: { description: "La cuenta no está pendiente" },
         },
@@ -1087,10 +1125,9 @@ async function applySetup(options: UserOptions): Promise<void> {
 
   const scripts = path.join(outputDir, "scripts");
   await fs.mkdir(scripts, { recursive: true });
-  await fs.copyFile(
-    path.join(templatesDir(), "setup", "setup.mjs"),
-    path.join(scripts, "setup.mjs"),
-  );
+  for (const file of ["setup.mjs", "setup-terminal.mjs"]) {
+    await fs.copyFile(path.join(templatesDir(), "setup", file), path.join(scripts, file));
+  }
   if (docker)
     await fs.copyFile(
       path.join(templatesDir(), "setup", "setup-docker.mjs"),
@@ -1104,8 +1141,10 @@ async function applySetup(options: UserOptions): Promise<void> {
         environment,
         docker,
         database,
-        language: docker || database === "postgres" ? options.language : undefined,
+        language: options.language,
         auth,
+        apiDocs,
+        i18n: options.i18n ?? false,
         cookie: auth && (options.authTransport ?? DEFAULT_AUTH_TRANSPORT) === "cookie",
       },
       null,
@@ -1118,6 +1157,9 @@ async function applySetup(options: UserOptions): Promise<void> {
     await fs.appendFile(path.join(lockDir, ".dockerignore"), "\n.brixa-setup/\n");
   }
 }
+
+// Setup exige que los directorios del proyecto que alojan .env no permitan escritura de terceros.
+const SETUP_DIRECTORY_MODE = 0o755;
 
 export async function generate(input: UserOptions): Promise<GenerateResult> {
   const authOptions = validateAuthOptions(input);
@@ -1155,7 +1197,7 @@ export async function generate(input: UserOptions): Promise<GenerateResult> {
       const frontendTpl = language === "ts" ? "frontend-react-ts" : "frontend-react-js";
       const backendTpl = language === "ts" ? "backend-express-ts" : "backend-express-js";
 
-      await fs.mkdir(outputDir, { recursive: true });
+      await fs.mkdir(outputDir, { recursive: true, mode: SETUP_DIRECTORY_MODE });
 
       const frontendDest = path.join(outputDir, "frontend");
       const backendDest = path.join(outputDir, "backend");
@@ -1169,6 +1211,7 @@ export async function generate(input: UserOptions): Promise<GenerateResult> {
         path.join(templatesDir(), backendTpl),
         backendDest,
         `${projectName}-backend`,
+        SETUP_DIRECTORY_MODE,
       );
 
       await applyFullstackViteProxy(frontendDest, language);
@@ -1239,7 +1282,12 @@ export async function generate(input: UserOptions): Promise<GenerateResult> {
   const templateSrc = path.join(templatesDir(), templateName);
 
   try {
-    await copyTemplate(templateSrc, outputDir);
+    await copyTemplate(
+      templateSrc,
+      outputDir,
+      path.basename(outputDir),
+      modality === "backend" ? SETUP_DIRECTORY_MODE : undefined,
+    );
 
     if (modality === "frontend") {
       if (options.i18n) {
@@ -1298,8 +1346,9 @@ async function copyTemplate(
   src: string,
   dest: string,
   projectName: string = path.basename(dest),
+  mode?: number,
 ): Promise<void> {
-  await fs.mkdir(dest, { recursive: true });
+  await fs.mkdir(dest, { recursive: true, mode });
   await copyDir(src, dest, projectName);
 }
 
@@ -1389,6 +1438,10 @@ async function composeBackendInsertionPoints(
             ],
       );
     }
+    if (options.database === "sqlite" && !options.auth && basename === "index")
+      add("startup", "database-sqlite", [
+        'if (process.env.DATABASE_URL) await import("./db/client.js");',
+      ]);
     for (const contributor of contributors) {
       const overlay = path.join(templatesDir(), contributor, options.language);
       for (const point of ["imports", basename === "app" ? "routes" : "startup"]) {

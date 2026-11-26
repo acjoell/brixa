@@ -160,7 +160,7 @@ try {
     const run = () => migrate(privileged, { migrationsFolder: "drizzle" });
     await run();
     const applied = await history();
-    assert.equal(applied.length, 9);
+    assert.equal(applied.length, 11);
     assert.deepEqual(applied.slice(0, 8), previous);
     assert.deepEqual(await read("SELECT * FROM login_abuse_counters"), beforeCounters);
     await run();
@@ -193,7 +193,7 @@ try {
         const migrateAudit = () => migrate(privileged, { migrationsFolder: "drizzle" });
         await migrateAudit();
         const after = await history();
-        assert.equal(after.length, 9);
+        assert.equal(after.length, 11);
         assert.deepEqual(after.slice(0, 6), oldHistory);
         assert.deepEqual(await permissions(), oldPermissions);
         await migrateAudit();
@@ -212,9 +212,9 @@ try {
     console.log("PostgreSQL 17.4: recuperación privilegiada, carreras y migración 0005 → 0006 comprobadas.");
   } else if (process.env.ACTIVATION_SCENARIO === "change-password") {
     await checkRuntimeIdentity();
-    await checkPasswordChange(privileged, database, other, database, other, (connection, gate) => gate(connection), (enabled) =>
+    await checkPasswordChange(privileged, database, other, database, other, (connection, gate) => gate(connection), (enabled, event = "password_changed") =>
       owner.query(enabled
-        ? "ALTER TABLE audit_log_system ADD CONSTRAINT reject_password_change CHECK (event <> 'password_changed') NOT VALID"
+        ? `ALTER TABLE audit_log_system ADD CONSTRAINT reject_password_change CHECK (event <> '${event}') NOT VALID`
         : "ALTER TABLE audit_log_system DROP CONSTRAINT reject_password_change"),
     );
     console.log("PostgreSQL 17.4: cambio de contraseña comprobado con app_exec.");
@@ -300,7 +300,7 @@ try {
     assert.deepEqual(await read(rowsSql), before);
     assert.deepEqual(await read(permissionsSql), permissions);
     const after = await read(historySql);
-    assert.equal(after.length, 9);
+    assert.equal(after.length, 11);
     assert.deepEqual(after.slice(0, 5), history);
     await migrateAudit();
     assert.deepEqual(await read(historySql), after);
@@ -393,7 +393,7 @@ try {
   const run = () => migrate(drizzle(owner), { migrationsFolder: "drizzle" });
   await run();
   const after = await read(journal);
-  assert.equal(after.length, 9);
+  assert.equal(after.length, 11);
   assert.deepEqual(after.slice(0, history.length), history);
   await run();
   assert.deepEqual(await read(journal), after);
@@ -550,7 +550,7 @@ try {
   await migrate(drizzle(owner), { migrationsFolder: "drizzle" });
   assert.deepEqual(await Promise.all(tables.map(read)), before);
   const after = await read(journal);
-  assert.equal(after.length, 9);
+  assert.equal(after.length, 11);
   assert.deepEqual(after.slice(0, 3), history);
   assert.deepEqual(await read("initial_administrator"), []);
   await checkRuntimeIdentity();
@@ -673,7 +673,7 @@ cp "$work/journal" drizzle/meta/_journal.json
 migrate
 migrate
 test "$(baseline)" = "$before"
-test "$(owner -c 'SELECT count(*) FROM drizzle.__drizzle_migrations')" = 9
+test "$(owner -c 'SELECT count(*) FROM drizzle.__drizzle_migrations')" = 11
 node --input-type=module <<'JS'
 import assert from "node:assert/strict";
 import { pool } from "./src/db/client.js"; import { checkAuthPrivileges as checkRuntimeIdentity } from "./src/db/check-auth-privileges.js";

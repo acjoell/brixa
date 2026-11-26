@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createClient } from "@libsql/client";
+import { openSqlite } from "./sqlite-files.js";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { redact } from "../redact.js";
@@ -11,16 +11,6 @@ try {
 } catch (err: unknown) {
   if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
     throw err;
-  }
-}
-
-function ensureDirectory(url: string): void {
-  if (!url.startsWith("file:")) return;
-  const filePath = url.slice("file:".length);
-  if (filePath === ":memory:" || filePath === "") return;
-  const dir = path.dirname(path.resolve(process.cwd(), filePath));
-  if (dir && !fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
   }
 }
 
@@ -42,7 +32,6 @@ function getDatabaseUrl(): string {
       "Variable de entorno DATABASE_URL inválida. Debe ser una URL de conexión válida para SQLite (ej. file:./data/app.db o :memory:).",
     );
   }
-  ensureDirectory(url);
   return url;
 }
 
@@ -62,7 +51,7 @@ async function runMigrations(): Promise<void> {
   }
 
   const url = getDatabaseUrl();
-  const client = createClient({ url });
+  const client = openSqlite({ url });
   const db = drizzle(client);
 
   try {

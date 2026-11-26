@@ -58,9 +58,10 @@ const groups = {
     ],
   },
   "database-sqlite": {
-    files: database,
+    files: [...database, "src/db/sqlite-files.ts", "tests/sqlite-files.test.ts"],
     modules: [
       "@libsql/client",
+      "@libsql/core/config",
       "drizzle-orm/libsql",
       "drizzle-orm/libsql/migrator",
       "vitest/config",
@@ -93,7 +94,7 @@ const groups = {
     ],
   },
   "auth-sqlite": {
-    overlays: ["auth"],
+    overlays: ["auth", "database-sqlite"],
     files: [
       "src/db/schema.ts",
       "src/db/session-write.ts",
@@ -126,6 +127,7 @@ const groups = {
     overlays: ["auth-postgres", "auth-sqlite"],
     files: [
       "src/auth/audit-events.ts",
+      "src/auth/admin-denial-budget.ts",
       "src/auth/initial-administrator.ts",
       "src/auth/bootstrap.ts",
       "src/auth/bootstrap-console.ts",
@@ -154,6 +156,7 @@ const groups = {
       "tests/bootstrap-contract.ts",
       "tests/activation-token.test.ts",
       "tests/managed-activation-contract.ts",
+      "tests/admin-denial-budget.test.ts",
       "tests/account-activation-contract.ts",
       "tests/login-contract.ts",
       "tests/auth-http.test.ts",

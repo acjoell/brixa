@@ -33,7 +33,7 @@ it("persiste los límites de login tras migrar SQLite en archivo desde 0007", as
     expect(previous).toHaveLength(8);
     await migrate(db, { migrationsFolder: "drizzle" });
     const applied = await history();
-    expect(applied).toHaveLength(9);
+    expect(applied).toHaveLength(11);
     expect(applied.slice(0, 8)).toEqual(previous);
     expect(await db.select().from(schema.loginAbuseCounters)).toEqual([oldCounter]);
     await migrate(db, { migrationsFolder: "drizzle" });

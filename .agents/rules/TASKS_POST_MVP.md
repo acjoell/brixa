@@ -667,6 +667,25 @@ Las cinco combinaciones llevan API Docs, con Docker e i18n desactivados en la ge
 ### T-014a-ui — Vistas de autenticación (aplicación completa)
 
 **Estado:** EN PROGRESO. I-07 implementada. I-08 sigue pendiente.
+
+**Ajustes de aceptación — 01-A.** El guard de Swagger exige la autoridad del administrador inicial cuando se genera Auth (D-116). Se conserva el contrato sin Auth. La guía de desarrollo generada explica la limitación de navegación con Bearer.
+
+**Ajustes de aceptación — 01-B.1.** D-117 acota las denegaciones de las tres operaciones administrativas. Las migraciones amplían únicamente el catálogo admitido por el CHECK de auditoría y conservan el historial y sus protecciones. El presupuesto de cambio de contraseña se entrega por separado en 01-B.2.
+
+**Ajustes de aceptación — 01-B.2.** D-118 incorpora el presupuesto persistente de cambio de contraseña y su detección atómica con el contador. Las migraciones 0010 amplían el CHECK de auditoría. Se conservan el pendiente del bloque 03 y el alcance perimetral de D-116.
+
+**Ajustes de aceptación — 01-C.** D-119 documenta la preparación de archivos SQLite para migrador, runtime y Auth, los permisos POSIX, la preparación manual de ACL en Windows y la comprobación dentro de Docker. DX-02, CI-01 y CI-02 conservan su alcance.
+
+**Ajustes de aceptación — bloque 02.** 02-A crea directorios compatibles con la publicación protegida del entorno de setup en Linux. 02-B permite corregir entradas en el bootstrap sin repetir etapas, conservando el correo válido y la entrada oculta. 02-C mejora la presentación y el progreso de setup, distingue el administrador creado del existente e incorpora enlaces locales OSC 8 con ruta visible.
+
+**Evidencia y límites.** Las ocho verificaciones ordinarias del último refinamiento pasaron, incluidas 337/337 pruebas. En Linux se comprobó el formulario por pseudoterminal con setup fullstack TS y bootstrap manual JS. Quedan pendientes la apertura por clic de los enlaces, Docker interactivo para este refinamiento y la validación en macOS y Windows.
+
+**Bloques pendientes.** T-014a-ui sigue abierta. El bloque 03 incluye documentación generada, inicialización manual y asistida, README individuales, mensaje final del CLI y protección HTTP general en producción. El 04 cubre el refinamiento visual del frontend, el 05 las correcciones de CI y la validación multiplataforma, y el 06 la aceptación manual restante y las verificaciones integrales.
+
+**Pendiente para la futura tarea de auditoría.** Evaluar identificadores de usuarios o recursos afectados para mejorar la trazabilidad, con revisión de privacidad y sin cambios de esquema en 01-B.1 para ese fin.
+
+**Pendiente obligatorio — bloque 03, documentación generada.** Añadir a `docs/deployment.md` de todos los proyectos con backend, con o sin Auth o Docker, una sección con ejemplos prácticos de rate limiting en Nginx, proxies inversos, API gateways o WAF. Debe cubrir la identificación del cliente mediante proxies confiables y el saneamiento de cabeceras manipulables, el ajuste según tráfico legítimo, NAT y múltiples réplicas, y cómo evitar interferencias con integraciones y operaciones empresariales. Debe distinguir la protección general de los controles específicos de Auth, explicar los riesgos de exponer Express directamente y los límites frente a ataques distribuidos, y asignar al despliegue la responsabilidad de la protección perimetral. Los ejemplos no deben imponer proveedores, dependencias, infraestructura ni cuotas universales.
+
 **Aprobación:** Arquitectura, diseño, modalidades, rutas y herramientas de pruebas aprobados en D-090, D-112 y D-113.
 **Dependencias:** T-014a, T-017a-ui y T-029.
 

@@ -10,6 +10,7 @@ import {
 import { createPasswordChangeService } from "./change-password.js";
 import { createAuthHttpApp } from "./http.js";
 import { createAuthHttpTransport, isMutableMethod } from "./http-transport.js";
+import { isInitialAdministrator } from "./initial-administrator.js";
 import { createLoginService } from "./login.js";
 import { createLoginAbuseService } from "./login-abuse.js";
 import { createManagedActivationService } from "./managed-activation.js";
@@ -146,8 +147,13 @@ export async function initializeAuthHttp(
     transport.protect,
     async (req, res, next) => {
       try {
-        if (!(await sessions.validateSession(transport.readToken(req)))) {
+        const userId = await sessions.validateSession(transport.readToken(req));
+        if (!userId) {
           res.status(401).json({ error: "Unauthorized" });
+          return;
+        }
+        if (!(await isInitialAdministrator(database, userId))) {
+          res.status(403).json({ error: "Forbidden" });
           return;
         }
       } catch {

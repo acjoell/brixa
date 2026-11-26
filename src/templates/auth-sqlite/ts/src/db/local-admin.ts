@@ -1,5 +1,5 @@
 import { URL } from "node:url";
-import { createClient } from "@libsql/client";
+import { openSqlite } from "./sqlite-files.js";
 import { drizzle } from "drizzle-orm/libsql";
 import * as schema from "./schema.js";
 import type { db } from "./client.js";
@@ -29,7 +29,7 @@ export async function withSqliteAdministrator<T>(operation: (database: typeof db
   }
 
   const url = requirePersistentSqliteUrl(process.env.DATABASE_URL);
-  const client = createClient({ url, concurrency: 1 });
+  const client = openSqlite({ url, concurrency: 1 });
   try {
     await client.execute("PRAGMA foreign_keys=ON");
     return await operation(drizzle(client, { schema }));

@@ -36,6 +36,8 @@ const config = z.object({
   ACTIVATION_ABUSE_WINDOW_MINUTES: positiveInteger.default(15),
   ACTIVATION_VALIDATION_IP_REQUEST_LIMIT: positiveInteger.default(20),
   ACTIVATION_VALIDATION_ABUSE_WINDOW_MINUTES: positiveInteger.default(15),
+  AUTH_PASSWORD_CHANGE_USER_REQUEST_LIMIT: positiveInteger.default(5),
+  AUTH_PASSWORD_CHANGE_WINDOW_MINUTES: positiveInteger.default(15),
   LOGIN_ABUSE_HMAC_KEY: z
     .string()
     .length(64)
@@ -73,7 +75,8 @@ export function createLoginAbuseService(
   const windowMs = minutes * 60_000;
 
   const digest = (
-    kind: "ip" | "identifier" | "activation-ip" | "activation-validation-ip",
+    kind:
+      "ip" | "identifier" | "activation-ip" | "activation-validation-ip" | "password-change-user",
     value: string,
   ) =>
     createHmac("sha256", key)
@@ -141,7 +144,12 @@ export function createLoginAbuseService(
     return { hits, expiresAtMs };
   }
 
-  async function consume(keyDigest: string, limit: number, durationMs = windowMs) {
+  async function consume(
+    keyDigest: string,
+    limit: number,
+    durationMs = windowMs,
+    onThreshold?: (tx: Write) => Promise<void>,
+  ) {
     return storage(() =>
       withActivationWrite(database, async (tx) => {
         const row = await lockCounter(tx, keyDigest);
@@ -149,6 +157,7 @@ export function createLoginAbuseService(
         if (current.blocked) return { accepted: false, ...current };
 
         const { hits, expiresAtMs } = await addHit(tx, keyDigest, row, durationMs);
+        if (hits === limit) await onThreshold?.(tx);
         return { accepted: true, ...state(hits, expiresAtMs - row.now, limit) };
       }),
     );
@@ -228,6 +237,18 @@ export function createLoginAbuseService(
         digest("activation-validation-ip", canonicalIp(ip)),
         settings.data.ACTIVATION_VALIDATION_IP_REQUEST_LIMIT,
         settings.data.ACTIVATION_VALIDATION_ABUSE_WINDOW_MINUTES * 60_000,
+      ),
+    consumePasswordChange: (userId: string, requestId: string) =>
+      consume(
+        digest("password-change-user", userId),
+        settings.data.AUTH_PASSWORD_CHANGE_USER_REQUEST_LIMIT,
+        settings.data.AUTH_PASSWORD_CHANGE_WINDOW_MINUTES * 60_000,
+        (tx) =>
+          recordSystemAudit(tx, {
+            event: "password_change_abuse_detected",
+            actorId: userId,
+            requestId,
+          }),
       ),
     // Status is a snapshot. Call consumeIp to decide and account for IP admission.
     ipStatus: (ip: string) => status(digest("ip", canonicalIp(ip)), ipLimit),

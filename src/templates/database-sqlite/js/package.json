@@ -1,6 +1,7 @@
 {
   "dependencies": {
     "@libsql/client": "0.18.0",
+    "@libsql/core": "0.18.0",
     "drizzle-orm": "0.45.4"
   },
   "devDependencies": {

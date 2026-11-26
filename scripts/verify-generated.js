@@ -1688,11 +1688,14 @@ export const testItems = sqliteTable("test_items", {
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
 
+  // En Windows el entorno de CI aporta el directorio con la política del runner.
+  if (process.platform === "win32") fs.mkdirSync(dataDir);
+
   // 4. Aplicar migraciones con DATABASE_URL
   run("npm", ["run", "db:migrate"], backendDir, { DATABASE_URL: databaseUrl });
 
   if (!fs.existsSync(dataDir)) {
-    throw new Error("El directorio 'data/' no fue creado automáticamente por db:migrate.");
+    throw new Error("El directorio 'data/' no está disponible tras db:migrate.");
   }
 
   // 5. Comprobar que la tabla existe en la base de datos SQLite

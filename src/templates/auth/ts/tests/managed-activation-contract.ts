@@ -92,7 +92,8 @@ export async function checkManagedActivation(
   fixture: Fixture,
   runtime: ActivationDatabase,
   failAudit: (
-    event: "activation_token_issued" | "platform_admin_access_denied",
+    event:
+      "activation_token_issued" | "platform_admin_access_denied" | "platform_admin_abuse_detected",
     enabled: boolean,
   ) => Promise<unknown>,
 ) {
@@ -197,6 +198,62 @@ export async function checkManagedActivation(
   assert.deepEqual(await accounts(), accountsBeforeDenial);
   assert.deepEqual(await tokenRows(created.userId), persisted);
   await audit("audit-denial-fails", []);
+
+  const limited = createManagedActivationService(runtime, { AUTH_ADMIN_DENIAL_LIMIT: "2" });
+  await rejectsWith(
+    limited.registerAccount(actor("budget-first", outsider), "new@example.test"),
+    "FORBIDDEN",
+  );
+  await failAudit("platform_admin_abuse_detected", true);
+  await rejectsWith(
+    limited.revokeActivationToken(actor("budget-rollback", outsider), created.userId),
+    "MANAGED_ACTIVATION_FAILED",
+  );
+  await failAudit("platform_admin_abuse_detected", false);
+  await audit("budget-rollback", []);
+  const attempts = await Promise.allSettled([
+    limited.regenerateActivationToken(actor("budget-a", outsider), created.userId),
+    limited.revokeActivationToken(actor("budget-b", outsider), created.userId),
+  ]);
+  assert.deepEqual(
+    attempts.map((result) => result.status === "rejected" && result.reason.message).sort(),
+    ["ADMIN_DENIAL_RATE_LIMITED", "FORBIDDEN"],
+  );
+  for (const [index, id] of ["budget-a", "budget-b"].entries()) {
+    const result = attempts[index];
+    assert(result.status === "rejected");
+    await audit(
+      id,
+      result.reason.message === "FORBIDDEN"
+        ? ["platform_admin_access_denied", "platform_admin_abuse_detected"]
+        : [],
+      outsider,
+    );
+  }
+  await audit("budget-first", ["platform_admin_access_denied"], outsider);
+  await rejectsWith(
+    limited.registerAccount(actor("budget-blocked", outsider), "new@example.test"),
+    "ADMIN_DENIAL_RATE_LIMITED",
+  );
+  await audit("budget-blocked", []);
+  assert.deepEqual(await accounts(), accountsBeforeDenial);
+  assert.deepEqual(await tokenRows(created.userId), persisted);
+
+  await owner.update(initialAdministrator).set({ userId: outsider });
+  try {
+    for (let index = 0; index < 3; index++)
+      assert.equal(
+        (
+          await limited.registerAccount(
+            actor("budget-promoted-" + index, outsider),
+            "admin@example.test",
+          )
+        ).created,
+        false,
+      );
+  } finally {
+    await owner.update(initialAdministrator).set({ userId: fixture.admin });
+  }
 
   await failAudit("activation_token_issued", true);
   await rejectsWith(

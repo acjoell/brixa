@@ -219,10 +219,10 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
           code(api + "/docs/") +
           ". " +
           (auth
-            ? "La sesión válida es necesaria para la página y sus recursos. " +
+            ? "La página y sus recursos requieren una sesión válida del administrador inicial. El acceso a estos recursos no genera eventos individuales de auditoría. " +
               (cookie
                 ? "Inicia sesión en el mismo origen."
-                : "El cliente debe enviar Authorization en cada petición, incluidos los recursos estáticos.")
+                : "Con Bearer, la navegación convencional del navegador no adjunta Authorization a la página ni a sus recursos. Utiliza un cliente HTTP que envíe esa cabecera en cada petición.")
             : "")
       : "",
   );
@@ -293,7 +293,7 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
       " o " +
       code("npm run auth:recover-admin") +
       " desde el backend en una terminal interactiva. " +
-      "El asistente comprueba si ya existe el administrador antes de mostrar un prompt. La recuperación revoca sus sesiones. " +
+      "El bootstrap comprueba si ya existe el administrador antes de pedir credenciales. Muestra los límites configurados de la contraseña y permite corregir el correo, la contraseña o su confirmación en la misma ejecución. La contraseña se introduce de forma oculta. Los fallos de configuración o de base de datos detienen la operación. La recuperación revoca sus sesiones. " +
       (docker
         ? "Para Compose usa los [comandos de mantenimiento](deployment.md#operaciones-con-compose)."
         : postgres
@@ -413,7 +413,19 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
             code("DATABASE_URL=file:./data/app.db") +
             " o elige otro archivo persistente. " +
             "Usa el mismo destino para servidor y migraciones" +
-            (auth ? ", así como para el bootstrap." : ".")
+            (auth ? ", así como para el bootstrap." : ".") +
+            " En Linux y macOS, los directorios y archivos SQLite nuevos se crean con 0700 y 0600. En macOS, revisa las ACL heredadas con " +
+            code("ls -lde") +
+            ". En Windows, crea primero el directorio de datos y usa Propiedades → Seguridad para verificar que su ACL y la herencia de archivos permiten el acceso a la cuenta de ejecución y a las identidades autorizadas. Comprueba también la base y sus auxiliares existentes. Node no verifica la ACL efectiva. " +
+            "Usa un directorio dedicado y protege WAL, SHM y journal con la misma política. Brixa conserva permisos y propietarios existentes. Si detecta un recurso incompatible, detén los procesos y corrige el recurso concreto o vuelve a configurar la ruta. Para un directorio POSIX dedicado y de tu propiedad, aplica " +
+            code("chmod 700 <directorio>") +
+            " y " +
+            code("chmod 600 <archivo>") +
+            " a cada base o auxiliar que exista. Evita aplicar estos modos a directorios compartidos. " +
+            (docker
+              ? "En Docker, comprueba el volumen montado en /app/data desde el usuario node. Los permisos de un volumen existente o un montaje vinculado dependen de su configuración. "
+              : "") +
+            "Los avisos sobre ACL, enlaces o permisos administrados externamente requieren revisión del operador."
         : "",
       auth
         ? "Genera 32 bytes aleatorios con un generador criptográfico y guarda su representación hexadecimal en " +
@@ -634,6 +646,16 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
             " y " +
             code("LOGIN_ABUSE_WINDOW_MINUTES") +
             ": límites y ventana de login.\n" +
+            "- " +
+            code("AUTH_PASSWORD_CHANGE_USER_REQUEST_LIMIT") +
+            " (5) y " +
+            code("AUTH_PASSWORD_CHANGE_WINDOW_MINUTES") +
+            " (15): presupuesto persistente por usuario autenticado antes de Argon2id. Configura la misma clave HMAC y los mismos límites en las réplicas que compartan base. El último intento admitido audita la detección junto al contador, y los 429 posteriores no añaden filas. El agotamiento indica uso de la cuota y por sí solo no prueba que se haya comprometido la cuenta.\n" +
+            "- " +
+            code("AUTH_ADMIN_DENIAL_LIMIT") +
+            " (20, de 1 a 1000) y " +
+            code("AUTH_ADMIN_DENIAL_WINDOW_MINUTES") +
+            " (15, de 1 a 1440): presupuesto compartido de denegaciones de alta, reemisión y revocación por usuario autenticado. Los administradores autorizados no consumen cupos. Cada 403 admitido se audita y el último añade una detección de abuso en la misma transacción de auditoría. Los 429 posteriores conservan la correlación HTTP sin añadir filas. El límite vive en memoria por proceso, con hasta 1024 usuarios activos. Si se llena, se rechazan con 429 las nuevas denegaciones sin registrar una detección individual. Reinicios, réplicas y rotación de cuentas limitan su eficacia y no hay unicidad global del evento.\n" +
             "- " +
             code("ACTIVATION_TOKEN_EXPIRY_HOURS") +
             ": caducidad del enlace, 24 horas por defecto.\n" +

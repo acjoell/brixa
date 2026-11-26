@@ -2133,6 +2133,48 @@ Estas ejecuciones cubren únicamente esas dos configuraciones en sus topologías
 
 ---
 
+### D-116 — Autoridad administrativa en Swagger y protección HTTP perimetral
+
+**Estado:** Confirmada por el responsable tras la aceptación manual de T-014a-ui.
+
+- **S-24.** Con Auth, la publicación de Swagger según D-050 requiere una sesión válida del administrador inicial para la redirección, la página, los recursos y la especificación embebida. Mantiene 404 si está deshabilitado, 401 sin sesión válida y 403 sin autoridad administrativa, sujetos a las protecciones de transporte vigentes. La publicación sin Auth conserva su contrato. Con Bearer, cada petición requiere `Authorization`; la navegación convencional no la adjunta.
+- **S-25 (revisada).** Sustituye expresamente la aprobación anterior de rate limiting HTTP general habilitado por defecto en los backends generados. La protección general se delega a la infraestructura de despliegue. Conserva los presupuestos específicos de Auth vigentes (D-107 y D-110).
+- **S-26 y S-27.** La evaluación de presupuestos específicos adicionales y la protección de los archivos SQLite quedan fuera de 01-A.
+
+---
+
+### D-117 — Presupuesto de denegaciones de administración global (01-B.1)
+
+**Estado:** Aprobada por el responsable. Precisa D-105 y D-107. D-110 mantiene su alcance de login y D-116 delega la protección HTTP general al despliegue.
+
+- Alta, regeneración y revocación de activaciones comparten un presupuesto por usuario con sesión válida. Se configura mediante `AUTH_ADMIN_DENIAL_LIMIT` (20, entre 1 y 1000) y `AUTH_ADMIN_DENIAL_WINDOW_MINUTES` (15, entre 1 y 1440). Las operaciones administrativas autorizadas no consumen cupos. Se conserva la autorización transaccional.
+- Cada 403 admitido registra `platform_admin_access_denied` (security/warning). El último añade `platform_admin_abuse_detected` (security/high) en la misma transacción independiente. La reserva se confirma solo al persistir la auditoría. No cambian los datos almacenados ni las garantías append-only.
+- Agotamiento y saturación devuelven 429 con `Retry-After` y correlación HTTP, sin filas redundantes. La saturación no equivale a detección individual. Antes de rechazar por cuota se comprueba la autoridad actual. Swagger conserva su autorización administrativa sin auditar individualmente sus recursos.
+- Estado en memoria, hasta 1024 usuarios por proceso, con expiración. Los reinicios reinician el presupuesto y las réplicas tienen cuotas independientes. No se garantiza unicidad global de la detección. La rotación de cuentas reduce la eficacia del control.
+
+---
+
+### D-118 — Presupuesto persistente para el cambio de contraseña (01-B.2)
+
+**Estado:** Aprobada por el responsable. Complementa D-108 y precisa la excepción de auditoría de D-105.
+
+- Después de validar la entrada y resolver una sesión válida, el servicio consume un cupo por usuario inmediatamente antes de Argon2id. `AUTH_PASSWORD_CHANGE_USER_REQUEST_LIMIT` (5) y `AUTH_PASSWORD_CHANGE_WINDOW_MINUTES` (15) se validan al arrancar como enteros decimales positivos hasta 2147483647. Las réplicas que comparten base deben usar la misma clave HMAC y los mismos parámetros. El espacio HMAC es independiente de login y activación. Todo intento admitido consume el cupo aunque falle o reciba el 503 del limitador criptográfico.
+- El último intento admitido persiste `password_change_abuse_detected` (security/warning) en la misma transacción que el contador. El evento indica agotamiento de la cuota, sin afirmar compromiso de la cuenta. Si falla la auditoría, se revierte el cupo y no se ejecuta Argon2id. Los 429 posteriores conservan la correlación HTTP y `Retry-After`, no prolongan la ventana ni generan nuevas filas.
+- Se conservan la validación transaccional final, el evento `password_changed` y la revocación de sesiones. La migración por motor amplía exclusivamente el CHECK de eventos y conserva las garantías append-only.
+
+---
+
+### D-119 — Permisos de persistencia SQLite (S-27, 01-C)
+
+**Estado:** Aprobada por el responsable tras el diagnóstico DX-10.
+
+- Migración, runtime y aperturas auxiliares de Auth usan la misma preparación de archivos. Brixa usa la configuración expandida de libSQL para identificar archivos locales. SQLite en memoria y las conexiones remotas conservan su comportamiento.
+- En Linux y macOS los directorios dedicados y bases nuevos se crean con 0700 y 0600. La creación de la base es exclusiva. Brixa comprueba el destino, el tipo de archivo, los enlaces, los permisos básicos y los auxiliares SQLite existentes. Rechaza incompatibilidades demostrables y avisa ante permisos, ACL o propietarios administrados externamente. La comprobación no constituye una auditoría de ACL ni modifica recursos existentes.
+- Windows conserva la preparación manual del directorio y su ACL heredable. Brixa comprueba los archivos de forma básica y usa creación exclusiva, sin afirmar que verificó la DACL. No se añade una dependencia operativa de PowerShell sin validación nativa. El operador protege los directorios padre, los montajes y las identidades autorizadas.
+- Las imágenes SQLite preparan `/app/data` con 0700 para `node`. Se comprueba el volumen efectivo con ese mismo usuario al abrir la base. Los permisos del host y los montajes existentes requieren su propia configuración. Este incremento no aborda DX-02, CI-01 ni CI-02.
+
+---
+
 ## 5. Cuestiones pendientes
 
 - P-002: confirmación definitiva de versiones de dependencias de proyectos generados. El baseline de Node.js `^24.0.0 || >=26.0.0` queda verificado en la CI con Node 24 y 26 (D-055). Ver además P-008 y D-066.

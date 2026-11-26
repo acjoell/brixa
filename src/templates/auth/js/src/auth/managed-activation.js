@@ -4,14 +4,17 @@ import { and, eq } from "drizzle-orm";
 import {
   hasActivationAuthority,
   lockActivationUser,
+  readActivation,
   withActivationWrite,
 } from "../db/activation-write.js";
 
 import { activationTokens, users } from "../db/schema.js";
 import { parseActivationExpiryHours } from "./activation-config.js";
 import { activationTokenDigest, generateActivationToken } from "./activation-token.js";
+import { AdminDenialRateLimitedError, createAdminDenialBudget } from "./admin-denial-budget.js";
+import { isInitialAdministrator } from "./initial-administrator.js";
 import { emailSchema } from "./email.js";
-import { recordSystemAudit, SystemAuditDenied, withSystemAudit } from "./system-audit.js";
+import { recordSystemAudit, SystemAuditDenied } from "./system-audit.js";
 
 // Contexto aportado por el llamador autenticado, separado de los datos del alta.
 
@@ -34,6 +37,7 @@ const correlationSchema = z
   .regex(/^[a-zA-Z0-9._:-]+$/);
 
 export function createManagedActivationService(database, env = process.env, clock = Date.now) {
+  const denials = createAdminDenialBudget(env);
   const expiryMs = parseActivationExpiryHours(env) * 3_600_000;
 
   async function write(actor, operation) {
@@ -46,11 +50,21 @@ export function createManagedActivationService(database, env = process.env, cloc
       ) {
         throw new ManagedActivationError("INVALID_INPUT");
       }
-      return await withSystemAudit(
-        { transaction: (mutate) => withActivationWrite(database, mutate) },
-        { actorId, requestId },
-        async (tx) => {
+      const wait = denials.retryAfter(actorId);
+      if (
+        wait !== undefined &&
+        !(await readActivation(database, (connection) =>
+          isInitialAdministrator(connection, actorId),
+        ))
+      ) {
+        throw new AdminDenialRateLimitedError(wait);
+      }
+
+      let reservation;
+      try {
+        return await withActivationWrite(database, async (tx) => {
           if (!(await hasActivationAuthority(tx, actorId))) {
+            reservation = denials.reserve(actorId);
             const [known] = await tx
               .select({ id: users.id })
               .from(users)
@@ -58,11 +72,24 @@ export function createManagedActivationService(database, env = process.env, cloc
             throw new SystemAuditDenied("platform_admin_access_denied", known?.id ?? null);
           }
           return operation(tx, { actorId, requestId });
-        },
-      );
+        });
+      } catch (error) {
+        if (!(error instanceof SystemAuditDenied) || !reservation) throw error;
+        await reservation.confirm((exhausted) =>
+          withActivationWrite(database, async (tx) => {
+            const context = { actorId: error.actorId ?? null, requestId };
+            await recordSystemAudit(tx, { ...context, event: "platform_admin_access_denied" });
+            if (exhausted)
+              await recordSystemAudit(tx, { ...context, event: "platform_admin_abuse_detected" });
+          }),
+        );
+        throw new ManagedActivationError("FORBIDDEN");
+      } finally {
+        reservation?.release();
+      }
     } catch (error) {
-      if (error instanceof ManagedActivationError) throw error;
-      if (error instanceof SystemAuditDenied) throw new ManagedActivationError("FORBIDDEN");
+      if (error instanceof ManagedActivationError || error instanceof AdminDenialRateLimitedError)
+        throw error;
       // SQL, parámetros y detalles del driver no forman parte del contrato.
       throw new ManagedActivationError("MANAGED_ACTIVATION_FAILED");
     }

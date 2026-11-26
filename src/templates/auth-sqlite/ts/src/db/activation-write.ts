@@ -1,4 +1,4 @@
-import { createClient } from "@libsql/client";
+import { openSqlite } from "./sqlite-files.js";
 import type { Config } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 import { and, eq } from "drizzle-orm";
@@ -12,7 +12,7 @@ export type ActivationDatabase = () => { database: typeof db; close: () => void 
 
 export function sqliteActivationDatabase(config: Config): ActivationDatabase {
   return () => {
-    const client = createClient(config);
+    const client = openSqlite(config, false);
     return { database: drizzle(client, { schema }), close: () => client.close() };
   };
 }

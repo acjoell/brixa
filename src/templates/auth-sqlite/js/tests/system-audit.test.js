@@ -347,7 +347,7 @@ it("preserva los datos desde 0002 y restringe la autoridad inicial a una cuenta 
   }
 });
 
-it.each(["vacía", "desde 0003"])("activa la persistencia de tokens SQLite %s", async (scenario) => {
+it.each(["vacía", "desde 0003", "desde 0009"])("tokens SQLite %s", async (scenario) => {
   const dir = await mkdtemp(path.join(tmpdir(), "activation-sqlite-"));
   const client = createClient({ url: "file:" + path.join(dir, "auth.db") });
   try {
@@ -369,8 +369,9 @@ it.each(["vacía", "desde 0003"])("activa la persistencia de tokens SQLite %s", 
         db.select().from(schema.initialAdministrator),
         db.select().from(schema.auditLogSystem),
       ]);
-    if (scenario === "desde 0003") {
-      await migrate(db, { migrationsFolder: await copyAuditMigrations(dir, 4) });
+    if (scenario !== "vacía") {
+      const count = scenario === "desde 0003" ? 4 : 10;
+      await migrate(db, { migrationsFolder: await copyAuditMigrations(dir, count) });
       await seedUser();
       await db.insert(schema.sessions).values({
         userId,
@@ -382,12 +383,12 @@ it.each(["vacía", "desde 0003"])("activa la persistencia de tokens SQLite %s", 
       await db.insert(schema.initialAdministrator).values({ singleton: "initial", userId });
       await recordSystemAudit(db, { event: "bootstrap", actorId: userId, requestId: "existing" });
     }
-    const before = scenario === "desde 0003" ? await readData() : [[], [], [], []];
-    const history = scenario === "desde 0003" ? await migrationHistory(client) : [];
+    const before = scenario !== "vacía" ? await readData() : [[], [], [], []];
+    const history = scenario !== "vacía" ? await migrationHistory(client) : [];
     await migrate(db, { migrationsFolder: "drizzle" });
     const migrated = await migrationHistory(client);
     expect(migrated.slice(0, history.length)).toEqual(history);
-    expect(migrated).toHaveLength(9);
+    expect(migrated).toHaveLength(11);
     expect(await readData()).toEqual(before);
     await migrate(db, { migrationsFolder: "drizzle" });
     expect(await migrationHistory(client)).toEqual(migrated);

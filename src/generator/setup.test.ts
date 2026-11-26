@@ -26,10 +26,6 @@ async function project(options: Omit<UserOptions, "outputDir">) {
   roots.push(root);
   const app = path.join(root, "app");
   expect(await generate({ ...options, outputDir: app })).toEqual({ ok: true });
-  if (linux) {
-    await chmod(app, 0o755);
-    if (options.modality === "fullstack") await chmod(path.join(app, "backend"), 0o755);
-  }
   return { root, app };
 }
 
@@ -38,6 +34,64 @@ afterEach(async () =>
 );
 
 const auth = { modality: "fullstack", language: "ts", auth: true, database: "sqlite" } as const;
+const dockerApp = { ...auth, database: "postgres", docker: true } as const;
+
+function generateWithPermissiveUmask(options: UserOptions) {
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--import",
+      "tsx",
+      "--input-type=module",
+      "-e",
+      `import { generate } from ${JSON.stringify(new URL("./generate.ts", import.meta.url).href)};
+       process.umask(0o002);
+       const result = await generate(JSON.parse(process.argv[1]));
+       if (!result.ok) throw new Error(JSON.stringify(result.error));`,
+      JSON.stringify(options),
+    ],
+    { cwd: path.resolve(import.meta.dirname, "../.."), encoding: "utf8", timeout: 10_000 },
+  );
+  if (result.error) throw result.error;
+  expect(result.status, result.stderr).toBe(0);
+}
+
+it.skipIf(process.platform === "win32")(
+  "crea directorios aptos para setup con umask permisiva y conserva los existentes",
+  async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "brixa setup modes "));
+    roots.push(root);
+    const { env } = await npmFixture(root);
+    for (const [name, options, envDirectory] of [
+      ["local", auth, "backend"],
+      ["docker", dockerApp, "."],
+      ["standalone", { modality: "backend", language: "js" }, "."],
+    ] as const) {
+      const outputDir = path.join(root, name);
+      generateWithPermissiveUmask({ ...options, outputDir });
+      const directory = path.join(outputDir, envDirectory);
+      expect((await stat(outputDir)).mode & 0o777).toBe(0o755);
+      expect((await stat(directory)).mode & 0o777).toBe(0o755);
+      if (linux && name !== "docker") expect(run(outputDir, env).status).toBe(0);
+    }
+
+    const outputDir = path.join(root, "existing");
+    const backend = path.join(outputDir, "backend");
+    await mkdir(backend, { recursive: true });
+    await chmod(outputDir, 0o750);
+    await chmod(backend, 0o775);
+    generateWithPermissiveUmask({ ...auth, outputDir });
+    expect((await stat(outputDir)).mode & 0o777).toBe(0o750);
+    expect((await stat(backend)).mode & 0o777).toBe(0o775);
+    if (linux) {
+      expect(run(outputDir, env)).toMatchObject({
+        status: 1,
+        output: expect.stringContaining("Retira la escritura de grupo y otros"),
+      });
+      await expect(access(path.join(backend, ".env"))).rejects.toMatchObject({ code: "ENOENT" });
+    }
+  },
+);
 
 async function npmFixture(root: string) {
   const entry = path.join(root, "fake npm.mjs");
@@ -80,6 +134,7 @@ if (process.argv.includes("install")) {
   delete env.LOGIN_ABUSE_HMAC_KEY;
   delete env.DATABASE_URL;
   delete env.NODE_ENV;
+  delete env.ENABLE_API_DOCS;
   return { env, trace };
 }
 
@@ -124,10 +179,20 @@ it("incluye el mismo asistente en TS y JS y conserva los manifiestos de aplicaci
   expect(
     JSON.parse(await readFile(path.join(frontend.app, "package.json"), "utf8")).scripts.setup,
   ).toBe("node scripts/setup.mjs");
-  expect(run(frontend.app, env)).toMatchObject({
+  const frontendRun = run(frontend.app, { ...env, FORCE_COLOR: "3" });
+  expect(frontendRun).toMatchObject({
     status: 0,
-    output: expect.stringContaining("Entorno: omitido"),
+    output: expect.stringContaining("No requerida"),
   });
+  const frontendOutput = frontendRun.output;
+  expect(frontendOutput).toContain("B R I X A  / setup");
+  expect(frontendOutput).toContain("JavaScript · React · Vite · Tailwind CSS");
+  expect(frontendOutput).toContain("02 -- Dependencias");
+  expect(frontendOutput).toMatch(/Frontend {2,}\d+\.\d s/);
+  expect(frontendOutput).toContain("Tu proyecto está preparado para iniciar.");
+  expect(frontendOutput).toMatch(/\| Siguientes pasos +\|/);
+  expect(frontendOutput).not.toContain("\u001b");
+  expect(frontendOutput).not.toMatch(/Autenticación|Swagger UI/);
   expect((await readFile(trace, "utf8")).trim()).toBe(frontend.app);
   await expect(access(path.join(frontend.app, "node_modules"))).rejects.toMatchObject({
     code: "ENOENT",
@@ -145,13 +210,13 @@ it("incluye el mismo asistente en TS y JS y conserva los manifiestos de aplicaci
 it.runIf(linux)(
   "crea y reutiliza el entorno privado sin rotar secretos ni empaquetarlos",
   async () => {
-    const { root, app } = await project(auth);
+    const { root, app } = await project({ ...auth, apiDocs: true });
     const destination = path.join(app, "backend", ".env");
     const { env, trace } = await npmFixture(root);
     const first = run(app, env);
     expect(first).toMatchObject({
       status: 0,
-      output: expect.stringContaining("backend/.env creado"),
+      output: expect.stringContaining("Creado con permisos 0600"),
     });
     expect((await readFile(trace, "utf8")).trim().split("\n")).toEqual(
       ["backend", "frontend"].map((part) => path.join(app, part)),
@@ -161,10 +226,19 @@ it.runIf(linux)(
     const secret = parseEnv(file).LOGIN_ABUSE_HMAC_KEY ?? "";
     expect(secret).toMatch(/^[a-f0-9]{64}$/);
     expect(first.output).not.toContain(secret);
+    expect(first.output).toContain("Clave HMAC de Auth");
+    expect(first.output).toMatch(/Swagger UI {2,}Deshabilitado/);
+    expect(first.output).toContain("requiere el administrador inicial");
+    expect(first.output).toContain("npm run dev -- --strictPort");
     expect(parseEnv(file).ACTIVATION_PAGE_URL).toBe("http://localhost:5173/activate");
-    const second = run(app, env);
-    expect(second).toMatchObject({ status: 0, output: expect.stringContaining("reutilizado") });
+    const second = run(app, { ...env, ENABLE_API_DOCS: "true" });
+    expect(second).toMatchObject({
+      status: 0,
+      output: expect.stringContaining("Reutilizado sin cambios"),
+    });
     expect(second.output).not.toContain(secret);
+    expect(second.output).not.toContain("Clave HMAC de Auth");
+    expect(second.output).toMatch(/Swagger UI {2,}Habilitado/);
     expect(await readFile(destination, "utf8")).toBe(file);
 
     const npmEntry = process.env.npm_execpath;
@@ -250,7 +324,10 @@ it.runIf(linux)(
 
     const plain = await project({ ...auth, auth: false });
     const plainFixture = await npmFixture(plain.root);
-    expect(run(plain.app, plainFixture.env).output).toContain("npm run db:generate");
+    const pending = run(plain.app, plainFixture.env).output;
+    expect(pending).toContain("npm run db:generate");
+    expect(pending).toContain("Preparación parcial");
+    expect(pending).not.toContain("Preparación completada");
     await mkdir(path.join(plain.app, "backend/drizzle"), { recursive: true });
     await writeFile(path.join(plain.app, "backend/drizzle/0000_fixture.sql"), "SELECT 1;");
     expect(run(plain.app, plainFixture.env).status).toBe(0);
@@ -259,7 +336,10 @@ it.runIf(linux)(
 );
 
 it.runIf(linux)("en Docker omite npm y prepara solo el entorno de Compose", async () => {
-  const { root, app } = await project({ ...auth, database: "postgres", docker: true });
+  const root = await mkdtemp(path.join(tmpdir(), "brixa setup docker "));
+  roots.push(root);
+  const app = path.join(root, "app");
+  generateWithPermissiveUmask({ ...dockerApp, outputDir: app });
   const { env, trace } = await npmFixture(root);
   await writeFile(
     path.join(root, "docker"),
@@ -276,7 +356,7 @@ it.runIf(linux)("en Docker omite npm y prepara solo el entorno de Compose", asyn
   });
   expect(result).toMatchObject({
     status: 0,
-    output: expect.stringContaining("Dependencias en el host: omitidas"),
+    output: expect.stringContaining("Las instala Docker"),
   });
   await expect(access(trace)).rejects.toMatchObject({ code: "ENOENT" });
   await expect(access(path.join(app, "backend", ".env"))).rejects.toMatchObject({ code: "ENOENT" });
@@ -288,6 +368,9 @@ it.runIf(linux)("en Docker omite npm y prepara solo el entorno de Compose", asyn
   expect(result.output).toContain("Configuración pendiente: DATABASE_URL");
   expect(result.output).not.toContain(ambient);
   expect(result.output).toContain("el arranque asistido requiere una terminal");
+  expect(result.output).toContain("Preparación parcial");
+  expect(result.output).toContain("compose.tls.yaml up -d");
+  expect(result.output).not.toContain("Servicios Docker iniciados");
   await expect(access(path.join(app, ".env.migration"))).rejects.toMatchObject({ code: "ENOENT" });
   await expect(access(path.join(app, "scripts/setup-docker.mjs"))).resolves.toBeUndefined();
 });

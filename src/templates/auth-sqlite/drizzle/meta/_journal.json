@@ -64,6 +64,20 @@
       "when": 1795247172211,
       "tag": "0008_login_reservations",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1795247172212,
+      "tag": "0009_platform_admin_abuse_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1795247172213,
+      "tag": "0010_password_change_abuse_audit",
+      "breakpoints": true
     }
   ]
 }

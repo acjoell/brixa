@@ -4,6 +4,7 @@ import { lockAccount, readActivation, withActivationWrite } from "../db/activati
 import { users } from "../db/schema.js";
 import { lockSession } from "../db/session-write.js";
 import { Argon2SaturatedError } from "./argon2-limiter.js";
+import { createLoginAbuseService } from "./login-abuse.js";
 import { hashPassword, verifyPassword } from "./password-crypto.js";
 import { isPasswordWithinLimits } from "./password-limits.js";
 import { acceptsNewPassword, parsePasswordPolicy, PasswordPolicyError } from "./password-policy.js";
@@ -20,8 +21,16 @@ export class PasswordChangeError extends Error {
   }
 }
 
+export class PasswordChangeRateLimitedError extends Error {
+  constructor(retryAfterMs) {
+    super("PASSWORD_CHANGE_RATE_LIMITED");
+    this.retryAfterSeconds = Math.max(1, Math.ceil(retryAfterMs / 1000));
+  }
+}
+
 export function createPasswordChangeService(database, env = process.env, clock = Date.now) {
   const config = parseSessionConfig(env);
+  const abuse = createLoginAbuseService(database, env);
   const policy = parsePasswordPolicy(env);
 
   return async function changePassword(token, currentPassword, newPassword, requestId) {
@@ -47,7 +56,10 @@ export function createPasswordChangeService(database, env = process.env, clock =
           ? { userId: session.userId, phc: account.passwordHash, email: account.email }
           : null;
       });
-      if (!candidate || !(await verifyPassword(currentPassword, candidate.phc))) return false;
+      if (!candidate) return false;
+      const admission = await abuse.consumePasswordChange(candidate.userId, requestId);
+      if (!admission.accepted) throw new PasswordChangeRateLimitedError(admission.retryAfterMs);
+      if (!(await verifyPassword(currentPassword, candidate.phc))) return false;
       if (!acceptsNewPassword(newPassword, candidate.email, policy))
         throw new PasswordPolicyError();
       const replacement = await hashPassword(newPassword);
@@ -72,7 +84,11 @@ export function createPasswordChangeService(database, env = process.env, clock =
         return true;
       });
     } catch (error) {
-      if (error instanceof Argon2SaturatedError || error instanceof PasswordPolicyError)
+      if (
+        error instanceof Argon2SaturatedError ||
+        error instanceof PasswordPolicyError ||
+        error instanceof PasswordChangeRateLimitedError
+      )
         throw error;
       throw new PasswordChangeError();
     }

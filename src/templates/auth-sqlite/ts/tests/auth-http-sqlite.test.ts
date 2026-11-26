@@ -76,6 +76,8 @@ for (const mode of ["cookie", "bearer"] as const) {
       AUTH_TRUSTED_PROXIES: "127.0.0.1, 2001:db8::2",
       LOGIN_ABUSE_HMAC_KEY: randomBytes(32).toString("hex"),
       LOGIN_IP_REQUEST_LIMIT: "20",
+      AUTH_ADMIN_DENIAL_LIMIT: "3",
+      AUTH_PASSWORD_CHANGE_USER_REQUEST_LIMIT: "1",
     };
     const userId = randomUUID();
     const email = "user@example.test";
@@ -104,7 +106,18 @@ for (const mode of ["cookie", "bearer"] as const) {
       });
       const { app } = await import("../src/app.js");
       const { initializeAuthHttp } = await import("../src/auth/http-runtime.js");
-      await initializeAuthHttp(mode, "brixa-example", db, sqliteActivationDatabase({ url }), env);
+      let failAuthorityRead = false;
+      const openDatabase = sqliteActivationDatabase({ url });
+      await initializeAuthHttp(
+        mode,
+        "brixa-example",
+        db,
+        () => {
+          if (failAuthorityRead) throw new Error("fixture database detail");
+          return openDatabase();
+        },
+        env,
+      );
       server = app.listen(0, "127.0.0.1");
       await once(server, "listening");
       const base = "http://127.0.0.1:" + (server.address() as AddressInfo).port;
@@ -128,13 +141,14 @@ for (const mode of ["cookie", "bearer"] as const) {
         });
 
       const docs = existsSync("src/docs/openapi.json");
-      for (const path of [
+      const docsPaths = [
         "/docs",
         "/docs/",
         "/docs/swagger-ui-init.js",
         "/docs/swagger-ui.css",
         "/DOCS/swagger-ui-bundle.js",
-      ]) {
+      ];
+      for (const path of docsPaths) {
         expect((await get(path)).status).toBe(docs ? 401 : 404);
       }
       expect((await get("/openapi.json")).status).toBe(404);
@@ -214,11 +228,56 @@ for (const mode of ["cookie", "bearer"] as const) {
       const session = await get("/auth/session", first);
       expect(await session.json()).toEqual({ userId });
       expect(session.headers.get("Cache-Control")).toBe("no-store");
+      const deniedRequests = [
+        await post("/register", { email: absent }, first),
+        await post("/activation/regenerate", { userId }, first),
+        await post("/activation/revoke", { userId }, first),
+      ];
+      for (const response of deniedRequests) expect(response.status).toBe(403);
+      failAuthorityRead = true;
+      try {
+        const failure = await post("/register", { email: absent }, first);
+        expect(failure.status).toBe(500);
+        expect(await failure.json()).toEqual({ error: "Internal Server Error" });
+      } finally {
+        failAuthorityRead = false;
+      }
+      const blocked = await post("/register", { email: absent }, first);
+      expect(blocked.status).toBe(429);
+      expect(await blocked.json()).toEqual({ error: "Too Many Requests" });
+      expect(Number(blocked.headers.get("Retry-After"))).toBeGreaterThan(0);
+      expect(blocked.headers.get("Cache-Control")).toBe("no-store");
+      const audit = await db.select().from(schema.auditLogSystem);
+      expect(audit.filter(({ event }) => event === "platform_admin_access_denied")).toHaveLength(3);
+      expect(audit.filter(({ event }) => event === "platform_admin_abuse_detected")).toEqual([
+        expect.objectContaining({
+          actorId: userId,
+          requestId: deniedRequests[2].headers.get("X-Request-Id"),
+        }),
+      ]);
+      expect(audit.some(({ requestId }) => requestId === blocked.headers.get("X-Request-Id"))).toBe(
+        false,
+      );
       if (docs) {
-        for (const path of ["/docs/", "/docs/swagger-ui-init.js", "/docs/swagger-ui.css"]) {
+        for (const path of docsPaths) {
           const response = await get(path, first);
-          expect(response.status).toBe(200);
+          expect(response.status).toBe(403);
           expect(response.headers.get("Cache-Control")).toBe("no-store");
+          expect(await response.json()).toEqual({ error: "Forbidden" });
+        }
+
+        await db.insert(schema.initialAdministrator).values({ singleton: "initial", userId });
+        expect((await fetch(base + "/docs/", { headers: first })).status).toBe(403);
+        for (const path of docsPaths) {
+          const response = await get(path, first);
+          expect(response.status).toBe(path === "/docs" ? 301 : 200);
+          expect(response.headers.get("Cache-Control")).toBe("no-store");
+          expect(response.headers.get("Content-Security-Policy")).toContain("script-src 'self'");
+          if (path.endsWith("swagger-ui-init.js")) {
+            const body = await response.text();
+            expect(body).toContain('"openapi"');
+            expect(body).toContain('"validatorUrl": null');
+          }
         }
         const credential = (first.Cookie ?? first.Authorization).slice(-64);
         const redirect = await get("/docs?token=" + credential, first);
@@ -271,7 +330,17 @@ for (const mode of ["cookie", "bearer"] as const) {
       );
       expect(changed.status).toBe(204);
       expect((await get("/auth/session", second)).status).toBe(401);
-      await login(replacement);
+      const { auth: replacementSession } = await login(replacement);
+      const passwordLimited = await post(
+        "/password",
+        { currentPassword: replacement, newPassword: password },
+        replacementSession,
+      );
+      expect(passwordLimited.status).toBe(429);
+      expect(await passwordLimited.json()).toEqual({ error: "Too Many Requests" });
+      expect(passwordLimited.headers.get("Cache-Control")).toBe("no-store");
+      expect(Number(passwordLimited.headers.get("Retry-After"))).toBeGreaterThan(0);
+      expect((await get("/auth/session", replacementSession)).status).toBe(200);
       for (let attempt = 0; attempt < 4; attempt++)
         expect((await post("/login", { email: absent, password })).status).toBe(401);
       const limited = await post("/login", { email: absent, password });

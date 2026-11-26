@@ -36,12 +36,20 @@ export class PasswordPolicyError extends Error {
   }
 }
 
-export function acceptsNewPassword(password, email, policy) {
-  if (!isPasswordWithinLimits(password)) return false;
+export function newPasswordIssue(password, email, policy) {
+  if (!isPasswordWithinLimits(password)) return "format";
   const size = [...password].length;
-  if (size < policy.minLength || size > policy.maxLength) return false;
-  return ![email, email.slice(0, email.lastIndexOf("@")), projectName].some((identity) => {
-    const escaped = identity.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(escaped, "iu").exec(password)?.[0] === password;
-  });
+  if (size < policy.minLength || size > policy.maxLength) return "length";
+  if (
+    [email, email.slice(0, email.lastIndexOf("@")), projectName].some((identity) => {
+      const escaped = identity.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return new RegExp(escaped, "iu").exec(password)?.[0] === password;
+    })
+  ) {
+    return "identity";
+  }
+}
+
+export function acceptsNewPassword(password, email, policy) {
+  return newPasswordIssue(password, email, policy) === undefined;
 }

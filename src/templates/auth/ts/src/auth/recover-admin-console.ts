@@ -14,7 +14,7 @@ export async function runAdminRecoveryConsole(
   }
 
   try {
-    const answers = await readConsoleCredentials(false);
+    const answers = await readConsoleCredentials();
     if (!answers) {
       process.stderr.write("Recuperación cancelada.\n");
       process.exitCode = 130;

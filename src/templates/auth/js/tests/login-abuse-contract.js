@@ -22,6 +22,8 @@ export async function checkLoginAbuse(first, second, rejectUpdates) {
   assert.throws(() => createLoginAbuseService(first, {}), /LOGIN_ABUSE_INVALID_CONFIG/);
   for (const value of ["", "0", "-1", "01", "1.0", "1\n", " 1", "2147483648", 2]) {
     for (const option of [
+      "AUTH_PASSWORD_CHANGE_USER_REQUEST_LIMIT",
+      "AUTH_PASSWORD_CHANGE_WINDOW_MINUTES",
       "LOGIN_IP_REQUEST_LIMIT",
       "LOGIN_IDENTIFIER_FAILURE_LIMIT",
       "LOGIN_ABUSE_WINDOW_MINUTES",

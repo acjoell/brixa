@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { systemAuditCatalog } from "../src/auth/audit-events.js";
 import { bootstrapInitialAdministrator } from "../src/auth/bootstrap.js";
@@ -119,8 +119,10 @@ export async function checkAdminRecovery(
   );
   assert.equal(await validation.validateSession(token), null);
   token = await issue(final, "change-race");
-  const staleChange = holdWrite();
-  const change = createPasswordChangeService(wrapWriter(staleChange.gate));
+  const staleChange = holdWrite(1);
+  const change = createPasswordChangeService(wrapWriter(staleChange.gate), {
+    LOGIN_ABUSE_HMAC_KEY: randomBytes(32).toString("hex"),
+  });
   assert.equal(
     await interleave(staleChange, change(token, final, previous, "stale-change"), async () => {
       assert.equal(await recover(next, "beats-change"), true);

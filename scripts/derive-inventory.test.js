@@ -21,9 +21,9 @@ it("restaura exactamente todos los pares y fragmentos desde sus fuentes y es ide
   for (const [base, count] of [
     ["backend-express-js", 9],
     ["frontend-react-js", 7],
-    ["database-sqlite/js", 5],
+    ["database-sqlite/js", 7],
     ["api-docs/js", 7],
-    ["auth/js", 45],
+    ["auth/js", 47],
     ["auth-postgres/js", 9],
     ["auth-sqlite/js", 18],
     ["i18n/js", 3],

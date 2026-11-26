@@ -5,6 +5,7 @@ import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { isIPv4 } from "node:net";
 import { parseEnv } from "node:util";
+import { terminalView as view } from "./setup-terminal.mjs";
 
 const privileged = ["POSTGRES_PASSWORD", "MIGRATION_DATABASE_URL", "PGPASSWORD", "PGPASSFILE"];
 const secret = () => randomBytes(32).toString("hex");
@@ -18,7 +19,7 @@ async function ask(question) {
   process.once("SIGINT", cancel);
   process.once("SIGTERM", cancel);
   try {
-    return (await terminal.question(question, { signal: controller.signal })).trim();
+    return (await terminal.question("  " + question, { signal: controller.signal })).trim();
   } finally {
     terminal.close();
     process.off("SIGINT", cancel);
@@ -134,7 +135,7 @@ async function prepareTls({ root, settings, exec, fail, readFile, update }) {
     await chmod(key, 0o400);
     await chmod(cert, 0o644);
     await update({ TLS_CERT_PATH: cert, TLS_KEY_PATH: key, TLS_CA_PATH: ca });
-    console.log(
+    view.success(
       "Certificado emitido. Comprueba manualmente el acceso de Nginx a la clave y la confianza de la CA en el navegador.",
     );
   }
@@ -175,11 +176,11 @@ async function prepareTls({ root, settings, exec, fail, readFile, update }) {
     {},
     "openssl",
   );
-  console.log(
+  view.info(
     "Cadena verificada contra TLS_CA_PATH. La confianza del navegador se configura manualmente.",
   );
   if (key.uid !== 101) {
-    console.log("HTTPS pendiente: el operador debe preparar la clave para el UID 101 de Nginx.");
+    view.warn("HTTPS pendiente: el operador debe preparar la clave para el UID 101 de Nginx.");
     return false;
   }
   return true;
@@ -307,17 +308,24 @@ export async function setupDocker({
   );
   const exec = (label, args, flags = {}, command = "docker") =>
     run(label, command, args, root, { exactEnv: env, ...flags });
-  await exec("Comprobando Docker", ["--version"]);
-  await exec("Comprobando Compose", ["compose", "version"]);
+  view.section("Docker Compose");
+  await exec("Comprobando Docker", ["--version"], {
+    resultLabel: "Docker",
+    resultStatus: "Disponible",
+  });
+  await exec("Comprobando Compose", ["compose", "version"], {
+    resultLabel: "Compose",
+    resultStatus: "Disponible",
+  });
   const tlsCapable = project.auth && project.modality === "fullstack";
   if (process.platform !== "linux" || !process.stdin.isTTY || !process.stdout.isTTY) {
-    console.log(
+    view.warn(
       "Docker pendiente: el arranque asistido requiere una terminal en Linux. Consulta el README.",
     );
     return;
   }
   if ((await ask("¿Preparar el proyecto con Docker Compose? [s/N] ")) !== "s") {
-    console.log("Docker pendiente: seleccionaste la preparación manual.");
+    view.warn("Docker pendiente: seleccionaste la preparación manual.");
     return;
   }
   const stat = await lstat(root);
@@ -374,11 +382,13 @@ export async function setupDocker({
     Object.assign(settings, values);
   };
 
+  if (tlsCapable) view.section("HTTPS local");
   const tls = tlsCapable && (await prepareTls({ root, settings, exec, fail, readFile, update }));
   if (tlsCapable && !tls) {
-    console.log("HTTPS pendiente. El asistente no arrancó servicios ni publicó HTTP.");
+    view.warn("HTTPS pendiente. El asistente no arrancó servicios ni publicó HTTP.");
     return;
   }
+  view.section("Recursos de Compose");
   const base = ["compose", "--env-file", plan ? ".env" : "/dev/null", "-f", "compose.yaml"];
   const compose = (label, args, flags) =>
     exec(label, [...base, ...(tls ? ["-f", "compose.tls.yaml"] : []), ...args], flags);
@@ -411,9 +421,7 @@ export async function setupDocker({
     ).some((entry) => entry.isFile() && entry.name.endsWith(".sql"));
   if (project.database !== "none" && !migrations) {
     if (project.auth) fail("Faltan las migraciones incluidas de Auth.");
-    console.log(
-      "Migraciones pendientes: genera SQL con db:generate antes de iniciar la aplicación.",
-    );
+    view.warn("Migraciones pendientes: genera SQL con db:generate antes de iniciar la aplicación.");
     return;
   }
   const volumeKey = project.database === "postgres" ? "postgres_data" : "sqlite_data";
@@ -482,13 +490,14 @@ export async function setupDocker({
       fail(
         "Volumen existente no atribuible con seguridad. Comprueba su origen y los contenedores con docker compose ps -a. Conserva el volumen y continúa manualmente.",
       );
-    console.log("Volumen existente reutilizado.");
+    view.success("Volumen de datos", "Existente, verificado");
   }
   if (project.database !== "none" && !volumeExists && existing.length)
     fail("Hay contenedores existentes sin el volumen esperado. Revisa el estado manualmente.");
 
   let postgres;
   if (project.database === "postgres") {
+    view.section("PostgreSQL");
     const database = settings.POSTGRES_DB || "app";
     const admin = settings.POSTGRES_USER || "postgres";
     if (
@@ -504,7 +513,7 @@ export async function setupDocker({
       if (keys.some((key) => settings[key]))
         fail("Ya hay credenciales, pero falta el volumen. Revisa el estado antes de aprovisionar.");
       if ((await ask("¿Crear y aprovisionar un PostgreSQL local dedicado? [s/N] ")) !== "s") {
-        console.log("PostgreSQL pendiente. No se inició la aplicación.");
+        view.warn("PostgreSQL pendiente. No se inició la aplicación.");
         return;
       }
       await update({
@@ -513,6 +522,7 @@ export async function setupDocker({
         MIGRATION_DATABASE_URL:
           "postgresql://table_owner:" + secret() + "@postgres:5432/" + database,
       });
+      view.success("Credenciales de PostgreSQL", "Guardadas en .env privado");
     }
     if (!keys.every((key) => settings[key]))
       fail("Faltan credenciales en el .env privado para comprobar el PostgreSQL existente.");
@@ -627,6 +637,7 @@ export async function setupDocker({
       { capture: true },
     );
     if (actual !== volumeMarker) fail("El volumen ya existía. No se aprovisionará ni modificará.");
+    view.success("Volumen de datos", "Nuevo, reservado");
   }
 
   if (postgres)
@@ -642,7 +653,11 @@ export async function setupDocker({
       fail,
     });
 
-  await compose("Construyendo las imágenes de la aplicación", ["build"], { installing: true });
+  view.section("Imágenes de la aplicación");
+  await compose("Construyendo las imágenes de la aplicación", ["build"], {
+    timed: true,
+    resultLabel: "Build de imágenes",
+  });
   const image = config.services.backend.image ?? name + "-backend";
   const language = project.language === "ts" ? "ts" : "js";
   const tree = language === "ts" ? "dist" : "src";
@@ -650,7 +665,14 @@ export async function setupDocker({
   const operation = postgres
     ? { MIGRATION_DATABASE_URL: settings.MIGRATION_DATABASE_URL }
     : { DATABASE_URL: "file:./data/app.db" };
-  async function job(label, args, variables = {}, tty = false, mounts = []) {
+  async function job(
+    label,
+    args,
+    variables = {},
+    tty = false,
+    mounts = [],
+    { resultLabel, resultStatus } = {},
+  ) {
     const jobLabel = "io.brixa.setup.job=" + randomUUID();
     try {
       return await exec(
@@ -674,7 +696,7 @@ export async function setupDocker({
           "node",
           ...args,
         ],
-        { tty, exactEnv: { ...env, ...variables } },
+        { tty, exactEnv: { ...env, ...variables }, resultLabel, resultStatus },
       );
     } catch (error) {
       if (wasInterrupted()) {
@@ -690,7 +712,7 @@ export async function setupDocker({
               timeout: 8_000,
             });
         } catch {
-          console.error(
+          view.error(
             "No se pudo comprobar la parada del trabajo puntual. Revisa docker ps -a antes de repetir.",
           );
         }
@@ -753,31 +775,45 @@ export async function setupDocker({
       ],
     );
   }
+  if (migrations) view.section(postgres ? "Migraciones PostgreSQL" : "SQLite y migraciones");
   if (postgres) await checkRuntime(false);
   if (migrations)
-    await job("Aplicando migraciones pendientes", [tree + "/db/migrate.js"], operation);
+    await job("Aplicando migraciones pendientes", [tree + "/db/migrate.js"], operation, false, [], {
+      resultLabel: "Migraciones",
+      resultStatus: "Completadas",
+    });
   if (project.auth) {
+    view.section("Autenticación");
     if (postgres) await checkRuntime(true);
     for (const key of ["AUTH_PASSWORD_MIN_LENGTH", "AUTH_PASSWORD_MAX_LENGTH"]) {
       if (settings[key] !== undefined) operation[key] = settings[key];
     }
+    const display = {};
+    for (const key of ["TERM", "COLORTERM", "NO_COLOR", "LC_ALL", "LC_CTYPE", "LANG"]) {
+      if (process.env[key] !== undefined) display[key] = process.env[key];
+    }
     await job(
       "Comprobando el administrador inicial",
       [tree + "/auth/bootstrap-cli.js", "--if-needed"],
-      operation,
+      { ...operation, ...display },
       true,
+      [],
+      { resultLabel: null },
     );
-  } else console.log("Bootstrap omitido: esta variante no incluye Auth.");
+  }
   if (project.auth && !tls) {
-    console.log(
+    view.warn(
       "Backend con Auth preparado. Configura el transporte HTTPS externo antes de iniciar el servicio.",
     );
     return;
   }
+  view.section("Servicios Docker");
   await compose(
     "Iniciando los servicios y esperando su salud",
     ["up", "-d", "--wait", "--wait-timeout", "90", "--no-recreate"],
     {
+      resultLabel: "Servicios Docker",
+      resultStatus: "Salud comprobada",
       failureHint: (diagnostic) =>
         /port is already allocated|address already in use|failed to bind host port|ports are not available/i.test(
           diagnostic,
@@ -786,22 +822,31 @@ export async function setupDocker({
           : "Comprueba los contenedores y su salud con docker compose ps -a antes de reintentar. Conserva los volúmenes.",
     },
   );
+  const swagger = config.services.backend.environment?.ENABLE_API_DOCS;
   if (tls) {
-    console.log("Comprobando /api/health por HTTPS con la CA configurada…");
+    view.info("Comprobando /api/health por HTTPS con la CA configurada…");
     await checkHttps(settings.AUTH_PUBLIC_ORIGIN, await readFile(settings.TLS_CA_PATH), fail);
-    console.log("Servicios saludables. Acceso: " + settings.AUTH_PUBLIC_ORIGIN);
-  } else {
-    const fullstack = project.modality === "fullstack";
-    const binding = await compose(
-      "Identificando la publicación HTTP",
-      ["port", fullstack ? "frontend" : "backend", fullstack ? "8080" : "3000"],
-      { capture: true },
-    );
-    const match = /^(?:0\.0\.0\.0|127\.0\.0\.1):([0-9]+)$/.exec(binding.split("\n")[0]);
-    if (match) console.log("Servicios saludables. Acceso: http://localhost:" + match[1]);
-    else
-      console.log("Servicios saludables. Consulta la dirección publicada con docker compose port.");
+    return {
+      running: true,
+      swagger,
+      url: settings.AUTH_PUBLIC_ORIGIN,
+      command: "docker compose --env-file .env -f compose.yaml -f compose.tls.yaml",
+    };
   }
+  const fullstack = project.modality === "fullstack";
+  const service = fullstack ? "frontend" : "backend";
+  const port = fullstack ? "8080" : "3000";
+  const binding = await compose("Identificando la publicación HTTP", ["port", service, port], {
+    capture: true,
+  });
+  const match = /^(?:0\.0\.0\.0|127\.0\.0\.1):([0-9]+)$/.exec(binding.split("\n")[0]);
+  return {
+    running: true,
+    swagger,
+    url: match && "http://localhost:" + match[1],
+    command: "docker compose",
+    portCommand: `docker compose port ${service} ${port}`,
+  };
 }
 
 async function preparePostgres({

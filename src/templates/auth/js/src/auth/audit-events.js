@@ -14,6 +14,8 @@ export const systemAuditCatalog = Object.freeze({
   activation_token_expired: { category: "identity", severity: "info" },
   platform_admin_access_denied: { category: "security", severity: "warning", denial: true },
   initial_admin_password_recovered: { category: "security", severity: "warning" },
+  platform_admin_abuse_detected: { category: "security", severity: "high", denial: true },
+  password_change_abuse_detected: { category: "security", severity: "warning", denial: true },
 });
 
 for (const metadata of Object.values(systemAuditCatalog)) Object.freeze(metadata);

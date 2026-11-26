@@ -36,16 +36,28 @@ export class PasswordPolicyError extends Error {
   }
 }
 
+export function newPasswordIssue(
+  password: unknown,
+  email: string,
+  policy: ReturnType<typeof parsePasswordPolicy>,
+): "format" | "length" | "identity" | undefined {
+  if (!isPasswordWithinLimits(password)) return "format";
+  const size = [...password].length;
+  if (size < policy.minLength || size > policy.maxLength) return "length";
+  if (
+    [email, email.slice(0, email.lastIndexOf("@")), projectName].some((identity) => {
+      const escaped = identity.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return new RegExp(escaped, "iu").exec(password)?.[0] === password;
+    })
+  ) {
+    return "identity";
+  }
+}
+
 export function acceptsNewPassword(
   password: unknown,
   email: string,
   policy: ReturnType<typeof parsePasswordPolicy>,
 ): password is string {
-  if (!isPasswordWithinLimits(password)) return false;
-  const size = [...password].length;
-  if (size < policy.minLength || size > policy.maxLength) return false;
-  return ![email, email.slice(0, email.lastIndexOf("@")), projectName].some((identity) => {
-    const escaped = identity.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(escaped, "iu").exec(password)?.[0] === password;
-  });
+  return newPasswordIssue(password, email, policy) === undefined;
 }

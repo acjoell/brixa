@@ -1,4 +1,4 @@
-import { createClient } from "@libsql/client";
+import { openSqlite } from "./sqlite-files.js";
 
 import { drizzle } from "drizzle-orm/libsql";
 import { and, eq } from "drizzle-orm";
@@ -10,7 +10,7 @@ export { isInitialAdministrator as hasActivationAuthority } from "../auth/initia
 
 export function sqliteActivationDatabase(config) {
   return () => {
-    const client = createClient(config);
+    const client = openSqlite(config, false);
     return { database: drizzle(client, { schema }), close: () => client.close() };
   };
 }

@@ -445,7 +445,11 @@ Este apartado describe las garantías reales del endurecimiento de seguridad de 
 ### Límites de la plantilla base y controles del overlay Auth
 
 - `trust proxy`: no configurado en plantilla base; Express utiliza `trust proxy: false` por defecto para prevenir IP spoofing; el overlay Auth añade `AUTH_TRUSTED_PROXIES` y comprueba el protocolo reenviado desde intermediarios explícitos (D-089, D-099).
-- Rate limiting / protección de abuso: el overlay Auth incorpora los límites de login y activación (D-107 y D-110). La plantilla base carece de contadores.
+- Rate limiting / protección de abuso: el overlay Auth incorpora los límites de login y activación (D-107 y D-110). La protección HTTP general corresponde a la infraestructura de despliegue (D-116).
+- Denegaciones administrativas (D-117): alta, reemisión y revocación comparten un presupuesto por usuario autenticado y proceso. Los 403 admitidos se auditan individualmente. El último confirma también la detección en la misma transacción. Los 429 conservan la correlación HTTP sin filas redundantes. La saturación no emite detecciones y los administradores autorizados no consumen cupos.
+- Cambio de contraseña (D-118): presupuesto persistente por usuario con sesión válida, independiente de login y activación, antes de Argon2id. El último intento admitido audita el umbral junto a su contador. Los 429 posteriores no generan filas ni extienden el bloqueo. Agotar la cuota no prueba un compromiso.
+- Persistencia SQLite (D-119): directorio y base nuevos con 0700/0600 en POSIX, apertura exclusiva y comprobaciones básicas sobre la base y auxiliares existentes. Las ACL efectivas, la herencia Windows y los permisos de montajes administrados externamente corresponden al operador. Los recursos existentes conservan su propietario y permisos.
+- Swagger con Auth: la redirección, la página, los recursos y la especificación embebida requieren sesión válida del administrador inicial (D-116).
 - HSTS: no activado (responsabilidad del operador en el proxy de terminación TLS).
 - Auth v1 se ofrece mediante overlay en las variantes acreditadas de T-014a. RBAC, multitenancy y las vistas de Auth conservan sus respectivos criterios y tareas.
 

@@ -166,7 +166,11 @@ describe("persistencia de Auth", () => {
               "0006_initial_admin_recovery_audit",
               "0007_login_abuse",
               "0008_login_reservations",
+              "0009_platform_admin_abuse_audit",
+              "0010_password_change_abuse_audit",
             ]);
+            await fs.access(path.join(outputDir, "drizzle/meta/0010_snapshot.json"));
+            await fs.access(path.join(outputDir, "drizzle/meta/0009_snapshot.json"));
             await fs.access(path.join(outputDir, "drizzle/meta/0006_snapshot.json"));
             await fs.access(path.join(outputDir, "drizzle/meta/0005_snapshot.json"));
             await fs.access(path.join(outputDir, "drizzle/meta/0004_snapshot.json"));
@@ -1349,6 +1353,7 @@ describe("generate — persistencia SQLite (T-012b)", () => {
       scripts?: Record<string, string>;
     };
     expect(pkg.dependencies?.["@libsql/client"]).toBe("0.18.0");
+    expect(pkg.dependencies?.["@libsql/core"]).toBe("0.18.0");
     expect(pkg.dependencies?.["drizzle-orm"]).toBe("0.45.4");
     expect(pkg.scripts?.["db:generate"]).toBe("drizzle-kit generate");
     expect(pkg.scripts?.["db:migrate"]).toBe("tsx src/db/migrate.ts");

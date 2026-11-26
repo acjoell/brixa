@@ -42,10 +42,10 @@ describe("Documentación de API", () => {
     const port = testServer.address().port;
 
     try {
-      const resNoVar = await fetch(`http://127.0.0.1:${port}/docs`, { redirect: "manual" });
-      expect(resNoVar.status).toBe(404);
-      const resNoVarSlash = await fetch(`http://127.0.0.1:${port}/docs/`, { redirect: "manual" });
-      expect(resNoVarSlash.status).toBe(404);
+      for (const path of ["/docs", "/docs/", "/docs/swagger-ui.css", "/docs/swagger-ui-init.js"]) {
+        const response = await fetch(`http://127.0.0.1:${port}${path}`, { redirect: "manual" });
+        expect(response.status).toBe(404);
+      }
     } finally {
       if (prevEnv !== undefined) {
         process.env.ENABLE_API_DOCS = prevEnv;
