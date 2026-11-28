@@ -146,7 +146,16 @@ if (process.argv.includes("install")) {
 }`,
   );
   const trace = path.join(root, "installations");
-  const env: NodeJS.ProcessEnv = { ...process.env, npm_execpath: entry, SETUP_TEST_TRACE: trace };
+  const env: NodeJS.ProcessEnv = {
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(
+        ([key]) => key.toLowerCase() !== "npm_execpath",
+      ),
+    ),
+    npm_execpath: entry,
+    SETUP_TEST_TRACE: trace,
+  };  
+  
   delete env.LOGIN_ABUSE_HMAC_KEY;
   delete env.DATABASE_URL;
   delete env.NODE_ENV;
