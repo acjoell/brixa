@@ -1,4 +1,5 @@
-import { clearLine, cursorTo } from "node:readline";
+import { clearLine, cursorTo, emitKeypressEvents, moveCursor } from "node:readline";
+import { createInterface } from "node:readline/promises";
 import { statSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -41,16 +42,120 @@ function localLink(root, file) {
 function row(stream, symbol, fallback, code, label, result) {
   const icon = paint(stream, code, unicode ? symbol : fallback);
   const prefix = unicode ? 2 : fallback.length + 1;
-  const column = Math.min(36, Math.floor(width() * 0.66));
+  const labelEnd = prefix + Array.from(label).length;
+  const column = Math.max(labelEnd + 2, Math.min(36, Math.floor(width() * 0.58)));
   const start = `${indent}${icon} ${label}`;
   if (!result) stream.write(start + "\n");
-  else if (prefix + label.length + 2 <= column && column + result.length <= width())
-    stream.write(start + " ".repeat(column - prefix - label.length) + result + "\n");
+  else if (column + Array.from(result).length <= width())
+    stream.write(start + " ".repeat(column - labelEnd) + result + "\n");
   else stream.write(`${start}\n${indent}  ${result}\n`);
+}
+
+const { stdin } = process;
+const cancelled = () => new DOMException("Pregunta cancelada", "AbortError");
+
+async function ask(question) {
+  const line = createInterface({ input: stdin, output: stdout, terminal: terminal && stdin.isTTY });
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  line.once("close", cancel);
+  line.once("SIGINT", cancel);
+  process.once("SIGINT", cancel);
+  process.once("SIGTERM", cancel);
+  try {
+    return (
+      await line.question(indent + paint(stdout, "1;" + violet, question), {
+        signal: controller.signal,
+      })
+    ).trim();
+  } finally {
+    line.close();
+    process.off("SIGINT", cancel);
+    process.off("SIGTERM", cancel);
+  }
+}
+
+async function select(question, options, initial) {
+  terminalView.text(paint(stdout, "1;" + violet, question));
+  if (
+    !terminal ||
+    !stdin.setRawMode ||
+    width() < Math.max(35, ...options.map(({ label }) => label.length + 3))
+  ) {
+    for (const [index, { label }] of options.entries()) terminalView.text(`${index + 1}. ${label}`);
+    for (;;) {
+      const answer = await ask(`Opción [${initial + 1}]: `);
+      if (!answer) return options[initial].value;
+      if (/^[1-9]$/.test(answer) && options[Number(answer) - 1])
+        return options[Number(answer) - 1].value;
+      terminalView.warn("Elige un número de la lista.");
+    }
+  }
+
+  terminalView.detail("Usa ↑/↓ y Enter.");
+  const raw = stdin.isRaw;
+  const flowing = stdin.readableFlowing;
+  let active = initial;
+  const draw = () => {
+    for (const [index, { label }] of options.entries())
+      terminalView.text(index === active ? paint(stdout, violet, "> " + label) : "  " + label);
+  };
+  emitKeypressEvents(stdin);
+  stdin.setRawMode(true);
+  try {
+    return await new Promise((resolve, reject) => {
+      const finish = (error) => {
+        stdin.off("keypress", onKey);
+        stdin.off("end", cancel);
+        process.off("SIGINT", cancel);
+        process.off("SIGTERM", cancel);
+        if (error) reject(error);
+        else resolve(options[active].value);
+      };
+      const cancel = () => finish(cancelled());
+      const onKey = (_, key) => {
+        if (!key) return;
+        if (key.ctrl && ["c", "d"].includes(key.name)) cancel();
+        else if (key.name === "return" || key.name === "enter") finish();
+        else if (key.name === "up" || key.name === "down") {
+          active = (active + (key.name === "up" ? -1 : 1) + options.length) % options.length;
+          moveCursor(stdout, 0, -options.length);
+          cursorTo(stdout, 0);
+          draw();
+        }
+      };
+      stdin.on("keypress", onKey);
+      stdin.once("end", cancel);
+      process.once("SIGINT", cancel);
+      process.once("SIGTERM", cancel);
+      draw();
+      stdin.resume();
+    });
+  } finally {
+    stdin.setRawMode(raw);
+    if (!flowing) stdin.pause();
+  }
 }
 
 let sectionNumber = 0;
 export const terminalView = {
+  ask,
+  async select(question, options, initial) {
+    const value = await select(question, options, initial);
+    terminalView.info("Selección", options.find((option) => option.value === value).label);
+    return value;
+  },
+  async confirm(question) {
+    for (;;) {
+      const answer = (await ask(question + " [y/N] ")).toLowerCase();
+      if (answer === "y" || answer === "n" || answer === "") {
+        if (!answer || !terminal || !stdin.isTTY)
+          terminalView.info("Respuesta", answer === "y" ? "Sí" : "No");
+        return answer === "y";
+      }
+      terminalView.warn("Responde y o n.");
+    }
+  },
   heading() {
     stdout.write(`\n${indent}${paint(stdout, "1;" + violet, "B R I X A")}  / setup\n`);
     terminalView.detail("Prepara tu proyecto. Empieza a crear.");

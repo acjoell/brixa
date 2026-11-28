@@ -501,8 +501,12 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
             " y " +
             code("TLS_KEY_PATH") +
             ". El certificado debe cubrir el nombre del origen en su SAN. Monta la cadena con el certificado del sitio primero. " +
-            "La clave necesita modo 0400 y acceso para el UID 101 efectivo de Nginx. El certificado público también debe ser legible por ese UID. " +
-            "Con Docker Desktop o remapeo de UID, verifica la identidad que ve el contenedor. Gestiona tú los permisos y la confianza de la CA en el navegador.\n\n" +
+            "Usa una clave 0400 legible por la identidad efectiva de Nginx o, en Linux, una ACL limitada a una entrada nominal de solo lectura, sin permisos para grupo ni otros (setup la comprueba con getfacl). El certificado público también debe ser legible por ese UID. " +
+            "Con Docker Desktop o remapeo de UID, verifica la identidad que ve el contenedor y el mapeo al host. Gestiona tú los permisos y la confianza de la CA en el navegador. " +
+            "Si setup deja HTTPS pendiente por el acceso al par, corrige los permisos de los archivos en las rutas configuradas desde otra terminal y selecciona **Volver a comprobar**. " +
+            "Puedes aplazar el ajuste y retomar con " +
+            code("npm run setup") +
+            " usando los mismos certificados. Si necesitas editar las rutas del .env, aplaza primero.\n\n" +
             "Para verificar una cadena con setup, indica " +
             code("TLS_CA_PATH") +
             " fuera del proyecto. Setup puede emitir con mkcert si ya dispone de una CA local. No instala confianza. " +
@@ -519,6 +523,20 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
             " y " +
             code("TLS_NGINX_IP") +
             " dejando la IP dentro de la subred y fuera del rango dinámico y de la puerta de enlace. " +
+            "En proyectos nuevos, setup puede sugerir un rango si el predeterminado está ocupado. " +
+            "La inspección de Docker local no detecta todas las rutas externas ni las VPN y no reserva el rango frente a otros procesos.\n\n" +
+            "Docker Compose da prioridad a las variables exportadas frente a .env, incluso con " +
+            code("--env-file") +
+            ". Para que Compose manual lea el mismo trío TLS que setup, en Linux ejecuta el comando en una subshell: " +
+            code(
+              "(unset TLS_SUBNET TLS_DYNAMIC_RANGE TLS_NGINX_IP; docker compose --env-file .env -f compose.yaml -f compose.tls.yaml ps)",
+            ) +
+            ". Sustituye " +
+            code("ps") +
+            " por la operación que corresponda y revisa otras variables exportadas que puedan sobrescribir .env. " +
+            "Evita compartir la salida completa de " +
+            code("docker compose config") +
+            ": puede mostrar secretos.\n\n" +
             "Si ya arrancaste el Compose base, usa " +
             code("docker compose down") +
             " sin " +

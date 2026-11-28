@@ -1,5 +1,6 @@
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
+
 import { BootstrapError } from "./bootstrap.js";
 import { emailSchema } from "./email.js";
 import { newPasswordIssue, parsePasswordPolicy } from "./password-policy.js";

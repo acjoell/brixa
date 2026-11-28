@@ -186,7 +186,7 @@ it("incluye el mismo asistente en TS y JS y conserva los manifiestos de aplicaci
   });
   const frontendOutput = frontendRun.output;
   expect(frontendOutput).toContain("B R I X A  / setup");
-  expect(frontendOutput).toContain("JavaScript · React · Vite · Tailwind CSS");
+  expect(frontendOutput).not.toMatch(/JavaScript|React|Vite|Tailwind CSS/);
   expect(frontendOutput).toContain("02 -- Dependencias");
   expect(frontendOutput).toMatch(/Frontend {2,}\d+\.\d s/);
   expect(frontendOutput).toContain("Tu proyecto está preparado para iniciar.");
@@ -343,7 +343,7 @@ it.runIf(linux)("en Docker omite npm y prepara solo el entorno de Compose", asyn
   const { env, trace } = await npmFixture(root);
   await writeFile(
     path.join(root, "docker"),
-    '#!/bin/sh\ntest -z "$POSTGRES_PASSWORD$MIGRATION_DATABASE_URL$SETUP_TEST_AMBIENT" || exit 42\ncase "$*" in "--version"|"compose version") exit 0;; *) exit 1;; esac\n',
+    '#!/bin/sh\ntest -z "$POSTGRES_PASSWORD$MIGRATION_DATABASE_URL$SETUP_TEST_AMBIENT" || exit 42\ncase "$*" in "--version"|"compose version --short") exit 0;; *) exit 1;; esac\n',
     { mode: 0o700 },
   );
   const ambient = randomBytes(32).toString("hex");
@@ -369,7 +369,8 @@ it.runIf(linux)("en Docker omite npm y prepara solo el entorno de Compose", asyn
   expect(result.output).not.toContain(ambient);
   expect(result.output).toContain("el arranque asistido requiere una terminal");
   expect(result.output).toContain("Preparación parcial");
-  expect(result.output).toContain("compose.tls.yaml up -d");
+  expect(result.output).toContain("Completa la preparación TLS y repite npm run setup.");
+  expect(result.output).not.toContain(" up -d");
   expect(result.output).not.toContain("Servicios Docker iniciados");
   await expect(access(path.join(app, ".env.migration"))).rejects.toMatchObject({ code: "ENOENT" });
   await expect(access(path.join(app, "scripts/setup-docker.mjs"))).resolves.toBeUndefined();
@@ -430,3 +431,87 @@ it.runIf(linux)(
     }
   },
 );
+
+it("resuelve la sugerencia TLS con semántica nativa simulada de cada plataforma", () => {
+  const module = new URL("../templates/setup/setup-docker.mjs", import.meta.url).href;
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+    import assert from "node:assert/strict";
+    import { suggestTlsDirectory as suggest } from ${JSON.stringify(module)};
+    assert.equal(suggest("/work/Olá", "linux", { XDG_DATA_HOME: "/data local" }, "/home/test"),
+      "/data local/brixa/certs/Olá");
+    assert.equal(suggest("/work/demo", "linux", { XDG_DATA_HOME: "relative" }, "/home/test"),
+      "/home/test/.local/share/brixa/certs/demo");
+    assert.equal(suggest("/work/demo", "linux", { XDG_DATA_HOME: "/work/demo/data" }, "/home/test"),
+      "/home/test/.local/share/brixa/certs/demo");
+    assert.equal(suggest("/work/demo", "darwin", {}, "/Users/test"),
+      "/Users/test/Library/Application Support/Brixa/certs/demo");
+    assert.equal(suggest("D:/work/CON", "win32", { LOCALAPPDATA: "C:/Data local" }, ""),
+      "C:\\\\Data local\\\\Brixa\\\\certs\\\\proyecto-CON");
+    assert.equal(suggest("D:/work/demo", "win32", { LOCALAPPDATA: "C:relative" }, "C:/Users/test"),
+      undefined);
+    assert.equal(suggest("D:/work/demo", "win32", {}, "C:/Users/test"), undefined);
+  `,
+    ],
+    { encoding: "utf8" },
+  );
+  if (result.error) throw result.error;
+  expect(result.status, result.stderr).toBe(0);
+});
+
+it("rechaza redes divergentes y solapamientos con diagnósticos sin secretos", async () => {
+  const module = new URL("../templates/setup/setup-docker.mjs", import.meta.url).href;
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+    import assert from "node:assert/strict";
+    import { createHash } from "node:crypto";
+    import { checkDockerNetwork, dockerUpHint } from ${JSON.stringify(module)};
+    const network = { name: "app_default", driver: "bridge",
+      ipam: { config: [{ subnet: "172.30.242.0/28", ip_range: "172.30.242.8/29" }] } };
+    const matching = {
+      name: "app_default", scope: "local", driver: "bridge", project: "app", key: "default",
+      hash: createHash("sha256").update(JSON.stringify(network)).digest("hex"),
+      ipam: [{ Subnet: "172.30.242.0/28", IPRange: "172.30.242.8/29" }],
+    };
+    const check = (fixture, hasContainers = true) => checkDockerNetwork(network, "app", hasContainers,
+      async (_, [command, operation]) => {
+        assert.equal(command, "network");
+        if (operation === "ls") return fixture.map((_, i) => i.toString()).join("\\n");
+        assert.equal(operation, "inspect");
+        return fixture.map(JSON.stringify).join("\\n");
+      }, (message) => { throw new Error(message); });
+    await check([matching]);
+    await assert.rejects(check([{ ...matching, hash: "outdated" }]), /difiere/);
+    await assert.rejects(check([{ ...matching,
+      ipam: [{ Subnet: "172.30.242.0/28", IPRange: "172.30.242.4/30" }] }]), /difiere/);
+    await assert.rejects(check([{ name: "otra_red", scope: "local",
+      ipam: [{ Subnet: "172.30.242.0/24" }] }], false), /172\\.30\\.242\\.0\\/28.*otra_red/);
+    const suggest = (pools) => checkDockerNetwork({
+      ...network, ipam: { config: [{ subnet: "172.30.240.0/28", ip_range: "172.30.240.8/29" }] },
+    }, "app", false, async (_, [, operation]) => operation === "ls" ? "test" :
+      JSON.stringify({ name: "ajena", scope: "local", ipam: pools.map(Subnet => ({ Subnet })) }),
+    (message) => { throw new Error(message); }, true);
+    assert.equal(await suggest(["172.30.239.0/24"]), undefined);
+    assert.deepEqual((await suggest(["172.30.240.8/30"])).suggestion, {
+      TLS_SUBNET: "172.30.240.16/28", TLS_DYNAMIC_RANGE: "172.30.240.24/29", TLS_NGINX_IP: "172.30.240.18",
+    });
+    assert.equal((await suggest(["172.30.240.0/24"])).suggestion.TLS_SUBNET, "172.30.241.0/28");
+    assert.equal((await suggest(["172.30.240.0/23"])).suggestion, undefined);
+    const diagnostic = dockerUpHint("Pool overlaps; postgresql://user:SECRET@postgres/app");
+    assert.match(diagnostic, /conflicto/);
+    assert.doesNotMatch(diagnostic, /SECRET|postgresql:/);
+  `,
+    ],
+    { encoding: "utf8" },
+  );
+  if (result.error) throw result.error;
+  expect(result.status, result.stderr).toBe(0);
+});

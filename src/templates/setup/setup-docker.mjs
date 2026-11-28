@@ -1,8 +1,9 @@
 import { createHash, randomBytes, randomUUID, X509Certificate } from "node:crypto";
-import { chmod, lstat, mkdtemp, readdir, realpath } from "node:fs/promises";
+import { access, chmod, lstat, mkdir, mkdtemp, readdir, realpath } from "node:fs/promises";
+import { constants } from "node:fs";
 import { get } from "node:https";
 import path from "node:path";
-import { createInterface } from "node:readline/promises";
+import { homedir } from "node:os";
 import { isIPv4 } from "node:net";
 import { parseEnv } from "node:util";
 import { terminalView as view } from "./setup-terminal.mjs";
@@ -10,26 +11,64 @@ import { terminalView as view } from "./setup-terminal.mjs";
 const privileged = ["POSTGRES_PASSWORD", "MIGRATION_DATABASE_URL", "PGPASSWORD", "PGPASSFILE"];
 const secret = () => randomBytes(32).toString("hex");
 
-async function ask(question) {
-  const terminal = createInterface({ input: process.stdin, output: process.stdout });
-  const controller = new AbortController();
-  const cancel = () => controller.abort();
-  terminal.once("SIGINT", cancel);
-  terminal.once("close", cancel);
-  process.once("SIGINT", cancel);
-  process.once("SIGTERM", cancel);
-  try {
-    return (await terminal.question("  " + question, { signal: controller.signal })).trim();
-  } finally {
-    terminal.close();
-    process.off("SIGINT", cancel);
-    process.off("SIGTERM", cancel);
+export function suggestTlsDirectory(
+  root,
+  platform = process.platform,
+  env = process.env,
+  home = homedir(),
+) {
+  const paths = platform === "win32" ? path.win32 : path.posix;
+  const absolute = (value) =>
+    typeof value === "string" &&
+    paths.isAbsolute(value) &&
+    !/[\x00-\x1f]/.test(value) &&
+    (platform === "win32"
+      ? /^[a-z]:[\\/]/i.test(value) && !/[<>:"|?*]/.test(value.slice(2))
+      : !/[:,]/.test(value));
+  const name = Array.from(paths.basename(root).replace(/[<>:"/\\|?*,\x00-\x1f]/g, "-"))
+    .slice(0, 48)
+    .join("")
+    .replace(/[ .]+$/, "");
+  const project =
+    !name || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)
+      ? "proyecto-" + (name || "brixa")
+      : name;
+  const bases = [];
+  if (platform === "win32") {
+    if (absolute(env.LOCALAPPDATA)) bases.push(paths.join(env.LOCALAPPDATA, "Brixa"));
+    // Una ruta redirigida de Windows no se puede inferir de HOME.
+  } else if (platform === "darwin") {
+    if (absolute(home)) bases.push(paths.join(home, "Library", "Application Support", "Brixa"));
+  } else if (platform === "linux") {
+    if (absolute(env.XDG_DATA_HOME)) bases.push(paths.join(env.XDG_DATA_HOME, "brixa"));
+    if (absolute(home)) bases.push(paths.join(home, ".local", "share", "brixa"));
   }
+  return bases
+    .map((base) => paths.join(base, "certs", project))
+    .find((candidate) => {
+      const relative = paths.relative(root, candidate);
+      return (
+        paths.isAbsolute(relative) || relative === ".." || relative.startsWith(".." + paths.sep)
+      );
+    });
+}
+
+async function createSuggestedDirectory(directory) {
+  const parent = path.dirname(directory);
+  if (parent !== directory) await createSuggestedDirectory(parent);
+  try {
+    await mkdir(directory, { mode: 0o700 });
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+  }
+  const entry = await lstat(directory);
+  if (!entry.isDirectory() || ![0, process.getuid()].includes(entry.uid) || entry.mode & 0o022)
+    throw new Error("Directorio inseguro");
 }
 
 function external(file, root) {
   const relative = path.relative(root, file);
-  return relative === ".." || relative.startsWith("../");
+  return relative === ".." || relative.startsWith(".." + path.sep);
 }
 
 function versionAtLeast(version, minimum) {
@@ -54,6 +93,148 @@ function subnet(cidr) {
   if (first % size === 0) return { first, last: first + size - 1 };
 }
 
+const tlsDefaults = {
+  TLS_SUBNET: "172.30.240.0/28",
+  TLS_DYNAMIC_RANGE: "172.30.240.8/29",
+  TLS_NGINX_IP: "172.30.240.2",
+};
+
+function overlappingNetwork(cidr, networks, current) {
+  const pool = subnet(cidr);
+  if (!pool) return;
+  return networks.find(
+    (item) =>
+      item !== current &&
+      item.scope === "local" &&
+      item.ipam?.some(({ Subnet }) => {
+        const other = subnet(Subnet);
+        return other && pool.first <= other.last && other.first <= pool.last;
+      }),
+  );
+}
+
+function suggestTlsNetwork(networks) {
+  for (let index = 0; index < 32; index++) {
+    const prefix = "172.30." + (240 + Math.floor(index / 16)) + ".";
+    const base = (index % 16) * 16;
+    const cidr = prefix + base + "/28";
+    if (!overlappingNetwork(cidr, networks))
+      return {
+        TLS_SUBNET: cidr,
+        TLS_DYNAMIC_RANGE: prefix + (base + 8) + "/29",
+        TLS_NGINX_IP: prefix + (base + 2),
+      };
+  }
+}
+
+export function dockerUpHint(diagnostic) {
+  if (/pool overlaps/i.test(diagnostic))
+    return "La subred solicitada entra en conflicto con otra red Docker. Revisa TLS_SUBNET, TLS_DYNAMIC_RANGE y TLS_NGINX_IP sin eliminar recursos.";
+  if (/invalid pool request/i.test(diagnostic))
+    return "Docker rechazó la configuración IPAM. Revisa TLS_SUBNET, TLS_DYNAMIC_RANGE y TLS_NGINX_IP.";
+  if (
+    /port is already allocated|address already in use|failed to bind host port|ports are not available/i.test(
+      diagnostic,
+    )
+  )
+    return "Un puerto publicado está ocupado. Revisa el puerto y conserva los volúmenes.";
+  if (
+    /unhealthy|health check|waiting for.*timeout|wait timeout|context deadline exceeded/i.test(
+      diagnostic,
+    )
+  )
+    return "Docker no confirmó la salud del servicio. Revisa docker compose ps -a y los logs del servicio antes de reintentar.";
+  return "Revisa los contenedores y su salud con docker compose ps -a antes de reintentar. Conserva los volúmenes.";
+}
+
+export async function checkDockerNetwork(
+  network,
+  name,
+  hasContainers,
+  exec,
+  fail,
+  allowSuggestion = false,
+) {
+  if (!network || network.name !== name + "_default" || network.external)
+    fail("El proyecto debe utilizar la red local generada por Compose.");
+  const ids = (
+    await exec("Inspeccionando las redes Docker", ["network", "ls", "-q"], {
+      capture: true,
+    })
+  )
+    .split("\n")
+    .filter(Boolean);
+  const networks = ids.length
+    ? (
+        await exec(
+          "Comprobando propiedad y rangos de red",
+          [
+            "network",
+            "inspect",
+            "--format",
+            '{"name":{{json .Name}},"scope":{{json .Scope}},"driver":{{json .Driver}},"ipam":{{json .IPAM.Config}},"project":{{json (index .Labels "com.docker.compose.project")}},"key":{{json (index .Labels "com.docker.compose.network")}},"hash":{{json (index .Labels "com.docker.compose.config-hash")}}}',
+            ...ids,
+          ],
+          { capture: true },
+        )
+      )
+        .split("\n")
+        .map((line) => JSON.parse(line))
+    : [];
+  const requested = network.ipam?.config ?? [];
+  const owned = networks.filter((item) => item.name === network.name);
+  if (owned.length > 1) fail("Docker devolvió más de una red para " + network.name + ".");
+  const [current] = owned;
+  if (current) {
+    if (
+      !hasContainers ||
+      current.project !== name ||
+      current.key !== "default" ||
+      current.scope !== "local"
+    )
+      fail("Hay una red existente que setup no puede atribuir a este proyecto.");
+    // Compose representa NetworkConfig como JSON tanto en config como al calcular su hash.
+    // Si otra versión produce una representación distinta, es más seguro detenerse.
+    const hash = createHash("sha256").update(JSON.stringify(network)).digest("hex");
+    if (
+      current.driver !== (network.driver || "bridge") ||
+      (current.hash && current.hash !== hash) ||
+      (requested.length &&
+        (current.ipam?.length !== requested.length ||
+          requested.some(({ subnet, ip_range, gateway }, index) => {
+            const actual = current.ipam[index];
+            return (
+              actual.Subnet !== subnet ||
+              (actual.IPRange || "") !== (ip_range || "") ||
+              Boolean(gateway && actual.Gateway !== gateway)
+            );
+          })))
+    )
+      fail(
+        "La red " +
+          network.name +
+          " difiere del Compose efectivo. Revisa TLS_SUBNET, TLS_DYNAMIC_RANGE y TLS_NGINX_IP antes de repetir npm run setup. No se modificó la red.",
+      );
+  } else if (hasContainers) {
+    fail(
+      "Falta la red esperada de los contenedores existentes. Revisa el estado sin eliminar recursos.",
+    );
+  }
+
+  for (const { subnet: cidr } of requested) {
+    const conflict = overlappingNetwork(cidr, networks, current);
+    if (!conflict) continue;
+    const message = "La subred " + cidr + " se solapa con la red Docker " + conflict.name + ".";
+    if (allowSuggestion && !current && !hasContainers) {
+      return { message, suggestion: suggestTlsNetwork(networks) };
+    }
+    fail(
+      message +
+        " Revisa TLS_SUBNET, TLS_DYNAMIC_RANGE y TLS_NGINX_IP antes de repetir npm run setup.",
+    );
+  }
+}
+
 async function checkHttps(origin, ca, fail) {
   const healthy = await new Promise((resolve) => {
     const request = get(
@@ -70,9 +251,51 @@ async function checkHttps(origin, ca, fail) {
   if (!healthy) fail("El servicio no respondió por HTTPS con la CA configurada.");
 }
 
-async function prepareTls({ root, settings, exec, fail, readFile, update }) {
-  const choice = await ask("HTTPS local ([e]xistente, [g]enerar con mkcert, [p]endiente): ");
-  if (choice !== "e" && choice !== "g") return false;
+const tlsPaths = ["TLS_CERT_PATH", "TLS_KEY_PATH", "TLS_CA_PATH"];
+
+async function prepareTls({ root, settings, exec, fail, readFile, update, wasInterrupted }) {
+  const configured = tlsPaths.some((name) => settings[name]);
+  const reuse = tlsPaths.every((name) => settings[name]);
+  let ca;
+  if (!configured) {
+    try {
+      const caRoot = await exec(
+        "Buscando mkcert y su CA",
+        ["-CAROOT"],
+        { capture: true, quiet: true, timeout: 5000 },
+        "mkcert",
+      );
+      if (path.isAbsolute(caRoot)) {
+        const candidate = await realpath(path.join(caRoot, "rootCA.pem"));
+        const key = await lstat(path.join(caRoot, "rootCA-key.pem"));
+        if (external(candidate, root) && key.isFile()) {
+          new X509Certificate(await readFile(candidate));
+          ca = candidate;
+        }
+      }
+    } catch (error) {
+      if (wasInterrupted()) throw error;
+    }
+  }
+  let choice = "e";
+  if (reuse) {
+    view.info("Rutas TLS", "Desde .env; acceso y par por comprobar.");
+  } else {
+    view.detail("Existentes: usa las rutas TLS del .env. Generar: usa una CA local de mkcert.");
+    view.detail(
+      "La confianza de la CA en el navegador es manual. También puedes continuar más tarde.",
+    );
+    choice = await view.select(
+      "¿Cómo quieres preparar HTTPS local?",
+      [
+        { value: "e", label: "Usar certificados existentes" },
+        { value: "g", label: "Generar certificados con mkcert" },
+        { value: "p", label: "Configurar más tarde" },
+      ],
+      ca ? 1 : 0,
+    );
+    if (choice !== "e" && choice !== "g") return false;
+  }
   const origin = URL.parse(settings.AUTH_PUBLIC_ORIGIN ?? "");
   const port = Number(settings.TLS_PORT || "8443");
   if (
@@ -100,29 +323,50 @@ async function prepareTls({ root, settings, exec, fail, readFile, update }) {
     fail("HTTPS requiere Docker Engine 28.0.0 y Docker Compose 2.24.4 o posteriores.");
 
   if (choice === "g") {
-    if (settings.TLS_CERT_PATH || settings.TLS_KEY_PATH)
-      fail("Ya hay rutas TLS configuradas. Selecciona el certificado existente.");
-    const parent = await realpath(
-      await ask("Directorio existente fuera del proyecto para la emisión: "),
-    );
-    const stat = await lstat(parent);
-    if (
-      !stat.isDirectory() ||
-      !external(parent, root) ||
-      stat.uid !== process.getuid() ||
-      stat.mode & 0o022
-    )
-      fail("La emisión requiere un directorio externo del usuario sin escritura de grupo u otros.");
-    const caRoot = await exec(
-      "Localizando la CA de mkcert",
-      ["-CAROOT"],
-      { capture: true },
-      "mkcert",
-    );
-    const ca = await realpath(path.join(caRoot, "rootCA.pem"));
-    if (!external(ca, root)) fail("La CA de mkcert debe estar fuera del proyecto.");
-    await readFile(ca);
-    await lstat(path.join(caRoot, "rootCA-key.pem"));
+    if (configured)
+      fail(
+        "Ya hay rutas TLS configuradas. Conserva los archivos y repite npm run setup con la opción existente.",
+      );
+    if (!ca)
+      fail(
+        "Generar certificados requiere mkcert y una CA local existente fuera del proyecto. Prepara la CA manualmente o usa certificados existentes y repite npm run setup.",
+      );
+    const suggestion = suggestTlsDirectory(await realpath(root));
+    view.detail("Se creará un subdirectorio privado para el par TLS, fuera del proyecto.");
+    if (suggestion) view.detail("Ruta sugerida: " + suggestion);
+    let parent;
+    for (;;) {
+      const answer = await view.ask(
+        suggestion
+          ? "Directorio de certificados [Enter para la ruta sugerida]: "
+          : "Directorio externo existente: ",
+      );
+      const destination = answer || suggestion;
+      if (destination && path.isAbsolute(destination) && !/[\x00-\x1f,:]/.test(destination)) {
+        try {
+          if (destination === suggestion) await createSuggestedDirectory(destination);
+          const resolved = await realpath(destination);
+          const stat = await lstat(resolved);
+          if (
+            stat.isDirectory() &&
+            !/[\x00-\x1f,:]/.test(resolved) &&
+            external(resolved, await realpath(root)) &&
+            stat.uid === process.getuid() &&
+            !(stat.mode & 0o022)
+          ) {
+            parent = resolved;
+            break;
+          }
+        } catch (error) {
+          if (wasInterrupted()) throw error;
+        }
+      }
+      view.warn(
+        "Usa un directorio absoluto externo de tu propiedad, sin escritura de grupo u otros. Puedes indicar uno existente.",
+      );
+    }
+    view.info("Directorio de certificados", parent);
+    if (wasInterrupted()) throw new DOMException("Pregunta cancelada", "AbortError");
     const directory = await mkdtemp(path.join(parent, "brixa-tls-"));
     const cert = path.join(directory, "tls.crt");
     const key = path.join(directory, "tls.key");
@@ -136,25 +380,103 @@ async function prepareTls({ root, settings, exec, fail, readFile, update }) {
     await chmod(cert, 0o644);
     await update({ TLS_CERT_PATH: cert, TLS_KEY_PATH: key, TLS_CA_PATH: ca });
     view.success(
-      "Certificado emitido. Comprueba manualmente el acceso de Nginx a la clave y la confianza de la CA en el navegador.",
+      "Certificado emitido y rutas guardadas. Configura la confianza de la CA en el navegador.",
     );
   }
 
-  for (const name of ["TLS_CERT_PATH", "TLS_KEY_PATH", "TLS_CA_PATH"]) {
+  for (const name of tlsPaths) {
     const file = settings[name];
+    if (!file || !path.isAbsolute(file) || /[\x00-\x1f,:]/.test(file))
+      fail("Configura " + name + " en .env con una ruta absoluta externa y repite npm run setup.");
+  }
+  return origin;
+}
+
+class TlsAccessPending extends Error {}
+
+const keyHelp =
+  "Prepara TLS_KEY_PATH con modo 0400 para la identidad efectiva de Nginx o una ACL Linux " +
+  "limitada a esa identidad. Consulta «HTTPS local con Compose» en docs/deployment.md.";
+
+async function retryTls(check, wasInterrupted) {
+  for (;;) {
+    try {
+      await check();
+      return true;
+    } catch (error) {
+      if (!(error instanceof TlsAccessPending) || wasInterrupted()) throw error;
+      view.warn("HTTPS pendiente. " + error.message);
+      view.detail(
+        "Puedes ajustar los permisos o restaurar el archivo en la ruta configurada desde otra terminal.",
+      );
+    }
     if (
-      !file ||
-      !path.isAbsolute(file) ||
-      /[\r\n,:]/.test(file) ||
-      !external(await realpath(file), root) ||
-      !(await lstat(file)).isFile()
-    )
-      fail("Configura " + name + " con un archivo regular absoluto fuera del proyecto.");
+      (await view.select(
+        "¿Cómo quieres continuar?",
+        [
+          { value: "retry", label: "Volver a comprobar" },
+          { value: "later", label: "Continuar más tarde" },
+        ],
+        0,
+      )) !== "retry"
+    ) {
+      view.info(
+        "HTTPS pendiente",
+        "Se conservó la preparación. Repite npm run setup para continuar.",
+      );
+      return false;
+    }
+  }
+}
+
+async function verifyTlsFiles(root, settings, origin, exec, fail, readFile, wasInterrupted) {
+  for (const name of tlsPaths) {
+    const file = settings[name];
+    try {
+      if (!external(await realpath(file), root) || !(await lstat(file)).isFile())
+        fail(name + " debe apuntar a un archivo regular fuera del proyecto.");
+      if (name !== "TLS_KEY_PATH") await access(file, constants.R_OK);
+    } catch (error) {
+      if (!["EACCES", "EPERM", "ENOENT"].includes(error.code)) throw error;
+      throw new TlsAccessPending(
+        name + " no está disponible. Comprueba que el archivo externo existe y es accesible.",
+      );
+    }
   }
   const key = await lstat(settings.TLS_KEY_PATH);
-  if ((key.mode & 0o777) !== 0o400 || key.nlink !== 1)
-    fail("La clave TLS debe tener permisos 0400 y un único enlace.");
-  const cert = new X509Certificate(await readFile(settings.TLS_CERT_PATH));
+  if (key.nlink !== 1)
+    throw new TlsAccessPending("TLS_KEY_PATH debe tener un único enlace. " + keyHelp);
+  const mode = key.mode & 0o7777;
+  const namedReader = mode === 0o440;
+  if (namedReader) {
+    let acl;
+    try {
+      acl = await exec(
+        "Comprobando la ACL de TLS_KEY_PATH",
+        ["-cn", "--", settings.TLS_KEY_PATH],
+        { capture: true, resultLabel: null },
+        "getfacl",
+      );
+    } catch (error) {
+      if (wasInterrupted()) throw error;
+      throw new TlsAccessPending(
+        "No se pudo comprobar la ACL de TLS_KEY_PATH con getfacl. " + keyHelp,
+      );
+    }
+    if (!/^user::r--\nuser:[0-9]+:r--\ngroup::---\nmask::r--\nother::---$/.test(acl))
+      throw new TlsAccessPending("TLS_KEY_PATH tiene una ACL incompatible. " + keyHelp);
+  } else if (mode !== 0o400) {
+    throw new TlsAccessPending("TLS_KEY_PATH tiene permisos incompatibles. " + keyHelp);
+  }
+  let cert;
+  try {
+    cert = new X509Certificate(await readFile(settings.TLS_CERT_PATH));
+  } catch (error) {
+    if (!error.code?.startsWith("ERR_OSSL_")) throw error;
+    fail(
+      "TLS_CERT_PATH no contiene un certificado TLS reconocible. Revisa el archivo y repite npm run setup.",
+    );
+  }
   const hostMatches = isIPv4(origin.hostname)
     ? cert.checkIP(origin.hostname)
     : cert.checkHost(origin.hostname, { subject: "never" });
@@ -173,17 +495,13 @@ async function prepareTls({ root, settings, exec, fail, readFile, update }) {
       origin.hostname,
       settings.TLS_CERT_PATH,
     ],
-    {},
+    { failureHint: () => "Revisa la vigencia, el SAN y la cadena de TLS_CERT_PATH y TLS_CA_PATH." },
     "openssl",
   );
   view.info(
     "Cadena verificada contra TLS_CA_PATH. La confianza del navegador se configura manualmente.",
   );
-  if (key.uid !== 101) {
-    view.warn("HTTPS pendiente: el operador debe preparar la clave para el UID 101 de Nginx.");
-    return false;
-  }
-  return true;
+  return namedReader;
 }
 
 function checkCompose(config, project, backend, root, tls, settings, fail) {
@@ -244,10 +562,24 @@ function checkCompose(config, project, backend, root, tls, settings, fail) {
     const ports = services.frontend.ports ?? [];
     const frontend = services.frontend;
     const mounts = new Map(frontend.volumes?.map((mount) => [mount.target, mount]));
-    const ipam = config.networks.default?.ipam?.config ?? [];
+    const ipam = config.networks?.default?.ipam?.config ?? [];
     const network = subnet(ipam[0]?.subnet);
     const dynamic = subnet(ipam[0]?.ip_range);
     const nginx = isIPv4(settings.TLS_NGINX_IP ?? "") ? ipv4Number(settings.TLS_NGINX_IP) : -1;
+    if (
+      ipam.length !== 1 ||
+      !network ||
+      !dynamic ||
+      dynamic.first < network.first ||
+      dynamic.last > network.last ||
+      nginx <= network.first + 1 ||
+      nginx >= network.last ||
+      ipam[0]?.gateway === settings.TLS_NGINX_IP ||
+      (nginx >= dynamic.first && nginx <= dynamic.last)
+    )
+      fail(
+        "Red TLS inválida: revisa la relación entre TLS_SUBNET, TLS_DYNAMIC_RANGE y TLS_NGINX_IP.",
+      );
     if (
       services.backend.ports?.length ||
       ports.length !== 1 ||
@@ -259,14 +591,6 @@ function checkCompose(config, project, backend, root, tls, settings, fail) {
       services.backend.environment.AUTH_PUBLIC_ORIGIN !== settings.AUTH_PUBLIC_ORIGIN ||
       services.backend.environment.ACTIVATION_PAGE_URL !==
         settings.AUTH_PUBLIC_ORIGIN + "/activate" ||
-      ipam.length !== 1 ||
-      !network ||
-      !dynamic ||
-      dynamic.first < network.first ||
-      dynamic.last > network.last ||
-      nginx <= network.first + 1 ||
-      nginx >= network.last ||
-      (nginx >= dynamic.first && nginx <= dynamic.last) ||
       ![
         ["/etc/nginx/tls.crt", settings.TLS_CERT_PATH],
         ["/etc/nginx/tls.key", settings.TLS_KEY_PATH],
@@ -313,7 +637,7 @@ export async function setupDocker({
     resultLabel: "Docker",
     resultStatus: "Disponible",
   });
-  await exec("Comprobando Compose", ["compose", "version"], {
+  await exec("Comprobando Compose", ["compose", "version", "--short"], {
     resultLabel: "Compose",
     resultStatus: "Disponible",
   });
@@ -322,10 +646,6 @@ export async function setupDocker({
     view.warn(
       "Docker pendiente: el arranque asistido requiere una terminal en Linux. Consulta el README.",
     );
-    return;
-  }
-  if ((await ask("¿Preparar el proyecto con Docker Compose? [s/N] ")) !== "s") {
-    view.warn("Docker pendiente: seleccionaste la preparación manual.");
     return;
   }
   const stat = await lstat(root);
@@ -364,13 +684,17 @@ export async function setupDocker({
         "Los contextos de construcción deben excluir .env y .env.* con el .dockerignore generado.",
       );
   }
-  const update = async (values) => {
+  const update = async (values, replaceNetworkDefaults = false) => {
     let content = plan.content;
     for (const [name, value] of Object.entries(values)) {
       if (settings[name] === value) continue;
       const pattern = new RegExp("^" + name + "=[^\\r\\n]*", "gm");
       const lines = content.match(pattern) ?? [];
-      if (lines.length > 1 || (lines.length && settings[name]))
+      const replaceDefault =
+        replaceNetworkDefaults &&
+        Object.hasOwn(tlsDefaults, name) &&
+        settings[name] === tlsDefaults[name];
+      if (lines.length > 1 || (lines.length && settings[name] && !replaceDefault))
         fail("No se reemplazará la configuración existente: " + name + ".");
       const line = name + "=" + JSON.stringify(value);
       content = lines.length
@@ -382,16 +706,8 @@ export async function setupDocker({
     Object.assign(settings, values);
   };
 
-  if (tlsCapable) view.section("HTTPS local");
-  const tls = tlsCapable && (await prepareTls({ root, settings, exec, fail, readFile, update }));
-  if (tlsCapable && !tls) {
-    view.warn("HTTPS pendiente. El asistente no arrancó servicios ni publicó HTTP.");
-    return;
-  }
   view.section("Recursos de Compose");
   const base = ["compose", "--env-file", plan ? ".env" : "/dev/null", "-f", "compose.yaml"];
-  const compose = (label, args, flags) =>
-    exec(label, [...base, ...(tls ? ["-f", "compose.tls.yaml"] : []), ...args], flags);
   const skeleton = JSON.parse(
     await exec(
       "Identificando recursos del proyecto Compose",
@@ -433,29 +749,35 @@ export async function setupDocker({
       skeleton.volumes[volumeKey].driver_opts)
   )
     fail("La persistencia debe utilizar el volumen local generado por Compose.");
-  const containers = (
-    await exec(
-      "Inspeccionando contenedores existentes",
-      ["ps", "-aq", "--filter", "label=com.docker.compose.project=" + name],
-      { capture: true },
+  const listContainers = async () =>
+    (
+      await exec(
+        "Inspeccionando contenedores existentes",
+        ["ps", "-aq", "--no-trunc", "--filter", "label=com.docker.compose.project=" + name],
+        { capture: true },
+      )
     )
-  )
-    .split("\n")
-    .filter(Boolean);
-  const existing = [];
+      .split("\n")
+      .filter(Boolean)
+      .sort();
+  const containers = await listContainers();
+  const existing = new Map();
   for (const id of containers) {
-    const result = JSON.parse(
+    const { labels, image } = JSON.parse(
       await exec(
         "Comprobando la propiedad de un contenedor",
-        ["inspect", "--format", "{{json .Config.Labels}}", id],
+        ["inspect", "--format", '{"labels":{{json .Config.Labels}},"image":{{json .Image}}}', id],
         { capture: true },
       ),
     );
-    if (result["com.docker.compose.project.working_dir"] !== root)
+    if (labels["com.docker.compose.project.working_dir"] !== root)
       fail("El nombre Compose también pertenece a otro directorio.");
-    existing.push(result);
+    const service = labels["com.docker.compose.service"];
+    if (!Object.hasOwn(skeleton.services, service) || existing.has(service))
+      fail("Los contenedores existentes no coinciden con los servicios del proyecto.");
+    existing.set(service, { id, image, hash: labels["com.docker.compose.config-hash"] });
   }
-  const volumeExists =
+  const hasVolume = async () =>
     volumeName &&
     (
       await exec("Buscando el volumen de datos", ["volume", "ls", "--format", "{{.Name}}"], {
@@ -464,6 +786,8 @@ export async function setupDocker({
     )
       .split("\n")
       .includes(volumeName);
+  const volumeExists = await hasVolume();
+  let volumeMarker;
   if (volumeExists) {
     const volume = JSON.parse(
       await exec(
@@ -473,11 +797,8 @@ export async function setupDocker({
       ),
     );
     const service = project.database === "postgres" ? "postgres" : "backend";
-    const attachedToProject = existing.some(
-      (container) => container["com.docker.compose.service"] === service,
-    );
-    const reservedSqlite =
-      project.database === "sqlite" &&
+    const attachedToProject = existing.has(service);
+    const reservedBySetup =
       volume.Labels?.["io.brixa.setup.root"] === projectLocation &&
       /^[0-9a-f-]{36}$/.test(volume.Labels?.["io.brixa.setup"] ?? "");
     if (
@@ -485,15 +806,264 @@ export async function setupDocker({
       volume.Labels?.["com.docker.compose.volume"] !== volumeKey ||
       volume.Driver !== "local" ||
       Object.keys(volume.Options ?? {}).length ||
-      (!attachedToProject && !reservedSqlite)
+      (!attachedToProject && !reservedBySetup)
     )
       fail(
         "Volumen existente no atribuible con seguridad. Comprueba su origen y los contenedores con docker compose ps -a. Conserva el volumen y continúa manualmente.",
       );
-    view.success("Volumen de datos", "Existente, verificado");
+    if (reservedBySetup && project.database === "postgres")
+      volumeMarker = volume.Labels["io.brixa.setup"];
+    view.success(
+      "Volumen de datos",
+      reservedBySetup ? "Reserva de setup verificada" : "Existente, verificado",
+    );
   }
-  if (project.database !== "none" && !volumeExists && existing.length)
+  if (project.database !== "none" && !volumeExists && existing.size)
     fail("Hay contenedores existentes sin el volumen esperado. Revisa el estado manualmente.");
+
+  if (existing.size) view.info("Contenedores", "Configuración y salud por comprobar.");
+  const resume =
+    existing.size || volumeExists || (tlsCapable && tlsPaths.every((key) => settings[key]));
+  const question = resume
+    ? "¿Retomar la preparación de Docker con la configuración y los recursos existentes?"
+    : "¿Preparar el proyecto con Docker Compose?";
+  if (!(await view.confirm(question))) {
+    view.info("Preparación Docker aplazada", "Se conservaron la configuración y los recursos.");
+    return;
+  }
+  const sameResources = async () =>
+    (await listContainers()).join("\n") === containers.join("\n") &&
+    (await hasVolume()) === volumeExists;
+  if (
+    !(await sameResources()) ||
+    (plan && (await readFile(plan.destination, { privateFile: true })) !== plan.content)
+  )
+    fail(
+      "La configuración o los recursos cambiaron durante la confirmación. Repite npm run setup.",
+    );
+
+  if (tlsCapable) view.section("HTTPS local");
+  const tls =
+    tlsCapable &&
+    (await prepareTls({ root, settings, exec, fail, readFile, update, wasInterrupted }));
+  if (tlsCapable && !tls) {
+    view.warn(
+      "HTTPS pendiente. Se conservó la configuración. Prepara el par TLS y repite npm run setup.",
+    );
+    return;
+  }
+  const compose = (label, args, flags) =>
+    exec(label, [...base, ...(tls ? ["-f", "compose.tls.yaml"] : []), ...args], flags);
+
+  const readCompose = async (flags) =>
+    JSON.parse(
+      await compose("Validando el Compose efectivo", ["config", "--format", "json"], {
+        ...flags,
+        capture: true,
+      }),
+    );
+  const checkNetwork = async (config, hasContainers, allowSuggestion) => {
+    if (Object.keys(config.networks ?? {}).length !== 1)
+      fail("El proyecto debe utilizar la red local generada por Compose.");
+    return checkDockerNetwork(
+      config.networks.default,
+      name,
+      hasContainers,
+      exec,
+      fail,
+      allowSuggestion,
+    );
+  };
+  // Solo lectura/build de frontend. Compose exige interpolar también PostgreSQL.
+  const previewFlags =
+    project.database === "postgres" && !volumeExists
+      ? {
+          exactEnv: {
+            ...env,
+            DATABASE_URL: "postgresql://app_exec@postgres/app",
+            POSTGRES_PASSWORD: "preflight",
+          },
+        }
+      : {};
+  let preview = await readCompose(previewFlags);
+  checkCompose(preview, project, backend, root, tls, settings, fail);
+  const pool = preview.networks?.default?.ipam?.config?.[0];
+  const defaultNetwork =
+    tls &&
+    !volumeExists &&
+    !existing.size &&
+    pool?.subnet === tlsDefaults.TLS_SUBNET &&
+    pool.ip_range === tlsDefaults.TLS_DYNAMIC_RANGE &&
+    settings.TLS_NGINX_IP === tlsDefaults.TLS_NGINX_IP &&
+    Object.entries(tlsDefaults).every(([key, value]) => !settings[key] || settings[key] === value);
+  const conflict = await checkNetwork(preview, existing.size > 0, defaultNetwork);
+  if (conflict) {
+    view.warn(conflict.message);
+    const { suggestion } = conflict;
+    if (suggestion) {
+      view.detail(
+        "Sugerencia: " + suggestion.TLS_SUBNET + " sin solapamiento observado en Docker local.",
+      );
+      view.detail("Las VPN y rutas externas pueden exigir otra configuración.");
+    } else {
+      view.warn("No se encontró una alternativa entre los rangos comprobados.");
+    }
+    const options = [
+      { value: "manual", label: "Configurar manualmente" },
+      { value: "later", label: "Continuar más tarde" },
+    ];
+    if (suggestion)
+      options.unshift({ value: "suggested", label: "Usar la configuración sugerida" });
+    const choice = await view.select("¿Cómo quieres continuar?", options, suggestion ? 0 : 1);
+    if (choice !== "suggested") {
+      if (choice === "manual")
+        view.detail(
+          "Ajusta juntos TLS_SUBNET, TLS_DYNAMIC_RANGE y TLS_NGINX_IP en .env; la IP debe quedar dentro de la subred y fuera del rango dinámico y de la puerta de enlace.",
+        );
+      view.info("Red pendiente", "Conserva la configuración y repite npm run setup.");
+      return;
+    }
+    preview = await readCompose({
+      exactEnv: { ...(previewFlags.exactEnv ?? env), ...suggestion },
+    });
+    checkCompose(preview, project, backend, root, tls, { ...settings, ...suggestion }, fail);
+    const selected = preview.networks.default.ipam.config[0];
+    if (
+      selected.subnet !== suggestion.TLS_SUBNET ||
+      selected.ip_range !== suggestion.TLS_DYNAMIC_RANGE
+    )
+      fail(
+        "Compose no aplicó la subred sugerida. Revisa compose.tls.yaml; no se guardó la selección.",
+      );
+
+    await checkNetwork(preview, false);
+    await update(suggestion, true);
+    view.success("Red TLS", "Configuración guardada en .env");
+  }
+
+  if (tls) {
+    const frontend = preview.services.frontend;
+    if (
+      frontend.user ||
+      frontend.userns_mode ||
+      frontend.group_add ||
+      frontend.privileged ||
+      frontend.cap_add?.length
+    )
+      fail(
+        "El servicio frontend debe conservar la identidad sin privilegios de la imagen generada.",
+      );
+    const mounts = frontend.volumes.filter(({ target }) =>
+      ["/etc/nginx/tls.key", "/etc/nginx/tls.crt"].includes(target),
+    );
+    const existingImage = existing.get("frontend")?.image;
+    let imageReady = Boolean(existingImage);
+    if (existingImage) view.info("Imagen frontend", "Se usará la del contenedor.");
+    const ready = await retryTls(async () => {
+      const namedReader = await verifyTlsFiles(
+        root,
+        settings,
+        tls,
+        exec,
+        fail,
+        readFile,
+        wasInterrupted,
+      );
+      if (!imageReady) {
+        await compose(
+          "Construyendo la imagen frontend para comprobar TLS",
+          ["build", "frontend"],
+          previewFlags,
+        );
+        imageReady = true;
+      }
+      const unreadable = await exec(
+        "Comprobando que Nginx puede leer el par TLS y que certificado y clave coinciden",
+        [
+          "run",
+          "--rm",
+          "--network",
+          "none",
+          "--cap-drop",
+          "ALL",
+          "--security-opt",
+          "no-new-privileges",
+          ...mounts.flatMap(({ source, target }) => [
+            "--mount",
+            `type=bind,src=${source},dst=${target},readonly`,
+          ]),
+          "--entrypoint",
+          "sh",
+          existingImage ?? frontend.image ?? name + "-frontend",
+          "-ec",
+          [
+            'test "$(id -u)" -ne 0',
+            // Comprueba que se puede abrir el montaje sin leer ni imprimir su contenido.
+            "unreadable=",
+            "for file in /etc/nginx/tls.key /etc/nginx/tls.crt; do",
+            '  if ! ( : < "$file" ) 2>/dev/null; then printf "%s\\n" "$file"; unreadable=1; fi',
+            "done",
+            'if test -n "$unreadable"; then exit 0; fi',
+            // Si el proceso no es el propietario y no tiene capacidades, la única
+            // vía de lectura del patrón ACL admitido es su entrada nominal.
+            ...(namedReader
+              ? [
+                  'if test "$(id -u)" = "$(stat -c %u /etc/nginx/tls.key)"; then echo /etc/nginx/tls.key; exit 0; fi',
+                ]
+              : []),
+            "config=$(mktemp)",
+            `printf '%s\n' 'pid /tmp/nginx.pid; error_log stderr; events {} http { access_log off; server { listen 8443 ssl; ssl_certificate /etc/nginx/tls.crt; ssl_certificate_key /etc/nginx/tls.key; } }' > "$config"`,
+            'nginx -t -c "$config"',
+          ].join("\n"),
+        ],
+        {
+          capture: true,
+          resultLabel: null,
+          failureHint: (diagnostic) => {
+            if (
+              /bind source path does not exist|error mounting [^\n]+: permission denied/i.test(
+                diagnostic,
+              )
+            )
+              throw new TlsAccessPending(
+                "Docker no pudo montar el par TLS. Revisa las rutas TLS_KEY_PATH y TLS_CERT_PATH y su acceso desde el daemon. " +
+                  keyHelp,
+              );
+            if (/key values mismatch/i.test(diagnostic))
+              return "TLS_CERT_PATH y TLS_KEY_PATH no forman un par. Revisa los archivos y repite npm run setup.";
+            return "Nginx no pudo validar el par TLS. Revisa el formato y la correspondencia del certificado y la clave.";
+          },
+        },
+      );
+      if (unreadable) {
+        const paths = [
+          ["/etc/nginx/tls.key", "TLS_KEY_PATH"],
+          ["/etc/nginx/tls.crt", "TLS_CERT_PATH"],
+        ]
+          .filter(([target]) => unreadable.split("\n").includes(target))
+          .map(([, name]) => name);
+        if (!paths.length) fail("Resultado inesperado al comprobar el acceso TLS de Nginx.");
+        throw new TlsAccessPending(
+          "Nginx no tiene el acceso requerido a " +
+            paths.join(" y ") +
+            ". " +
+            (paths.includes("TLS_KEY_PATH")
+              ? keyHelp
+              : "Da acceso de lectura al certificado público a la identidad efectiva de Nginx."),
+        );
+      }
+      view.success("Par TLS", "Leído y validado por Nginx");
+    }, wasInterrupted);
+    if (!ready) return;
+    if (
+      !(await sameResources()) ||
+      JSON.stringify(await readCompose(previewFlags)) !== JSON.stringify(preview)
+    )
+      fail(
+        "Los recursos o la configuración Compose cambiaron. Se conservaron los archivos TLS. Repite npm run setup.",
+      );
+    await checkNetwork(preview, existing.size > 0);
+  }
 
   let postgres;
   if (project.database === "postgres") {
@@ -512,8 +1082,13 @@ export async function setupDocker({
     if (fresh) {
       if (keys.some((key) => settings[key]))
         fail("Ya hay credenciales, pero falta el volumen. Revisa el estado antes de aprovisionar.");
-      if ((await ask("¿Crear y aprovisionar un PostgreSQL local dedicado? [s/N] ")) !== "s") {
-        view.warn("PostgreSQL pendiente. No se inició la aplicación.");
+      view.detail(
+        "Se creará una base local dedicada. Las credenciales quedarán en el .env privado.",
+      );
+      if (!(await view.confirm("¿Crear y aprovisionar un PostgreSQL local dedicado?"))) {
+        view.warn(
+          "PostgreSQL pendiente. Se conservó la configuración TLS. Repite npm run setup para aprovisionar la base.",
+        );
         return;
       }
       await update({
@@ -554,44 +1129,10 @@ export async function setupDocker({
     postgres = { database, admin, fresh, ownerPassword, appPassword };
   }
 
-  const config = JSON.parse(
-    await compose("Validando el Compose efectivo", ["config", "--format", "json"], {
-      capture: true,
-    }),
-  );
+  const config = await readCompose();
   checkCompose(config, project, backend, root, tls, settings, fail);
-  const network = config.networks.default;
-  if (
-    Object.keys(config.networks).length !== 1 ||
-    network?.name !== name + "_default" ||
-    network.external
-  )
-    fail("El proyecto debe utilizar la red local generada por Compose.");
-  const usedNetwork = (
-    await exec(
-      "Inspeccionando la red Compose",
-      ["network", "ls", "--filter", "name=^" + network.name + "$", "--format", "{{.Name}}"],
-      { capture: true },
-    )
-  )
-    .split("\n")
-    .includes(network.name);
-  if (usedNetwork) {
-    const labels = JSON.parse(
-      await exec(
-        "Comprobando la propiedad de la red Compose",
-        ["network", "inspect", "--format", "{{json .Labels}}", network.name],
-        { capture: true },
-      ),
-    );
-    if (
-      !existing.length ||
-      labels?.["com.docker.compose.project"] !== name ||
-      labels["com.docker.compose.network"] !== "default"
-    )
-      fail("Hay una red existente que setup no puede atribuir a este proyecto.");
-  }
-  if (existing.length) {
+  await checkNetwork(config, existing.size > 0);
+  if (existing.size) {
     const hashes = new Map(
       (
         await compose(
@@ -603,19 +1144,12 @@ export async function setupDocker({
         .split("\n")
         .map((line) => line.split(/\s+/, 2)),
     );
-    if (
-      existing.some(
-        (labels) =>
-          hashes.get(labels["com.docker.compose.service"]) !==
-          labels["com.docker.compose.config-hash"],
-      )
-    )
+    if ([...existing].some(([service, { hash }]) => hashes.get(service) !== hash))
       fail(
         "La configuración de un contenedor existente difiere. Revisa Compose manualmente antes de reintentar.",
       );
   }
 
-  let volumeMarker;
   if (volumeName && !volumeExists) {
     volumeMarker = randomUUID();
     await exec("Reservando un volumen nuevo para este proyecto", [
@@ -640,11 +1174,62 @@ export async function setupDocker({
     view.success("Volumen de datos", "Nuevo, reservado");
   }
 
+  const healthy = async (services) => {
+    if (!services.every((service) => existing.has(service))) return false;
+    const ids = (
+      await exec(
+        "Comprobando la salud de los contenedores existentes",
+        [
+          "ps",
+          "--no-trunc",
+          "--quiet",
+          "--filter",
+          "health=healthy",
+          "--filter",
+          "label=com.docker.compose.project=" + name,
+        ],
+        { capture: true },
+      )
+    ).split("\n");
+    return services.every((service) => ids.includes(existing.get(service).id));
+  };
+  const services = Object.keys(config.services);
+  const up = async (label, services, flags) => {
+    const current = await readCompose();
+    if (JSON.stringify(current) !== JSON.stringify(config))
+      fail("La configuración Compose cambió durante setup. Revisa .env y repite npm run setup.");
+    const attached =
+      existing.size ||
+      (
+        await compose("Consultando contenedores", ["ps", "-aq"], {
+          capture: true,
+        })
+      ).length;
+    await checkNetwork(current, Boolean(attached));
+    if (await healthy(services.length ? services : Object.keys(current.services))) {
+      view.success(
+        services.length ? "PostgreSQL existente" : "Servicios existentes",
+        "Salud comprobada",
+      );
+      return false;
+    }
+    await compose(
+      label,
+      ["up", "-d", "--wait", "--wait-timeout", "90", "--no-recreate", ...services],
+      {
+        ...flags,
+        failureHint: dockerUpHint,
+      },
+    );
+    return true;
+  };
+
   if (postgres)
     await preparePostgres({
       postgres,
       settings,
       compose,
+      up,
       exec,
       volumeName,
       volumeMarker,
@@ -653,11 +1238,19 @@ export async function setupDocker({
       fail,
     });
 
-  view.section("Imágenes de la aplicación");
-  await compose("Construyendo las imágenes de la aplicación", ["build"], {
-    timed: true,
-    resultLabel: "Build de imágenes",
-  });
+  if (migrations || !(await healthy(services))) {
+    view.section("Imágenes de la aplicación");
+    await compose(
+      "Construyendo las imágenes de la aplicación",
+      tls ? ["build", "backend"] : ["build"],
+      {
+        timed: true,
+        resultLabel: "Build de imágenes",
+      },
+    );
+  } else {
+    view.info("Imágenes de la aplicación", "Se conservan las de los servicios en ejecución.");
+  }
   const image = config.services.backend.image ?? name + "-backend";
   const language = project.language === "ts" ? "ts" : "js";
   const tree = language === "ts" ? "dist" : "src";
@@ -739,42 +1332,6 @@ export async function setupDocker({
       ],
       runtime,
     );
-  if (tls) {
-    await exec("Comprobando lectura del certificado y la clave como Nginx", [
-      "run",
-      "--rm",
-      "--network",
-      "none",
-      "--mount",
-      "type=bind,src=" + settings.TLS_KEY_PATH + ",dst=/etc/nginx/tls.key,readonly",
-      "--mount",
-      "type=bind,src=" + settings.TLS_CERT_PATH + ",dst=/etc/nginx/tls.crt,readonly",
-      "--entrypoint",
-      "sh",
-      config.services.frontend.image ?? name + "-frontend",
-      "-c",
-      'test "$(id -u)" = 101 && test -r /etc/nginx/tls.key && test -r /etc/nginx/tls.crt',
-    ]);
-    await job(
-      "Comprobando correspondencia del certificado y la clave",
-      [
-        "--input-type=module",
-        "--eval",
-        'import {readFileSync} from "node:fs"; import {X509Certificate,createPrivateKey} from "node:crypto";' +
-          'if(!new X509Certificate(readFileSync("/tmp/setup.crt")).checkPrivateKey(createPrivateKey(readFileSync("/tmp/setup.key")))) process.exit(1);',
-      ],
-      {},
-      false,
-      [
-        "--user",
-        "101",
-        "--mount",
-        "type=bind,src=" + settings.TLS_CERT_PATH + ",dst=/tmp/setup.crt,readonly",
-        "--mount",
-        "type=bind,src=" + settings.TLS_KEY_PATH + ",dst=/tmp/setup.key,readonly",
-      ],
-    );
-  }
   if (migrations) view.section(postgres ? "Migraciones PostgreSQL" : "SQLite y migraciones");
   if (postgres) await checkRuntime(false);
   if (migrations)
@@ -808,26 +1365,17 @@ export async function setupDocker({
     return;
   }
   view.section("Servicios Docker");
-  await compose(
-    "Iniciando los servicios y esperando su salud",
-    ["up", "-d", "--wait", "--wait-timeout", "90", "--no-recreate"],
-    {
-      resultLabel: "Servicios Docker",
-      resultStatus: "Salud comprobada",
-      failureHint: (diagnostic) =>
-        /port is already allocated|address already in use|failed to bind host port|ports are not available/i.test(
-          diagnostic,
-        )
-          ? "Un puerto publicado está ocupado. Libéralo y repite npm run setup. Si cambias el puerto, revisa y recrea manualmente solo el contenedor afectado, conservando los volúmenes."
-          : "Comprueba los contenedores y su salud con docker compose ps -a antes de reintentar. Conserva los volúmenes.",
-    },
-  );
+  const started = await up("Iniciando los servicios y esperando su salud", [], {
+    resultLabel: "Servicios Docker",
+    resultStatus: "Salud comprobada",
+  });
   const swagger = config.services.backend.environment?.ENABLE_API_DOCS;
   if (tls) {
     view.info("Comprobando /api/health por HTTPS con la CA configurada…");
     await checkHttps(settings.AUTH_PUBLIC_ORIGIN, await readFile(settings.TLS_CA_PATH), fail);
     return {
       running: true,
+      started,
       swagger,
       url: settings.AUTH_PUBLIC_ORIGIN,
       command: "docker compose --env-file .env -f compose.yaml -f compose.tls.yaml",
@@ -842,6 +1390,7 @@ export async function setupDocker({
   const match = /^(?:0\.0\.0\.0|127\.0\.0\.1):([0-9]+)$/.exec(binding.split("\n")[0]);
   return {
     running: true,
+    started,
     swagger,
     url: match && "http://localhost:" + match[1],
     command: "docker compose",
@@ -853,6 +1402,7 @@ async function preparePostgres({
   postgres,
   settings,
   compose,
+  up,
   exec,
   volumeName,
   volumeMarker,
@@ -861,15 +1411,7 @@ async function preparePostgres({
   fail,
 }) {
   const { database, admin, fresh, ownerPassword, appPassword } = postgres;
-  await compose("Iniciando solo PostgreSQL y esperando su salud", [
-    "up",
-    "-d",
-    "--wait",
-    "--wait-timeout",
-    "90",
-    "--no-recreate",
-    "postgres",
-  ]);
+  await up("Iniciando solo PostgreSQL y esperando su salud", ["postgres"]);
   const id = await compose("Identificando el contenedor PostgreSQL", ["ps", "-q", "postgres"], {
     capture: true,
   });
@@ -921,8 +1463,28 @@ async function preparePostgres({
       ],
       flags,
     );
+  async function checkIdentity(role, password) {
+    const identity = await compose(
+      "Verificando la conexión TCP de " + (role === admin ? "administración" : role),
+      [
+        "exec",
+        "-T",
+        "postgres",
+        "sh",
+        "-c",
+        "IFS= read -r wrong; IFS= read -r PGPASSWORD; export PGPASSWORD; " +
+          'if PGPASSWORD="$wrong" psql -XwAt -h postgres -U "$1" -d "$2" -c "SELECT 1" >/dev/null 2>&1; then exit 1; fi; ' +
+          'exec psql -XwAt -h postgres -U "$1" -d "$2" -c "SELECT current_user"',
+        "sh",
+        role,
+        database,
+      ],
+      { input: secret() + "\n" + password + "\n", capture: true },
+    );
+    if (identity !== role) fail("La identidad PostgreSQL no coincide con el rol solicitado.");
+  }
   const roles = "('table_owner','app_exec')";
-  if (fresh) {
+  if (volumeMarker) {
     const marker = await exec(
       "Verificando de nuevo el volumen reservado",
       ["volume", "inspect", "--format", '{{index .Labels "io.brixa.setup"}}', volumeName],
@@ -939,21 +1501,26 @@ async function preparePostgres({
       ],
       { capture: true },
     );
-    if (empty !== "t") fail("La base no está vacía. No se modificaron roles.");
-    await psql(
-      "Aprovisionando los roles con ops/provision.sql",
-      ["-v", "target=" + database, "-f", "-"],
-      { input: await readFile(path.join(backend, "ops", "provision.sql")) },
-    );
-    for (const [role, password] of [
-      ["table_owner", ownerPassword],
-      ["app_exec", appPassword],
-    ]) {
+    if (fresh && empty !== "t") fail("La base no está vacía. No se modificaron roles.");
+    if (empty === "t") {
+      if (!fresh)
+        view.info("PostgreSQL", "Reserva existente; aprovisionamiento de roles pendiente.");
+      await checkIdentity(admin, settings.POSTGRES_PASSWORD);
       await psql(
-        "Asignando una credencial SCRAM a " + role,
-        ["-c", "SET password_encryption = 'scram-sha-256'", "-c", "\\password " + role],
-        { input: password + "\n" + password + "\n" },
+        "Aprovisionando los roles con ops/provision.sql",
+        ["-v", "target=" + database, "-f", "-"],
+        { input: await readFile(path.join(backend, "ops/provision.sql")) },
       );
+      for (const [role, password] of [
+        ["table_owner", ownerPassword],
+        ["app_exec", appPassword],
+      ]) {
+        await psql(
+          "Asignando una credencial SCRAM a " + role,
+          ["-c", "SET password_encryption = 'scram-sha-256'", "-c", "\\password " + role],
+          { input: password + "\n" + password + "\n" },
+        );
+      }
     }
   }
   const ready = await psql(
@@ -981,23 +1548,6 @@ async function preparePostgres({
     ["table_owner", ownerPassword],
     ["app_exec", appPassword],
   ]) {
-    const identity = await compose(
-      "Verificando la conexión TCP de " + (role === admin ? "administración" : role),
-      [
-        "exec",
-        "-T",
-        "postgres",
-        "sh",
-        "-c",
-        "IFS= read -r wrong; IFS= read -r PGPASSWORD; export PGPASSWORD; " +
-          'if PGPASSWORD="$wrong" psql -XwAt -h postgres -U "$1" -d "$2" -c "SELECT 1" >/dev/null 2>&1; then exit 1; fi; ' +
-          'exec psql -XwAt -h postgres -U "$1" -d "$2" -c "SELECT current_user"',
-        "sh",
-        role,
-        database,
-      ],
-      { input: secret() + "\n" + password + "\n", capture: true },
-    );
-    if (identity !== role) fail("La identidad PostgreSQL no coincide con el rol solicitado.");
+    await checkIdentity(role, password);
   }
 }

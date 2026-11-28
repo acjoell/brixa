@@ -235,11 +235,12 @@ async function run(
     failureHint,
     afterInterrupt = false,
     timeout,
+    quiet = false,
   } = {},
 ) {
   if (!afterInterrupt) checkInterruption(label);
   const began = performance.now();
-  const clearProgress = view.progress(label, tty, interrupted);
+  const clearProgress = quiet ? () => {} : view.progress(label, tty, interrupted);
   endProgress = () => {
     clearProgress();
     endProgress = undefined;
@@ -292,7 +293,8 @@ async function run(
       );
     endProgress?.();
     const elapsed = (performance.now() - began) / 1000;
-    if (resultLabel) view.success(resultLabel, timed ? `${elapsed.toFixed(1)} s` : resultStatus);
+    if (!quiet && resultLabel)
+      view.success(resultLabel, timed ? `${elapsed.toFixed(1)} s` : resultStatus);
     return output.trim();
   } finally {
     endProgress?.();
@@ -409,21 +411,6 @@ function showProject() {
   view.heading();
   view.rule();
   view.text(path.basename(root).replace(/[\p{Cc}\p{Cf}]/gu, "�"));
-  view.detail(
-    [
-      project.language === "ts" ? "TypeScript" : "JavaScript",
-      project.modality !== "backend" && "React · Vite · Tailwind CSS",
-      project.modality !== "frontend" && "Express",
-      project.database === "postgres" && "PostgreSQL",
-      project.database === "sqlite" && "SQLite",
-      project.auth && "Auth",
-      project.docker && "Docker Compose",
-      project.apiDocs && "OpenAPI",
-      project.i18n && "i18n",
-    ]
-      .filter(Boolean)
-      .join(" · "),
-  );
 }
 
 function summarize(plan, complete, docker) {
@@ -446,7 +433,11 @@ function summarize(plan, complete, docker) {
   view.rule();
   const next = [];
   if (docker?.running) {
-    view.success("Servicios Docker iniciados y comprobados.");
+    view.success(
+      docker.started
+        ? "Servicios Docker iniciados y comprobados."
+        : "Servicios Docker existentes y comprobados.",
+    );
     if (docker.url) next.push(docker.url, "");
     else next.push(`$ ${docker.portCommand}`);
     next.push(`$ ${docker.command} ps`);
@@ -464,9 +455,9 @@ function summarize(plan, complete, docker) {
         ? "docker compose --env-file .env -f compose.yaml -f compose.tls.yaml"
         : "docker compose";
       next.push(`$ ${command} ps`);
-      if (tls || !project.auth)
+      if (!tls && !project.auth)
         next.push("", "Tras completar los requisitos:", `$ ${command} up -d`);
-      if (tls) view.detail("Acceso HTTPS aún sin verificar.");
+      if (tls) view.detail("Completa la preparación TLS y repite npm run setup.");
     } else {
       const fullstack = project.modality === "fullstack";
       if (project.modality !== "frontend") {
@@ -649,6 +640,7 @@ process.on("SIGTERM", stop);
 try {
   await setup();
 } catch (error) {
+  if (error?.name === "AbortError") interrupted = true;
   view.error(
     interrupted && !(error instanceof SetupError)
       ? "Preparación interrumpida. Repite npm run setup para continuar."

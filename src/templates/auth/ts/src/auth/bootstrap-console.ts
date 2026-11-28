@@ -1,5 +1,6 @@
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
+import type { WriteStream } from "node:tty";
 import { BootstrapError } from "./bootstrap.js";
 import { emailSchema } from "./email.js";
 import { newPasswordIssue, parsePasswordPolicy } from "./password-policy.js";
@@ -24,13 +25,13 @@ const violet = stdout.hasColors?.(2 ** 24)
     ? "38;5;147"
     : "35";
 
-function paint(stream: typeof stdout, code: string, text: string) {
+function paint(stream: WriteStream, code: string, text: string) {
   return stream.isTTY && env.TERM !== "dumb" && env.NO_COLOR === undefined && stream.hasColors?.()
     ? `\x1b[${code}m${text}\x1b[0m`
     : text;
 }
 
-function mark(code: string, symbol: string, fallback: string, stream = stdout) {
+function mark(code: string, symbol: string, fallback: string, stream: WriteStream = stdout) {
   return paint(stream, code, unicode && stream.isTTY ? symbol : fallback);
 }
 

@@ -2,7 +2,8 @@
 
 Usage: python3 scripts/test-bootstrap-tty.py BACKEND sqlite|postgres
        python3 scripts/test-bootstrap-tty.py FRESH_BACKEND sqlite setup
-       python3 scripts/test-bootstrap-tty.py FRONTEND frontend presentation
+       python3 scripts/test-bootstrap-tty.py TS_AUTH_BACKEND sqlite|postgres compile
+       python3 scripts/test-bootstrap-tty.py FRONTEND frontend presentation|prompts
 Setup mode installs dependencies and creates .env and the SQLite database.
 Requires a POSIX pseudo-terminal. With no fixture URL, PostgreSQL mode only
 exercises rejected configuration. Use the bootstrap-tty mode of
@@ -169,6 +170,7 @@ def presentation(frontend, env):
         assert violet in success and success.count(spinner_label) >= 3
         assert clear in success and "│".encode() in success and b"Siguientes pasos" in success
         assert b"$ npm run dev" in success
+        assert b"Tailwind CSS" not in success and b"React" not in success
         readme = (frontend.resolve() / "README.md").as_uri().encode()
         assert b"\x1b]8;;" + readme + b"\x1b\\README.md\x1b]8;;\x1b\\" in success
         without_links = interactive(
@@ -192,6 +194,51 @@ def presentation(frontend, env):
             assert spinner_label not in failure[failure.index(message):]
             assert b"Preparaci\xc3\xb3n completada" not in failure
     print("Setup PTY: color, texto plano, animación y limpieza al completar, fallar o cancelar")
+
+
+def setup_prompts(project, env):
+    env = {**env, "TERM": "xterm-256color", "COLORTERM": "truecolor", "LC_ALL": "C.UTF-8"}
+    env.pop("NO_COLOR", None)
+    env.pop("FORCE_COLOR", None)
+    command = ("node", "--input-type=module", "-e", """
+import { terminalView as view } from "./scripts/setup-terminal.mjs";
+try {
+  const tls = await view.select("HTTPS", [
+    {label: "Existentes", value: "existing"},
+    {label: "Generar", value: "generate"},
+    {label: "Más tarde", value: "later"},
+  ], 0);
+  const confirmed = await view.confirm("¿Continuar?");
+  console.log(tls + ":" + confirmed);
+} catch (error) {
+  if (error.name !== "AbortError") throw error;
+  console.log("Cancelado");
+  process.exitCode = 130;
+}
+""")
+    confirm = b"[y/N] "
+    output = interactive(project, env, [
+        (b"> Existentes", b"\x1b[B"),
+        (b"> Generar", b"\x1b[B"),
+        ("> Más tarde".encode(), b"\x1b[A"),
+        (b"> Generar", b"\r"),
+        (confirm, b"s\r"),
+        (confirm, b"Y\r"),
+    ], b"generate:true", 0, command)
+    assert b"Respuesta" not in output
+    assert b"Responde y o n." in output and b"\x1b[38;2;180;160;255m" in output
+    narrow = interactive(project, {**env, "NO_COLOR": "1"}, [
+        (b"[1]: ", b"8\r"),
+        (b"[1]: ", b"\r"),
+        (confirm, b"\r"),
+    ], b"existing:false", 0, command, columns=29)
+    assert b"Respuesta" in narrow
+    assert b"1. Existentes" in narrow and b"Elige un n" in narrow and not SGR.search(narrow)
+    for key in (b"\x03", b"\x04", None):
+        interactive(project, env, [(b"> Existentes", key)], b"Cancelado", 130, command)
+    interactive(project, env, [(b"> Existentes", b"\r"), (confirm, b"\x04")],
+                b"Cancelado", 130, command)
+    print("Setup PTY: flechas, Enter, confirmaciones, entradas inválidas, modo estrecho y cancelación")
 
 
 def recovery(backend, engine, env):
@@ -236,6 +283,13 @@ def main():
     env = {**os.environ}
     env.pop("MIGRATION_DATABASE_URL", None)
     env.pop("POSTGRES_PASSWORD", None)
+    if sys.argv[3:] == ["compile"]:
+        assert (backend / "src/auth/bootstrap-console.ts").is_file()
+        subprocess.run(("npm", "run", "build"), cwd=backend, env=env, check=True, timeout=60)
+        return
+    if sys.argv[3:] == ["prompts"]:
+        setup_prompts(backend, env)
+        return
     if sys.argv[3:] == ["presentation"]:
         assert engine == "frontend"
         presentation(backend, env)
