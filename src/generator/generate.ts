@@ -425,11 +425,6 @@ POSTGRES_DB=app
   await appendEnvBlock(envPath, content, "Docker PostgreSQL");
 }
 
-function dockerMigrationCommand(language: Language, postgres: boolean): string {
-  const command = language === "ts" ? "node dist/db/migrate.js" : "npm run db:migrate";
-  return `docker compose run --rm ${postgres ? "-e MIGRATION_DATABASE_URL " : ""}backend ${command}`;
-}
-
 async function copyBackendDockerfile(source: string, destination: string, database: Database) {
   if (database !== "sqlite") {
     await fs.copyFile(source, destination);
@@ -1616,178 +1611,13 @@ export function nextStepsMessage(
         "). Si algo falla, abre un issue: https://github.com/acjoell/brixa/issues"
       : "";
 
-  if (auth) {
-    return [
-      "",
-      `✔ Proyecto creado en: ${outputDir}`,
-      `  cd ${name}`,
-      "  Sigue el README.md generado para configurar Auth, aplicar las migraciones y crear el administrador inicial.",
-      experimentalWarning,
-      "",
-    ].join("\n");
-  }
-
-  if (modality === "fullstack") {
-    const lines = [
-      "",
-      `✔ Proyecto creado en: ${outputDir}`,
-      "",
-      "Pasos para continuar:",
-      `  cd ${name}`,
-      "",
-      "  # Terminal 1 — Backend:",
-      "  cd backend",
-      "  npm install",
-      "  npm run dev",
-      "",
-      "  # Terminal 2 — Frontend:",
-      "  cd frontend",
-      "  npm install",
-      "  npm run dev",
-    ];
-
-    if (docker) {
-      lines.push(
-        "",
-        "  # O con Docker:",
-        "  # (Recomendado: ejecuta npm install en frontend/ y backend/ antes de construir para fijar el lockfile)",
-      );
-      if (database === "postgres" || database === "sqlite") {
-        lines.push(
-          "  # (Importante: ejecuta npm run db:generate dentro de backend/ antes de docker compose build; sin la carpeta drizzle/ el build falla)",
-        );
-      }
-      lines.push(
-        "  docker compose up -d",
-        "  # Aplicación web disponible en: http://localhost:8080",
-        "  # Ruta de salud: http://localhost:8080/api/health",
-      );
-    }
-
-    if (database === "postgres") {
-      lines.push(
-        "",
-        "  # Base de datos (PostgreSQL):",
-        "  # 1. Consulta backend/ops/README.md; configura DATABASE_URL de app_exec",
-        "  # 2. Define tus tablas en backend/src/db/schema",
-        "  # 3. Genera y aplica migraciones con MIGRATION_DATABASE_URL según docs/deployment.md.",
-      );
-      if (docker) {
-        const migrateCmd = dockerMigrationCommand(language ?? "js", true);
-        lines.push("  #    En Docker (desde la raíz):", `  #    ${migrateCmd}`);
-      }
-    } else if (database === "sqlite") {
-      lines.push(
-        "",
-        "  # Base de datos (SQLite):",
-        "  # 1. Configura DATABASE_URL en backend/.env (por defecto: file:./data/app.db)",
-        "  # 2. Define tus tablas en backend/src/db/schema",
-        "  # 3. Genera y aplica migraciones: cd backend && npm run db:generate && npm run db:migrate",
-      );
-      if (docker) {
-        const migrateCmd =
-          language === "ts"
-            ? "docker compose run --rm backend node dist/db/migrate.js"
-            : "docker compose run --rm backend npm run db:migrate";
-        lines.push("  #    En Docker (desde la raíz):", `  #    ${migrateCmd}`);
-      }
-    }
-
-    if (apiDocs) {
-      lines.push(
-        "",
-        "  # Documentación de API:",
-        "  # 1. Configura ENABLE_API_DOCS=true en .env para activarla",
-        "  # 2. Accede en el navegador a http://localhost:5173/api/docs/ (o http://localhost:8080/api/docs/ con Docker)",
-      );
-    }
-
-    if (i18n) {
-      lines.push(
-        "",
-        "  # Internacionalización:",
-        "  # Verifica paridad de claves y marcadores:",
-        "  cd frontend && npm run check:i18n && cd ..",
-      );
-    }
-
-    if (experimentalWarning) lines.push(experimentalWarning);
-    lines.push("");
-    return lines.join("\n");
-  }
-
-  const lines = [
+  return [
     "",
     `✔ Proyecto creado en: ${outputDir}`,
+    `  cd "${name}"`,
+    "  npm run setup  # Preparación opcional",
+    "  Consulta el README.md generado para la preparación manual, los comandos de desarrollo y las guías.",
+    experimentalWarning,
     "",
-    "Pasos para continuar:",
-    `  cd ${name}`,
-    "  npm install",
-    "  npm run dev",
-  ];
-
-  if (docker) {
-    lines.push(
-      "",
-      "  # O con Docker:",
-      "  # (Recomendado: ejecuta npm install antes de docker compose build para fijar el lockfile)",
-    );
-    if (database === "postgres" || database === "sqlite") {
-      lines.push(
-        "  # (Importante: ejecuta npm run db:generate antes de docker compose build; sin la carpeta drizzle/ el build falla)",
-      );
-    }
-    lines.push("  docker compose up -d");
-  }
-
-  if (database === "postgres") {
-    lines.push(
-      "",
-      "  # Base de datos (PostgreSQL):",
-      "  # 1. Configura DATABASE_URL en .env",
-      "  # 2. Define tus tablas en src/db/schema",
-      "  # 3. Genera y aplica migraciones con MIGRATION_DATABASE_URL según docs/deployment.md.",
-    );
-    if (docker) {
-      const migrateCmd = dockerMigrationCommand(language ?? "js", true);
-      lines.push("  #    En Docker:", `  #    ${migrateCmd}`);
-    }
-  } else if (database === "sqlite") {
-    lines.push(
-      "",
-      "  # Base de datos (SQLite):",
-      "  # 1. Configura DATABASE_URL en .env (por defecto: file:./data/app.db)",
-      "  # 2. Define tus tablas en src/db/schema",
-      "  # 3. Genera y aplica migraciones: npm run db:generate && npm run db:migrate",
-    );
-    if (docker) {
-      const migrateCmd =
-        language === "ts"
-          ? "docker compose run --rm backend node dist/db/migrate.js"
-          : "docker compose run --rm backend npm run db:migrate";
-      lines.push("  #    En Docker:", `  #    ${migrateCmd}`);
-    }
-  }
-
-  if (apiDocs) {
-    lines.push(
-      "",
-      "  # Documentación de API:",
-      "  # 1. Configura ENABLE_API_DOCS=true en .env para activarla",
-      "  # 2. Accede en el navegador a http://localhost:3000/docs",
-    );
-  }
-
-  if (i18n) {
-    lines.push(
-      "",
-      "  # Internacionalización:",
-      "  # Verifica paridad de claves y marcadores:",
-      "  npm run check:i18n",
-    );
-  }
-
-  if (experimentalWarning) lines.push(experimentalWarning);
-  lines.push("");
-  return lines.join("\n");
+  ].join("\n");
 }

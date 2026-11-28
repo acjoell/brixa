@@ -60,7 +60,7 @@ function PublicLanding({ Welcome }: { Welcome: NonNullable<typeof entry.Welcome>
   return (
     <Welcome
       loginLink={
-        <Link className="ml-4 font-semibold text-accent" to={authenticated ? '/app' : '/login'}>
+        <Link className="inline-flex box-border min-h-11 items-center rounded-lg border border-solid border-control bg-panel px-5 py-2.5 text-sm font-semibold text-accent hover:bg-canvas hover:text-heading" to={authenticated ? '/app' : '/login'}>
           {authenticated
             ? t('auth.workspaceAction', messages.workspaceAction)
             : t('auth.loginAction', messages.loginAction)}

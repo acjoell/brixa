@@ -187,7 +187,7 @@ it('muestra comprobación neutra, reintento recuperable y acceso desde un enlace
       onSubmit={vi.fn()}
     />,
   )
-  expect(policyForm).toContain('12 to 50 Unicode characters, up to 512 UTF-8 bytes')
+  expect(policyForm).toContain('Use 12 to 50 characters.')
   expect(policyForm).toMatch(/aria-describedby="[^"]*-hint [^"]*-error"/)
   const checking = renderToStaticMarkup(<ActivationForm feedback="activationChecking" />)
   expect(checking).toContain('role="status"')
@@ -202,6 +202,11 @@ it('muestra comprobación neutra, reintento recuperable y acceso desde un enlace
     </MemoryRouter>,
   )
   expect(invalid).toContain('href="/login"')
+})
+
+it('destaca la activación antes de los campos de inicio de sesión', () => {
+  const markup = renderToStaticMarkup(<LoginForm feedback="activationSuccess" />)
+  expect(markup).toMatch(/role="status"[^>]*>.*Account activated.*You can now sign in.*<form/)
 })
 
 it('interpreta Retry-After como segundos o fecha HTTP sin aceptar plazos inválidos', () => {

@@ -35,6 +35,8 @@ export function LoginForm({ feedback, fieldErrors, retryAfter, onSubmit }) {
                 ? `${translate(feedback)} ${translate("retryAfter").replace("{seconds}", String(retryAfter))}`
                 : translate(feedback),
               error: feedback !== "activationSuccess",
+              title:
+                feedback === "activationSuccess" ? translate("activationSuccessTitle") : undefined,
             }
           : undefined
       }
@@ -155,7 +157,7 @@ export function ActivationForm({
   const fieldError = feedback === "passwordMismatch" || passwordError;
   const passwordHint =
     passwordPolicy &&
-    translate("passwordRequirements").replace(/\{(minLength|maxLength|maxBytes)\}/g, (_, key) =>
+    translate("passwordRequirements").replace(/\{(minLength|maxLength)\}/g, (_, key) =>
       String(passwordPolicy[key]),
     );
 
@@ -178,7 +180,10 @@ export function ActivationForm({
       ambient
     >
       {feedback === "activationInvalid" && (
-        <Link to="/login" className="w-fit font-semibold text-accent">
+        <Link
+          to="/login"
+          className="inline-flex min-h-11 w-fit items-center rounded-lg border border-solid border-control bg-panel px-4 text-sm font-semibold text-accent hover:bg-canvas hover:text-heading"
+        >
           {translate("loginAction")}
         </Link>
       )}

@@ -32,11 +32,21 @@ export function AuthForm({
         <h1
           id="route-heading"
           tabIndex={-1}
-          className="mt-4 mb-0 text-3xl leading-tight font-semibold tracking-tight text-heading sm:text-4xl"
+          className="mt-4 mb-0 text-3xl leading-tight font-semibold tracking-tight text-heading outline-none sm:text-4xl"
         >
           {title}
         </h1>
         <p className="mt-2 mb-0 text-sm leading-relaxed text-muted">{description}</p>
+        {notice?.title && (
+          <div
+            id={noticeId}
+            role="status"
+            className="mt-5 rounded-lg border border-solid border-line bg-hero px-4 py-3"
+          >
+            <p className="m-0 font-semibold text-heading">{notice.title}</p>
+            <p className="mt-1 mb-0 text-sm leading-relaxed text-muted">{notice.text}</p>
+          </div>
+        )}
         <form
           aria-labelledby="route-heading"
           aria-describedby={notice ? noticeId : undefined}
@@ -50,12 +60,12 @@ export function AuthForm({
             <button
               type="submit"
               disabled={!onSubmit || pending || submitDisabled}
-              className="mt-1 min-h-12 rounded-lg border-0 bg-brand px-4 text-sm font-semibold text-white [font-family:inherit] disabled:cursor-not-allowed"
+              className="mt-1 min-h-12 rounded-lg border-0 bg-brand px-4 text-sm font-semibold text-white [font-family:inherit] enabled:cursor-pointer enabled:hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-70"
             >
               {action}
             </button>
           )}
-          {notice && (
+          {notice && !notice.title && (
             <p
               id={noticeId}
               role={notice.error ? "alert" : "status"}

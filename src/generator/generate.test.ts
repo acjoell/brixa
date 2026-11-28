@@ -1,3 +1,4 @@
+import { parsers } from "prettier/plugins/markdown";
 /**
  * Brixa — pruebas de generate.ts
  *
@@ -87,7 +88,7 @@ describe("persistencia de Auth", () => {
           const env = database === "postgres" ? "-e DATABASE_URL= -e MIGRATION_DATABASE_URL " : "";
           const composeCommand =
             modality === "fullstack"
-              ? "docker compose -f compose.yaml -f compose.tls.yaml"
+              ? "docker compose --env-file .env -f compose.yaml -f compose.tls.yaml"
               : "docker compose";
           const directory = language === "ts" ? "dist" : "src";
           expect(readme).toContain(
@@ -1706,7 +1707,7 @@ describe("generate — i18n opcional (T-013c)", () => {
     expect(frontPkg.dependencies?.["i18next"]).toBe("26.5.12");
   });
 
-  it("(e) nextStepsMessage muestra check:i18n cuando i18n está activo", () => {
+  it("(e) nextStepsMessage remite a setup y al procedimiento manual", () => {
     const frontendMsg = nextStepsMessage(
       "/tmp/my-app",
       "frontend",
@@ -1716,7 +1717,8 @@ describe("generate — i18n opcional (T-013c)", () => {
       false,
       true,
     );
-    expect(frontendMsg).toContain("npm run check:i18n");
+    expect(frontendMsg).toContain('cd "my-app"');
+    expect(frontendMsg).toContain("npm run setup");
 
     const fullstackMsg = nextStepsMessage(
       "/tmp/my-app",
@@ -1727,7 +1729,8 @@ describe("generate — i18n opcional (T-013c)", () => {
       false,
       true,
     );
-    expect(fullstackMsg).toContain("cd frontend && npm run check:i18n");
+    expect(fullstackMsg).toContain("README.md");
+    expect(fullstackMsg).not.toContain("npm run dev");
   });
 
   it("nextStepsMessage y generate avisan cuando la combinación no está verificada (experimental)", async () => {
@@ -2601,6 +2604,7 @@ describe("documentación por variante", () => {
       apiDocs: true,
     },
     { modality: "backend", language: "ts", database: "postgres" },
+    { modality: "backend", language: "js", database: "sqlite", auth: true },
     { modality: "frontend", language: "js" },
   ] as const)("genera guías y comandos coherentes: %o", async (options) => {
     const dest = await mkTmp("documentacion");
@@ -2625,6 +2629,53 @@ describe("documentación por variante", () => {
     const docs = await Promise.all(
       markdown.map(async (file) => {
         const content = await fs.readFile(path.join(dest, file), "utf8");
+        const parseMarkdown = parsers.markdown.parse;
+        const ast: unknown = await parseMarkdown(
+          content,
+          {} as Parameters<typeof parseMarkdown>[1],
+        );
+        const codeBlocks = (
+          ast as { children: { type: string; lang?: string; value?: string }[] }
+        ).children.filter((node) => node.type === "code");
+        expect(content.match(/```/g)?.length ?? 0, file).toBe(codeBlocks.length * 2);
+        if (file === path.join("docs", "deployment.md")) {
+          expect(codeBlocks).toContainEqual(
+            expect.objectContaining({
+              lang: "nginx",
+              value: expect.stringContaining("limit_req_status 429;"),
+            }),
+          );
+          if ("docker" in options) {
+            const steps = codeBlocks.map((block) => block.value).join("\n");
+            const commands = [
+              "config --quiet",
+              "up -d --wait postgres",
+              "ops/provision.sql",
+              "\\password table_owner",
+              "\\password app_exec",
+              " build",
+              "db/migrate.js",
+              "auth/bootstrap-cli.js",
+              " up -d --wait\n",
+              " ps",
+            ];
+            let offset = 0;
+            for (const command of commands) {
+              const next = steps.indexOf(command, offset);
+              expect(next, command).toBeGreaterThanOrEqual(offset);
+              offset = next + command.length;
+            }
+          }
+        }
+        if (
+          file === path.join("frontend", "README.md") ||
+          file === path.join("backend", "README.md")
+        ) {
+          for (const [, source] of content.matchAll(
+            /`((?:src\/[\w/.]+|vite\.config)\.(?:[jt]sx?))`/g,
+          ))
+            if (source) await fs.access(path.join(dest, path.dirname(file), source));
+        }
         for (const match of content.matchAll(/\]\(([^:#)]*)(?:#([^)]*))?\)/g)) {
           const target = match[1]
             ? path.join(dest, path.dirname(file), match[1])
@@ -2649,7 +2700,10 @@ describe("documentación por variante", () => {
     );
     const text = docs.join("\n");
     expect(text).not.toMatch(/esbuild|@esbuild-kit|npm run preview -- --host/i);
-    expect(text.includes("--strictPort")).toBe("auth" in options);
+    expect(text.includes("--strictPort")).toBe(options.modality === "fullstack");
+    expect(text.includes("Protección HTTP general en producción")).toBe(
+      options.modality !== "frontend",
+    );
     expect(text.includes("TLS_CA_PATH")).toBe("docker" in options);
     expect(text.includes("MIGRATION_DATABASE_URL")).toBe(
       "database" in options && options.database === "postgres",
@@ -2657,9 +2711,41 @@ describe("documentación por variante", () => {
     expect(text.includes("npm run check:i18n")).toBe("i18n" in options);
     expect(text.includes("Swagger UI")).toBe("apiDocs" in options);
     expect(text.includes("AUTH_TRUSTED_PROXIES")).toBe("auth" in options);
+    if (options.modality !== "frontend") {
+      const backend = options.modality === "fullstack" ? path.join(dest, "backend") : dest;
+      const envExample = await fs.readFile(path.join(backend, ".env.example"), "utf8");
+      expect(envExample).toMatch(/^PORT=/m);
+      if ("auth" in options) {
+        for (const key of [
+          "AUTH_PUBLIC_ORIGIN",
+          "LOGIN_ABUSE_HMAC_KEY",
+          "SESSION_IDLE_TIMEOUT_MINUTES",
+        ]) {
+          expect(envExample).toMatch(new RegExp("^" + key + "=", "m"));
+          expect(text).toContain(key);
+        }
+      }
+      if ("docker" in options) {
+        const composeEnv = await fs.readFile(path.join(dest, ".env.example"), "utf8");
+        await fs.access(path.join(dest, "compose.tls.yaml"));
+        await fs.access(path.join(dest, "frontend/nginx.tls.conf"));
+        for (const key of [
+          "TLS_SUBNET",
+          "TLS_DYNAMIC_RANGE",
+          "TLS_NGINX_IP",
+          "TLS_CERT_PATH",
+          "TLS_KEY_PATH",
+          "TLS_CA_PATH",
+        ]) {
+          expect(composeEnv).toMatch(new RegExp("^" + key + "=", "m"));
+          expect(text).toContain(key);
+        }
+      }
+    }
+
     if (options.modality === "frontend")
       expect(text).not.toMatch(/Express|Compose|Auth|\.env|npm test/);
-    if (options.modality === "backend")
-      expect(text).not.toMatch(/Compose|Vite|React|auth:bootstrap/);
+    if (options.modality === "backend") expect(text).not.toMatch(/Compose|Vite|React/);
+    if (!("auth" in options)) expect(text).not.toMatch(/auth:bootstrap|AUTH_TRUSTED_PROXIES/);
   });
 });

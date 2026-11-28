@@ -23,10 +23,14 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
   const cookie = (options.authTransport ?? DEFAULT_AUTH_TRANSPORT) === "cookie";
   const backend = full ? "backend/" : "";
   const frontend = full ? "frontend/" : "";
+  const jsx = language === "ts" ? "tsx" : "jsx";
+  const frontApp = auth ? `src/features/auth/AuthApp.${jsx}` : `src/App.${jsx}`;
   const lang = language === "ts" ? "TypeScript" : "JavaScript";
   const dev = full && auth ? "npm run dev -- --strictPort" : "npm run dev";
   const api = full ? "/api" : "";
-  const compose = tls ? "docker compose -f compose.yaml -f compose.tls.yaml" : "docker compose";
+  const compose = tls
+    ? "docker compose --env-file .env -f compose.yaml -f compose.tls.yaml"
+    : "docker compose";
   const job =
     compose +
     " run --rm --no-deps " +
@@ -55,7 +59,7 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
       (postgres && !docker
         ? "\n- Una base PostgreSQL dedicada y acceso al operador que aprovisiona los roles."
         : ""),
-    "## Primera inicialización",
+    "## Inicio rápido",
     "Desde la raíz, ejecuta " +
       code("npm run setup") +
       ". En Linux es la vía recomendada. En macOS y Windows la automatización completa no está acreditada." +
@@ -66,10 +70,14 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
       (auth
         ? " Si falta el administrador, solicita sus credenciales en una terminal interactiva."
         : ""),
+    "Continúa con el arranque solo cuando estén resueltos los requisitos de tu recorrido. Si setup informa una preparación parcial, completa las etapas pendientes o vuelve a ejecutarlo tras corregirlas. Puedes omitir setup y seguir la alternativa manual desde el principio. No repitas las operaciones que setup ya haya completado.",
     back
       ? "Para preparar los servicios a mano o completar los pasos pendientes, sigue la [guía de despliegue](docs/deployment.md#primera-inicialización-manual)."
       : "Alternativa manual: ejecuta " + code("npm install") + " en esta carpeta.",
     "## Desarrollo diario",
+    docker
+      ? "Los comandos de host requieren la preparación sin contenedores. Una inicialización con Compose prepara los servicios y sus recursos para Docker."
+      : "",
     full
       ? "Sin contenedores, abre dos terminales desde la raíz del proyecto.\n\n" +
           shell("# Backend", "cd backend", "npm run dev") +
@@ -97,6 +105,20 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
               : " La publicación predeterminada es http://localhost:" +
                 (full ? "8080." : "3000/health."))
       : "",
+    "## Estructura",
+    (full
+      ? "- " +
+        code("frontend/") +
+        " y " +
+        code("backend/") +
+        ": aplicaciones y manifiestos independientes."
+      : "- " + code("src/") + ": código de la aplicación.") +
+      "\n- " +
+      code("docs/") +
+      ": guías de la configuración elegida." +
+      "\n- " +
+      code("scripts/setup.mjs") +
+      ": asistente opcional.",
     "## Guías",
     "- [Desarrollo y extensión](docs/development.md)." +
       (auth ? "\n- [Autenticación](docs/authentication.md)." : "") +
@@ -105,17 +127,21 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
 
   const development = doc(
     "# Desarrollo y extensión",
+    "## Preparar el entorno de desarrollo",
+    back
+      ? "Elige el recorrido descrito en [primera inicialización manual](deployment.md#primera-inicialización-manual). Instala las dependencias en cada aplicación que ejecutes en el host. Configura las variables de Express en el .env del backend y arranca desde los directorios indicados en el [README](../README.md#desarrollo-diario)."
+      : "Desde la raíz instala con `npm install` y arranca Vite con `npm run dev`. Consulta la URL publicada por Vite.",
+    tls
+      ? "En el host, Vite y Express pueden trabajar por HTTP en desarrollo local con el origen y proxy indicados en la guía. En la topología completa de Docker con Auth, Nginx es el punto de entrada HTTPS y Express y la base permanecen internos. Si aplazas HTTPS, queda pendiente la preparación con Docker. El procedimiento de host usa una base accesible desde el host; el servicio PostgreSQL de Compose no publica su puerto."
+      : "",
     "## Estructura y primera funcionalidad",
     front
       ? "En " +
           code(frontend + "src/") +
           ", coloca un componente React junto a la funcionalidad que lo usa. " +
           "Importa el componente desde " +
-          code(frontend + "src/App." + (language === "ts" ? "tsx" : "jsx")) +
-          (auth
-            ? " para la vista base, o registra la pantalla dentro de las rutas de " +
-              code("src/features/auth/AuthApp")
-            : "") +
+          code(frontend + frontApp) +
+          (auth ? " y registra la pantalla dentro de sus rutas cuando corresponda" : "") +
           ". Ejecuta los scripts desde la carpeta del frontend. Por ejemplo, guarda este componente en " +
           code("Estado." + (language === "ts" ? "tsx" : "jsx")) +
           " e impórtalo donde vayas a renderizar " +
@@ -165,11 +191,11 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
             ? "Las migraciones de Auth ya están incluidas. Genera nuevas solo al cambiar el esquema. "
             : "Define primero el esquema de negocio y genera su migración inicial. ") +
           (postgres
-            ? "Proporciona al comando " +
+            ? "La generación de SQL funciona sin conexión a la base de datos. Para aplicar las migraciones, proporciona " +
               code("MIGRATION_DATABASE_URL") +
               " de " +
               code("table_owner") +
-              " y añade al SQL las concesiones mínimas para " +
+              " solo a la orden de migración. Añade al SQL las concesiones mínimas para " +
               code("app_exec") +
               ". "
             : "") +
@@ -178,6 +204,11 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
           "\n\nVersiona los archivos de " +
           code("drizzle/") +
           " y conserva el historial aplicado."
+      : "",
+    db
+      ? "Las rutas de la API acceden a la base mediante el cliente de `src/db/client." +
+          language +
+          "`. Mantén las credenciales fuera del frontend y deja el cliente de migración fuera del proceso de Express."
       : "",
     "## Comprobaciones",
     front
@@ -210,6 +241,14 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
           code("npm run check:i18n") +
           " en la carpeta del frontend."
       : "",
+    "## Diagnóstico y personalización",
+    (full
+      ? "Si falla una petición a /api, comprueba primero la salud de Express y después el destino del proxy Vite. Si el puerto está ocupado, detén el proceso que lo usa o ajusta los orígenes y los puertos de forma coherente."
+      : "Si el servicio no inicia, comprueba el puerto, la versión de Node y el directorio desde el que ejecutas el comando.") +
+      (db
+        ? " Si falta una tabla, confirma el destino y el historial de migraciones antes de aplicar SQL."
+        : "") +
+      " Edita directamente el código y los manifiestos del proyecto. El desarrollo y el despliegue son independientes del generador.",
     apiDocs
       ? "## OpenAPI\n\nMantén " +
           code(backend + "src/docs/openapi.json") +
@@ -240,19 +279,23 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
           ". El guard de React solo controla la experiencia; Express autentica cada petición y el controlador autoriza el recurso."
       : "",
     "## Sesiones y transporte",
-    "Usa " +
-      code(api + "/auth/login") +
-      ", " +
-      code(api + "/auth/session") +
-      ", " +
-      code(api + "/auth/logout") +
-      " y " +
-      code(api + "/auth/password") +
-      ". El servidor determina si la sesión sigue vigente o ha sido revocada.",
+    "El servidor emite sesiones opacas y guarda un resumen del token. La inactividad caduca a los 30 minutos y la duración absoluta a las 12 horas por defecto. Una sesión revocada o caducada deja de autorizar peticiones.",
+    "- " +
+      code("POST " + api + "/auth/login") +
+      " recibe `{email,password}`. Credenciales inválidas devuelven 401.\n" +
+      "- " +
+      code("GET " + api + "/auth/session") +
+      " devuelve `{userId}` o 401.\n" +
+      "- " +
+      code("POST " + api + "/auth/logout") +
+      " revoca la sesión actual y devuelve 204.\n" +
+      "- " +
+      code("POST " + api + "/auth/password") +
+      " recibe `{currentPassword,newPassword}`. Si se aplica el cambio, revoca las sesiones y devuelve 204. Una sesión o contraseña actual inválida devuelve 401.",
     cookie
       ? "El login devuelve 204 y fija una cookie HttpOnly, SameSite=Lax y Secure bajo HTTPS. Las mutaciones exigen origen válido y " +
           code("X-Requested-With: XMLHttpRequest") +
-          ". Conserva las cookies del mismo origen. Si el cliente usa " +
+          ". El servidor comprueba Origin o Referer y rechaza incoherencias de Fetch Metadata cuando está presente. Conserva las cookies del mismo origen. Si el cliente usa " +
           code("mode: 'same-origin'") +
           " con una política global " +
           code("no-referrer") +
@@ -340,6 +383,15 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
     "Los presupuestos persistentes de login, validación y confirmación de activación se configuran por separado. Respeta " +
       code("Retry-After") +
       " cuando la API responda 429 y cuando lo incluya en un 503. Consulta la [configuración de Auth](deployment.md#variables-de-auth).",
+    "## Autoridad administrativa y auditoría",
+    "Las operaciones de alta, revocación y regeneración requieren el administrador inicial. Se rechazan con 403 cuando falta esa autoridad. El presupuesto por proceso y usuario comparte las tres operaciones y registra las denegaciones admitidas y el agotamiento. La cuota persistente de cambio de contraseña opera antes de Argon2id. Consulta [límites y variables](deployment.md#variables-de-auth).",
+    apiDocs
+      ? "Swagger y sus recursos también exigen la sesión del administrador inicial, sin generar un evento por cada acceso. Consulta [OpenAPI](development.md#openapi)."
+      : "",
+    "Los eventos de seguridad se correlacionan mediante el identificador de petición. Cambios como la sustitución de una contraseña, la revocación de sesiones asociada y su evento de éxito se confirman en la misma transacción. La auditoría global es de solo anexado.",
+    postgres
+      ? "PostgreSQL separa la ejecución con app_exec de las migraciones con table_owner. Mantén los permisos e invariantes de auditoría que comprueba el backend al arrancar."
+      : "",
     sqlite
       ? "La auditoría SQLite depende de sus triggers y del esquema incluido. Mantén esas protecciones al migrar y restringe el acceso al archivo."
       : "",
@@ -359,16 +411,71 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
             "frontend/README.md",
             doc(
               "# Frontend",
-              "React y Vite. Ejecuta los comandos desde esta carpeta. Consulta el [inicio rápido](../README.md) y la [guía de desarrollo](../docs/development.md).",
+              lang +
+                ", React, Vite y Tailwind CSS" +
+                (i18n ? ", con i18next" : "") +
+                ". Desde esta carpeta ejecuta `" +
+                dev +
+                "`, `npm run lint` y `npm run build`" +
+                (auth ? "; las pruebas usan `npm test`" : "") +
+                ". Consulta el [inicio rápido](../README.md) y la [guía de desarrollo](../docs/development.md).",
+              "- " +
+                code(`src/main.${jsx}`) +
+                " monta React. " +
+                code(frontApp) +
+                " compone la interfaz. Coloca componentes y funcionalidades junto al código que los usa en `src/`." +
+                (auth
+                  ? "\n- `src/features/auth/` contiene rutas, formularios y sesión. " +
+                    code(`src/features/auth/authClient.${language}`) +
+                    " llama a la API Auth bajo /api. Consulta la [guía de autenticación](../docs/authentication.md)."
+                  : "") +
+                "\n- `vite.config." +
+                language +
+                "` reenvía las peticiones relativas bajo /api al backend durante el desarrollo." +
+                (i18n
+                  ? "\n- " +
+                    code(`src/i18n.${language}`) +
+                    " configura i18next con los catálogos de `src/locales/`."
+                  : ""),
             ),
           ),
           write(
             "backend/README.md",
             doc(
               "# Backend",
-              "API Express. Ejecuta los comandos del backend desde esta carpeta. Consulta el [inicio rápido](../README.md) y la [configuración y operaciones](../docs/deployment.md)." +
+              lang +
+                " y Express" +
+                (postgres ? " con PostgreSQL y Drizzle" : sqlite ? " con SQLite y Drizzle" : "") +
+                (auth ? " y Auth" : "") +
+                ". Desde esta carpeta ejecuta `npm run dev`, `npm test` y `npm run lint`" +
+                (language === "ts" ? "; compila con `npm run build`" : "") +
+                ". Consulta el [inicio rápido](../README.md) y la [configuración y operaciones](../docs/deployment.md)." +
                 (postgres
                   ? " Consulta también el [aprovisionamiento PostgreSQL](ops/README.md)."
+                  : ""),
+              "- " +
+                code(`src/index.${language}`) +
+                " inicia el servidor. " +
+                code(`src/config.${language}`) +
+                " valida el entorno." +
+                "\n- " +
+                code(`src/app.${language}`) +
+                " configura Express, monta rutas y middleware y delega el tratamiento de errores en " +
+                code(`src/errors.${language}`) +
+                "." +
+                (auth
+                  ? "\n- " +
+                    code(`src/auth/http.${language}`) +
+                    " define las rutas Auth. `src/auth/` contiene la lógica de sesión, transporte y administración. Consulta la [guía de autenticación](../docs/authentication.md)."
+                  : "") +
+                (db
+                  ? "\n- " +
+                    code(`src/db/client.${language}`) +
+                    " abre la conexión de la aplicación. " +
+                    code(`src/db/schema.${language}`) +
+                    " define el esquema y " +
+                    code(`src/db/migrate.${language}`) +
+                    " aplica las migraciones versionadas en `drizzle/`."
                   : ""),
             ),
           ),
@@ -402,10 +509,10 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
             code("MIGRATION_DATABASE_URL") +
             " de " +
             code("table_owner") +
-            " solo desde una fuente protegida al generar o aplicar migraciones." +
+            " solo desde una fuente protegida al aplicar migraciones." +
             (auth ? " Usa esa misma conexión para bootstrap y recuperación." : "") +
             (docker
-              ? " Para desarrollo sin contenedores, usa el host y puerto accesibles desde el equipo local."
+              ? " Para desarrollo en el host, aprovisiona una instancia accesible desde el equipo local. Compose no publica PostgreSQL y la conexión interna al servicio postgres no funciona desde el host. Usar solo el contenedor de base con procesos en el host queda fuera del recorrido verificado."
               : "")
         : "",
       sqlite
@@ -432,9 +539,9 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
             code("LOGIN_ABUSE_HMAC_KEY") +
             " con un editor privado, sin imprimir ni registrar el valor. Para desarrollo local usa " +
             code("NODE_ENV=development") +
-            " y el origen " +
+            ", deja vacía la lista AUTH_TRUSTED_PROXIES cuando no haya terminación TLS y ajusta AUTH_PUBLIC_ORIGIN a " +
             code(full ? "http://localhost:5173" : "http://localhost:3000") +
-            ". " +
+            ". Mantén los procesos en una red de desarrollo controlada. Express no fija una interfaz de loopback. " +
             (full
               ? "Configura " +
                 code("ACTIVATION_PAGE_URL=http://localhost:5173/activate") +
@@ -459,9 +566,9 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
       "Arranca los procesos indicados en el [inicio rápido](../README.md#desarrollo-diario).",
       docker
         ? "### Preparación con Compose\n\n" +
-            "Ejecuta Compose desde la raíz. " +
+            "Ejecuta Compose desde la raíz. Instala Docker Engine con el plugin Compose y comprueba que el daemon responde con `docker info`. " +
             (db || auth || apiDocs
-              ? "Cuando corresponda, copia el .env.example raíz a un .env privado. "
+              ? "Copia el .env.example raíz a un .env privado sin sobrescribir uno existente. Restringe su acceso al propietario (0600 en sistemas POSIX o ACL equivalente). Edita el archivo en privado y conserva los secretos fuera del repositorio. "
               : "Usa los valores suministrados en compose.yaml. ") +
             "Las imágenes instalan sus dependencias durante el build. " +
             (!auth && db
@@ -471,7 +578,7 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
               : "") +
             (auth ? "En Compose configura la clave HMAC en el .env raíz. " : "") +
             (postgres
-              ? "El único .env raíz protege " +
+              ? "Completa POSTGRES_USER y POSTGRES_DB si no usas postgres y app. Genera tres secretos independientes para la cuenta administrativa y los dos roles. El único .env raíz protege " +
                 code("POSTGRES_PASSWORD") +
                 ", " +
                 code("DATABASE_URL") +
@@ -479,7 +586,7 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
                 code("MIGRATION_DATABASE_URL") +
                 " de table_owner. En ambas URLs usa el host " +
                 code("postgres") +
-                ". Arranca solo PostgreSQL y aprovisiona según la [guía de roles](../" +
+                ". Codifica los caracteres reservados de las contraseñas como segmentos de URL. Aprovisiona según la [guía de roles](../" +
                 backend +
                 "ops/README.md). " +
                 "Para consultar credenciales creadas por setup, abre el .env en un editor privado local. No pegues valores en comandos, tickets, historiales de terminal ni salidas de CI.\n\n" +
@@ -488,28 +595,30 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
                 ". "
               : "") +
             (tls
-              ? "Configura primero [HTTPS local](#https-local-con-compose)."
+              ? "Sigue primero [HTTPS local](#https-local-con-compose) y luego [operaciones con Compose](#operaciones-con-compose). No uses el override hasta completar sus requisitos."
               : auth
                 ? "Antes de publicar el backend, prepara un terminador HTTPS externo y restringe el acceso directo al servicio."
                 : "")
         : "",
       tls
         ? "## HTTPS local con Compose\n\n" +
-            "Usa Docker Engine 28.0.0 y Compose 2.24.4 o posteriores. " +
+            "La topología completa con Auth y Docker requiere HTTPS. Aplazarlo deja esta preparación pendiente. Para HTTP local, sigue el recorrido separado con Vite y Express en el host. Usa Docker Engine 28.0.0 y Compose 2.24.4 o posteriores. " +
             "Coloca certificados y claves fuera del repositorio y de los contextos de build. Configura rutas absolutas " +
             code("TLS_CERT_PATH") +
             " y " +
             code("TLS_KEY_PATH") +
             ". El certificado debe cubrir el nombre del origen en su SAN. Monta la cadena con el certificado del sitio primero. " +
             "Usa una clave 0400 legible por la identidad efectiva de Nginx o, en Linux, una ACL limitada a una entrada nominal de solo lectura, sin permisos para grupo ni otros (setup la comprueba con getfacl). El certificado público también debe ser legible por ese UID. " +
-            "Con Docker Desktop o remapeo de UID, verifica la identidad que ve el contenedor y el mapeo al host. Gestiona tú los permisos y la confianza de la CA en el navegador. " +
+            "Con Docker rootless, userns-remap o Docker Desktop, verifica la identidad efectiva y su mapeo al host. La asistencia no está acreditada en esas configuraciones. Gestiona tú los permisos y la confianza de la CA en el navegador. " +
             "Si setup deja HTTPS pendiente por el acceso al par, corrige los permisos de los archivos en las rutas configuradas desde otra terminal y selecciona **Volver a comprobar**. " +
             "Puedes aplazar el ajuste y retomar con " +
             code("npm run setup") +
             " usando los mismos certificados. Si necesitas editar las rutas del .env, aplaza primero.\n\n" +
             "Para verificar una cadena con setup, indica " +
             code("TLS_CA_PATH") +
-            " fuera del proyecto. Setup puede emitir con mkcert si ya dispone de una CA local. No instala confianza. " +
+            " fuera del proyecto. Setup puede emitir con mkcert si ya dispone de una CA local. Para la alternativa manual, elige los archivos de destino en un directorio privado externo y el mismo nombre que usarás en el origen. Por ejemplo, desde ese directorio y con tu CA existente seleccionada:\n\n" +
+            shell("mkcert -cert-file tls.crt -key-file tls.key localhost") +
+            "\n\nAplica los permisos anteriores a la clave. Instala la confianza de la CA en tu navegador según las políticas del equipo. Setup no instala confianza. Si las tres rutas ya están configuradas, reanuda con setup: reutiliza los certificados y repite las comprobaciones. " +
             "Configura " +
             code("AUTH_PUBLIC_ORIGIN=https://localhost:8443") +
             " sin barra final y ajusta el origen si cambias " +
@@ -533,53 +642,78 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
             ) +
             ". Sustituye " +
             code("ps") +
-            " por la operación que corresponda y revisa otras variables exportadas que puedan sobrescribir .env. " +
+            " por la operación que corresponda. Antes de seguir, usa una sesión sin variables del proyecto exportadas o retira las que sobrescriban el .env, incluidas las credenciales y el origen TLS. " +
             "Evita compartir la salida completa de " +
             code("docker compose config") +
             ": puede mostrar secretos.\n\n" +
-            "Si ya arrancaste el Compose base, usa " +
-            code("docker compose down") +
-            " sin " +
-            code("-v") +
-            " antes del primer arranque con TLS."
+            "Si una red existente diverge, inspecciona su configuración y la de Compose antes de intentar arrancar. Conserva contenedores, redes y volúmenes. Coordina por separado cualquier cambio de topología."
         : "",
       docker
         ? "## Operaciones con Compose\n\n" +
-            (postgres
-              ? "Para el recorrido manual, proporciona " +
-                code("MIGRATION_DATABASE_URL") +
-                " de una fuente privada en el entorno de los comandos puntuales. "
-              : "") +
+            "Ejecuta los pasos desde la raíz. Para una instalación nueva, usa los mismos archivos Compose y el mismo .env en todas las órdenes. Si la configuración o la red de un proyecto existente difieren, detente y revisa el cambio antes de ejecutar up.\n\n" +
+            "### 1. Comprueba la configuración" +
+            (postgres ? " e inicia PostgreSQL" : "") +
+            "\n\n" +
             shell(
               compose + " config --quiet",
-              ...(postgres
-                ? [
-                    compose + " up -d --wait postgres",
-                    compose +
-                      " exec -T postgres psql -X -U postgres -d app -v target=app -f - < " +
-                      backend +
-                      "ops/provision.sql",
-                    "# Ajusta el usuario y la base si los cambiaste. Asigna las contraseñas nuevas según la guía de roles.",
-                  ]
-                : []),
+              ...(postgres ? [compose + " up -d --wait postgres"] : []),
+            ) +
+            (postgres
+              ? "\n\n### 2. Aprovisiona los roles y asigna sus contraseñas\n\n" +
+                "El ejemplo usa los valores predeterminados postgres y app. Sustitúyelos si cambiaste POSTGRES_USER o POSTGRES_DB. La primera orden usa redirección de un shell POSIX. En otro shell, envía el contenido del mismo archivo SQL por stdin a psql sin modificarlo.\n\n" +
+                shell(
+                  compose +
+                    " exec -T postgres psql -X -U postgres -d app -v target=app -v ON_ERROR_STOP=1 -f - < " +
+                    backend +
+                    "ops/provision.sql",
+                  compose + " exec postgres psql -X -U postgres -d app",
+                ) +
+                "\n\nEn la sesión interactiva de psql, usa los prompts ocultos para asignar los secretos nuevos que configuraste en las dos URLs del .env. Conserva las contraseñas de roles ya aprovisionados.\n\n" +
+                block(
+                  "sql",
+                  "SET password_encryption = 'scram-sha-256';",
+                  "\\password table_owner",
+                  "\\password app_exec",
+                  "\\q",
+                ) +
+                "\n\nPara los contenedores puntuales de migración y administración, Compose toma MIGRATION_DATABASE_URL del .env raíz si no está exportada. Los comandos la pasan por nombre y retiran DATABASE_URL del contenedor puntual. El backend en ejecución conserva únicamente DATABASE_URL de app_exec."
+              : "") +
+            "\n\n### " +
+            (postgres ? "3" : "2") +
+            ". Construye, prepara la aplicación y arranca\n\n" +
+            (db
+              ? "Si ya hay datos, comprueba que tienes una copia restaurable antes de aplicar migraciones. "
+              : "") +
+            (auth && !tls ? "Configura y verifica primero el terminador HTTPS externo. " : "") +
+            "Ejecuta las órdenes en este orden. Si una falla, detente y revisa el error.\n\n" +
+            shell(
               compose + " build",
               ...(db ? [job + "backend node " + entry + "db/migrate.js"] : []),
               ...(auth ? [job + "backend node " + entry + "auth/bootstrap-cli.js"] : []),
-              ...(auth && !tls
-                ? ["# Solo tras configurar y verificar el proxy HTTPS externo."]
-                : []),
               compose + " up -d --wait",
               compose + " ps",
             ) +
+            "\n\nComprueba " +
+            code(
+              tls
+                ? "https://localhost:8443/api/health"
+                : full
+                  ? "http://localhost:8080/api/health"
+                  : auth
+                    ? "/health en el origen HTTPS configurado"
+                    : "http://localhost:3000/health",
+            ) +
+            (tls
+              ? " desde un cliente que confíe en la CA. Usa el puerto que configuraste si difiere de 8443."
+              : ".") +
             (auth
               ? "\n\nPara recuperación, usa " +
                 code(job + "backend node " + entry + "auth/recover-admin-cli.js") +
                 " en una terminal."
               : "") +
             "\n\nDetén los servicios con " +
-            code(compose + " down") +
-            " sin " +
-            code("-v") +
+            code(compose + " stop") +
+            " para conservar contenedores, redes y volúmenes" +
             ". " +
             (db
               ? "Haz copias de los datos antes de migraciones y comprueba que puedas restaurarlas."
@@ -707,6 +841,7 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
           : "") +
         "No publiques archivos .env, salidas de configuración interpolada ni credenciales.",
       (tls ? "El override TLS cubre HTTPS local. " : "") +
+        "Configura NODE_ENV=production y suministra los secretos al servicio desde el entorno de despliegue. Restringe el acceso al puerto interno de Express: el proceso generado escucha sin fijar una interfaz de loopback. " +
         "Un despliegue público requiere DNS, un proxy de entrada apropiado, certificados confiables y renovables, aislamiento y operación de los servicios. " +
         (docker
           ? "Si ejecutas Express fuera de Compose, "
@@ -715,10 +850,29 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
         "arranca con " +
         code("npm start") +
         " desde el backend, con el entorno de producción configurado. " +
-        (full ? "Sirve el frontend compilado y enruta /api al backend sin ese prefijo. " : "") +
+        (full
+          ? "Ejecuta npm run build en frontend/, sirve frontend/dist y enruta /api al backend sin ese prefijo. Cuando uses el router de la aplicación, dirige las rutas de la interfaz a index.html. "
+          : "") +
         (auth
           ? "Mantén los controles de HTTPS y sesión, sanea las cabeceras reenviadas y valida en el origen público el enlace de activación y los flujos de Auth."
           : ""),
+      "## Protección HTTP general en producción",
+      "Configura el control general en el proxy inverso, API gateway o WAF. Mantén Express inaccesible desde el exterior para impedir que se eludan las reglas del perímetro." +
+        (auth
+          ? " Los límites de Auth protegen operaciones concretas como login y activación. Conserva esos límites y sus claves aunque limites solicitudes en el perímetro."
+          : ""),
+      "Ejemplo para un Nginx que recibe directamente el tráfico del cliente. Declara la zona en el bloque `http` y aplica las dos directivas a la ubicación existente de la API. Los valores ilustran una API de bajo volumen y deben ajustarse con métricas y pruebas de carga.",
+      block(
+        "nginx",
+        "# En http",
+        "limit_req_zone $binary_remote_addr zone=api_por_ip:10m rate=5r/s;",
+        "# En la location existente de la API",
+        "limit_req zone=api_por_ip burst=10 nodelay;",
+        "limit_req_status 429;",
+      ),
+      "En el primer proxy público, toma la IP de la conexión e ignora las cabeceras de identidad enviadas por el cliente. Si Nginx está detrás de un balanceador, restringe el acceso a las IP o redes controladas del balanceador, configura `set_real_ip_from` exclusivamente para esos saltos y usa `real_ip_header` para la cabecera que el balanceador sobrescribe o sanea. Comprueba que una cabecera falsificada no cambie la cuota. Mantén la confianza de Express separada y confía en el protocolo reenviado solo desde tu terminador TLS.",
+      "En un gateway, puedes proteger rutas costosas por IP y asignar un presupuesto separado a clientes autenticados mediante una identidad verificada por el gateway. Varias personas detrás de NAT comparten la misma cuota por IP. Mide los 429 y ajusta las ráfagas con tráfico legítimo. Una zona de Nginx es local a su instancia. Para un límite agregado en varias réplicas usa un punto de control compartido o coordina las cuotas entre instancias. Estas medidas no bastan contra un DDoS que sature el enlace; contrata o configura protección aguas arriba acorde al riesgo.",
+      "Referencias: [límites de Nginx](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html) y [resolución de IP en Nginx](https://nginx.org/en/docs/http/ngx_http_realip_module.html).",
     );
   }
 }

@@ -680,7 +680,7 @@ Las cinco combinaciones llevan API Docs, con Docker e i18n desactivados en la ge
 
 **Evidencia y límites.** Las ocho verificaciones ordinarias del último refinamiento pasaron, incluidas 337/337 pruebas. En Linux se comprobó el formulario por pseudoterminal con setup fullstack TS y bootstrap manual JS. Quedan pendientes la apertura por clic de los enlaces, Docker interactivo para este refinamiento y la validación en macOS y Windows.
 
-**Bloques pendientes.** T-014a-ui sigue abierta. El bloque 03 incluye documentación generada, inicialización manual y asistida, README individuales, mensaje final del CLI y protección HTTP general en producción. El 04 cubre el refinamiento visual del frontend, el 05 las correcciones de CI y la validación multiplataforma, y el 06 la aceptación manual restante y las verificaciones integrales.
+**Bloques pendientes.** T-014a-ui sigue abierta. El bloque 05 cubre las correcciones de CI y la validación multiplataforma, y el 06 la aceptación manual restante y las verificaciones integrales.
 
 **CI-03 — pendiente del bloque 05.** Las comprobaciones ordinarias excluyen las plantillas del `tsc` raíz y la derivación comprueba sincronización, no tipos. Evaluar cobertura de compilación real de backends TS generados con Auth. El bloqueo detectado durante SEC-03 se corrige en `bootstrap-console.ts`, con una comprobación focalizada mediante `scripts/test-bootstrap-tty.py` en modo `compile`.
 
@@ -694,11 +694,15 @@ Las cinco combinaciones llevan API Docs, con Docker e i18n desactivados en la ge
 
 **02-F.5 — DX-20 y DX-22.** Cabecera sin listado de tecnologías, filas de estado más compactas y confirmaciones sin repetir respuestas visibles. Validado en pseudoterminal Linux con color, sin color, en terminal estrecha y durante cancelación. Ocho verificaciones ordinarias aprobadas, incluidas 339 pruebas.
 
-**Pendientes de los siguientes incrementos.** Bloques 03 a 06. El selector de entornos de desarrollo queda descartado. En el bloque 03, explicar los recorridos de desarrollo HTTP en el host y HTTPS con Docker, incluyendo los requisitos manuales, la confianza de la CA y el acceso a la clave.
+**03 — Documentación generada y DX-01.** README y guías según capacidades, instrucciones asistidas y manuales separadas y salida del CLI que remite a setup opcional y al README. Se distinguen HTTP local en el host y HTTPS con Docker, incluida la preparación de la CA, el acceso a la clave y la reanudación. El selector de entornos de desarrollo queda descartado.
+
+**04 — DX-11, DX-12, DX-14 y DX-15.** La landing conserva el foco de ruta sin contorno en su título y mantiene el foco visible en los controles. Se ajustó el acceso, se simplificaron los mensajes de contraseña sin cambiar sus validaciones y se destacó la confirmación de activación en la pantalla de inicio de sesión. Se comprobaron Chromium, teclado, temas y vista móvil en una muestra TS con i18n y respuestas Auth simuladas.
 
 **Pendiente para la futura tarea de auditoría.** Evaluar identificadores de usuarios o recursos afectados para mejorar la trazabilidad, con revisión de privacidad y sin cambios de esquema en 01-B.1 para ese fin.
 
-**Pendiente obligatorio — bloque 03, documentación generada.** Añadir a `docs/deployment.md` de todos los proyectos con backend, con o sin Auth o Docker, una sección con ejemplos prácticos de rate limiting en Nginx, proxies inversos, API gateways o WAF. Debe cubrir la identificación del cliente mediante proxies confiables y el saneamiento de cabeceras manipulables, el ajuste según tráfico legítimo, NAT y múltiples réplicas, y cómo evitar interferencias con integraciones y operaciones empresariales. Debe distinguir la protección general de los controles específicos de Auth, explicar los riesgos de exponer Express directamente y los límites frente a ataques distribuidos, y asignar al despliegue la responsabilidad de la protección perimetral. Los ejemplos no deben imponer proveedores, dependencias, infraestructura ni cuotas universales.
+**Protección HTTP general.** Incluida en `docs/deployment.md` para todo backend, con ejemplo Nginx y criterios para gateways y WAF conforme a D-116. Los límites efectivos, el proxy y la protección contra DDoS dependen de la infraestructura del operador.
+
+**Validación pendiente en el bloque 06.** Recorrer desde cero el procedimiento manual en host y Docker siguiendo solo las guías, incluido el aprovisionamiento, la activación, el HTTPS manual y la recuperación. Verificar en una infraestructura de prueba la configuración de límites de ejemplo y el tratamiento de cabeceras. La evidencia previa de Docker HTTPS en Linux corresponde a setup, no al procedimiento manual completo. El Compose distribuido no publica PostgreSQL, por lo que el recorrido híbrido con ese contenedor y la aplicación en el host queda sin acreditar.
 
 **Aprobación:** Arquitectura, diseño, modalidades, rutas y herramientas de pruebas aprobados en D-090, D-112 y D-113.
 **Dependencias:** T-014a, T-017a-ui y T-029.

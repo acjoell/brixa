@@ -17,20 +17,22 @@ export function Welcome({ loginLink }: { loginLink?: ReactNode }) {
           <h1
             id="welcome-title"
             tabIndex={-1}
-            className="m-0 max-w-2xl text-4xl font-semibold leading-[1.05] tracking-tight text-heading sm:text-6xl"
+            className="m-0 max-w-2xl text-4xl font-semibold leading-[1.05] tracking-tight text-heading outline-none sm:text-6xl"
           >
             {t('home.title')}
           </h1>
           <p className="mb-0 mt-5 max-w-xl text-base leading-relaxed text-muted sm:text-lg">
             {t('home.subtitle')}
           </p>
-          <a
-            href="#start"
-            className="mt-7 inline-flex min-h-11 items-center rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover"
-          >
-            {t('home.start')}
-          </a>
-          {loginLink}
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <a
+              href="#start"
+              className="inline-flex min-h-11 box-border items-center rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover"
+            >
+              {t('home.start')}
+            </a>
+            {loginLink}
+          </div>
         </div>
         <img
           src={`${brandPath}logo-transparent.png`}
