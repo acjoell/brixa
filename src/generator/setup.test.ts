@@ -10,6 +10,7 @@ import {
   symlink,
   access,
   chmod,
+  realpath,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -130,7 +131,13 @@ if (process.argv.includes("install")) {
 }`,
   );
   const trace = path.join(root, "installations");
-  const env: NodeJS.ProcessEnv = { ...process.env, npm_execpath: entry, SETUP_TEST_TRACE: trace };
+  const env: NodeJS.ProcessEnv = {
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => key.toLowerCase() !== "npm_execpath"),
+    ),
+    npm_execpath: entry,
+    SETUP_TEST_TRACE: trace,
+  };
   delete env.LOGIN_ABUSE_HMAC_KEY;
   delete env.DATABASE_URL;
   delete env.NODE_ENV;
@@ -193,7 +200,7 @@ it("incluye el mismo asistente en TS y JS y conserva los manifiestos de aplicaci
   expect(frontendOutput).toMatch(/\| Siguientes pasos +\|/);
   expect(frontendOutput).not.toContain("\u001b");
   expect(frontendOutput).not.toMatch(/Autenticación|Swagger UI/);
-  expect((await readFile(trace, "utf8")).trim()).toBe(frontend.app);
+  expect(await realpath((await readFile(trace, "utf8")).trim())).toBe(await realpath(frontend.app));
   await expect(access(path.join(frontend.app, "node_modules"))).rejects.toMatchObject({
     code: "ENOENT",
   });

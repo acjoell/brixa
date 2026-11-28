@@ -121,8 +121,7 @@ function checkFile(file: string, label: string, publiclyTraversable: boolean): b
     if (missing(error)) return false;
     unsafe("no se pudo inspeccionar " + label + ".");
   }
-  if (!info.isFile() || info.nlink > 1)
-    unsafe(label + " debe ser un archivo regular sin enlaces.");
+  if (!info.isFile() || info.nlink > 1) unsafe(label + " debe ser un archivo regular sin enlaces.");
   if (!windows) {
     if (publiclyTraversable && info.mode & 0o006)
       unsafe(label + " es accesible para otros usuarios por una ruta pública.");
