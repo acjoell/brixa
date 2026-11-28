@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import {
   mkdtemp,
@@ -100,6 +101,20 @@ async function npmFixture(root: string) {
     `
 import { appendFileSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
+const phase = process.argv.includes("install") ? "install" : "version";
+const began = performance.now();
+function mark(stage) {
+  if (!process.env.BRIXA_CI02_TRACE) return;
+  try {
+    appendFileSync(process.env.BRIXA_CI02_TRACE,
+      Math.round(performance.now() - began) + " fixture " + phase + "-" + stage + "\\n");
+  } catch {}
+}
+mark("entry");
+if (process.env.BRIXA_CI02_TRACE) {
+  process.once("beforeExit", () => mark("before-exit"));
+  process.once("exit", () => mark("exit"));
+}
 if (process.argv.includes("install")) {
   appendFileSync(process.env.SETUP_TEST_TRACE, process.cwd() + "\\n");
   if (process.env.SETUP_TEST_FAILURE) {
@@ -107,6 +122,7 @@ if (process.argv.includes("install")) {
     process.exit(31);
   }
   if (process.env.SETUP_TEST_WAIT) {
+    mark("waiting");
     writeFileSync(process.env.SETUP_TEST_WAIT, "");
     if (process.env.SETUP_TEST_HEARTBEAT) {
       spawn(process.execPath, ["--input-type=module", "-e",
@@ -145,6 +161,18 @@ function run(app: string, env: NodeJS.ProcessEnv) {
     encoding: "utf8",
     timeout: 10_000,
   });
+  if (env.BRIXA_CI02_TRACE) {
+    const trace = readFileSync(env.BRIXA_CI02_TRACE, "utf8")
+      .split("\n")
+      .filter((line) =>
+        /^\d{1,8} (setup|fixture) (entry|manifest-ok|lock-created|lock-removed|before-exit|wait-(present|absent)|collision-(npm_execpath|path|node_options|setup_test_wait)|(version|install)-(start|spawn|error|exit|close|done|entry|before-exit|waiting))$/.test(
+          line,
+        ),
+      );
+    if (error?.code === "ETIMEDOUT")
+      throw new Error("[CI-02] ETIMEDOUT\n" + trace.join("\n"));
+    console.info("[CI-02] resultado\n" + trace.join("\n"));
+  }
   if (error) throw error;
   return { status, output: stdout + stderr };
 }
@@ -179,6 +207,18 @@ it("incluye el mismo asistente en TS y JS y conserva los manifiestos de aplicaci
   expect(
     JSON.parse(await readFile(path.join(frontend.app, "package.json"), "utf8")).scripts.setup,
   ).toBe("node scripts/setup.mjs");
+  if (process.env.BRIXA_CI02 === "1") {
+    env.BRIXA_CI02_TRACE = path.join(frontend.root, "ci02.trace");
+    await writeFile(env.BRIXA_CI02_TRACE, "", { mode: 0o600 });
+    const collisions = Object.entries(env)
+      .filter(([key]) =>
+        ["npm_execpath", "path", "node_options", "setup_test_wait"].includes(key.toLowerCase()),
+      )
+      .map(([key]) => key.toLowerCase());
+    // Windows can collapse differently cased keys before setup sees them.
+    for (const key of new Set(collisions.filter((key, i) => collisions.indexOf(key) !== i)))
+      console.info("[CI-02] parent collision-" + key);
+  }
   const frontendRun = run(frontend.app, { ...env, FORCE_COLOR: "3" });
   expect(frontendRun).toMatchObject({
     status: 0,

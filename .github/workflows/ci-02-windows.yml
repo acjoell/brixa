@@ -1,0 +1,31 @@
+name: CI-02 Windows diagnostic
+
+on:
+  push:
+    branches: [diagnostic/ci-02-windows]
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostic:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [24, 26]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci
+      - name: Register SHA and Node version
+        run: |
+          git rev-parse HEAD
+          node --version
+      - name: Diagnose setup timeout
+        shell: bash
+        env:
+          BRIXA_CI02: "1"
+        run: npm test -- src/generator/setup.test.ts -t 'incluye el mismo asistente' --silent=false

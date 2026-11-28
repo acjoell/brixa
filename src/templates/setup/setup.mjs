@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { constants } from "node:fs";
+import { appendFileSync, constants } from "node:fs";
 import { link, lstat, mkdir, open, readdir, rename, rmdir, unlink } from "node:fs/promises";
 import path from "node:path";
 import { parseEnv } from "node:util";
@@ -11,6 +11,18 @@ const root = path.resolve(import.meta.dirname, "..");
 const windows = process.platform === "win32";
 const reserved = ["MIGRATION_DATABASE_URL", "PGPASSWORD", "PGPASSFILE"];
 const secretNames = [...reserved, "POSTGRES_PASSWORD", "DATABASE_URL", "LOGIN_ABUSE_HMAC_KEY"];
+
+// Temporary CI-02 diagnostic. Only the test fixture supplies this destination.
+const ci02Trace = process.env.BRIXA_CI02_TRACE;
+const ci02Start = performance.now();
+function ci02(stage) {
+  if (!ci02Trace) return;
+  try {
+    appendFileSync(ci02Trace, Math.round(performance.now() - ci02Start) + " setup " + stage + "\n");
+  } catch {
+    // Observation must not change setup's outcome.
+  }
+}
 
 class SetupError extends Error {}
 const fail = (message) => {
@@ -250,6 +262,15 @@ async function run(
   Object.assign(env, databaseEnv);
   const deadline =
     timeout === undefined ? undefined : setTimeout(() => signalChild("SIGKILL"), timeout);
+  const phase =
+    ci02Trace && command === process.execPath && args[0] === process.env.npm_execpath
+      ? args.includes("--version")
+        ? "version"
+        : args.includes("install")
+          ? "install"
+          : undefined
+      : undefined;
+  if (phase) ci02(phase + "-start");
   const separateGroup = !windows && (!tty || command === process.execPath);
   try {
     let output = "";
@@ -278,6 +299,10 @@ async function run(
       });
       child.stdin?.on("error", () => {});
       child.stdin?.end(input);
+      if (phase) {
+        for (const event of ["spawn", "error", "exit", "close"])
+          child.once(event, () => ci02(phase + "-" + event));
+      }
       child.once("error", () => reject(new SetupError(`${label}: herramienta no disponible.`)));
       child.once("close", (code, signal) => resolve({ code, signal }));
     });
@@ -295,6 +320,7 @@ async function run(
     const elapsed = (performance.now() - began) / 1000;
     if (!quiet && resultLabel)
       view.success(resultLabel, timed ? `${elapsed.toFixed(1)} s` : resultStatus);
+    if (phase) ci02(phase + "-done");
     return output.trim();
   } finally {
     endProgress?.();
@@ -523,6 +549,7 @@ async function setup() {
       fail(`Directorio de aplicación inválido: ${directory}.`);
     await readFile(path.join(location, "package.json"));
   }
+  ci02("manifest-ok");
   const directory = path.join(root, project.environment ?? ".");
   const lock = path.join(directory, ".brixa-setup");
   const owner = path.join(lock, "pid");
@@ -568,6 +595,7 @@ async function setup() {
     } finally {
       await handle.close();
     }
+    ci02("lock-created");
     if (project.docker) {
       await readFile(path.join(root, "compose.yaml"));
     } else {
@@ -632,9 +660,19 @@ async function setup() {
   } finally {
     if (recordedOwner) await unlink(owner);
     await rmdir(lock);
+    ci02("lock-removed");
   }
 }
 
+if (ci02Trace) {
+  ci02("entry");
+  ci02(process.env.SETUP_TEST_WAIT ? "wait-present" : "wait-absent");
+  for (const key of ["npm_execpath", "path", "node_options", "setup_test_wait"]) {
+    if (Object.keys(process.env).filter((name) => name.toLowerCase() === key).length > 1)
+      ci02("collision-" + key);
+  }
+  process.once("beforeExit", () => ci02("before-exit"));
+}
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
 try {
