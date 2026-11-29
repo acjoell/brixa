@@ -21,7 +21,12 @@ beforeEach(() => {
   root = mkdtempSync(path.join(tmpdir(), "brixa-sqlite-files-"));
 });
 afterEach(() => {
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, {
+    recursive: true,
+    force: true,
+    maxRetries: 5,
+    retryDelay: 100,
+  });
 });
 
 const mode = (filename: string) => statSync(filename).mode & 0o777;
