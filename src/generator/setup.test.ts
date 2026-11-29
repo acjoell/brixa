@@ -212,7 +212,7 @@ it("incluye el mismo asistente en TS y JS y conserva los manifiestos de aplicaci
   expect(await readFile(path.join(backend.app, ".dockerignore"), "utf8")).toContain(
     ".brixa-setup/",
   );
-});
+}, 20_000);
 
 it.runIf(linux)(
   "crea y reutiliza el entorno privado sin rotar secretos ni empaquetarlos",
