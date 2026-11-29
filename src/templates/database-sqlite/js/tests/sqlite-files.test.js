@@ -68,40 +68,42 @@ it.each(["-wal", "-shm", "-journal"])(
   },
 );
 
-it.skipIf(!posix)("rechaza enlaces en el archivo y conserva el destino", () => {
-  const file = path.join(root, "app.db");
-  const real = path.join(root, "real.db");
-  writeFileSync(real, "original", { mode: 0o600 });
-  symlinkSync(real, file);
-  expect(() => openSqlite({ url: pathToFileURL(file).href })).toThrow("sin enlaces");
-  expect(statSync(real).size).toBe(8);
-});
+if (posix) {
+  it("rechaza enlaces en el archivo y conserva el destino", () => {
+    const file = path.join(root, "app.db");
+    const real = path.join(root, "real.db");
+    writeFileSync(real, "original", { mode: 0o600 });
+    symlinkSync(real, file);
+    expect(() => openSqlite({ url: pathToFileURL(file).href })).toThrow("sin enlaces");
+    expect(statSync(real).size).toBe(8);
+  });
+}
 
-it.skipIf(!posix)("rechaza un directorio modificable por otros sin cambiar su modo", () => {
-  const dir = path.join(root, "compartido");
-  mkdirSync(dir);
-  chmodSync(dir, 0o777);
-  expect(() => openSqlite({ url: pathToFileURL(path.join(dir, "app.db")).href })).toThrow(
-    "escritura",
-  );
-  expect(mode(dir)).toBe(0o777);
-});
+if (posix) {
+  it("rechaza un directorio modificable por otros sin cambiar su modo", () => {
+    const dir = path.join(root, "compartido");
+    mkdirSync(dir);
+    chmodSync(dir, 0o777);
+    expect(() => openSqlite({ url: pathToFileURL(path.join(dir, "app.db")).href })).toThrow(
+      "escritura",
+    );
+    expect(mode(dir)).toBe(0o777);
+  });
+}
 
-it.runIf(!posix)(
-  "solicita preparar la ACL antes de crear una base en un directorio ausente",
-  () => {
+if (!posix) {
+  it("solicita preparar la ACL antes de crear una base en un directorio ausente", () => {
     const file = path.join(root, "sin-preparar", "app.db");
     expect(() => openSqlite({ url: pathToFileURL(file).href })).toThrow("ACL");
-  },
-);
+  });
+}
 
 it("rechaza una URI SQLite anidada antes de abrir un destino distinto", () => {
   expect(() => openSqlite({ url: "file:file%3Aotro.db" })).toThrow("archivo válido");
 });
 
-it.skipIf(!posix)(
-  "protege los auxiliares reales de WAL y journal con umask permisiva",
-  async () => {
+if (posix) {
+  it("protege los auxiliares reales de WAL y journal con umask permisiva", async () => {
     const oldMask = process.umask(0);
     try {
       for (const [journalMode, suffixes] of [
@@ -129,8 +131,8 @@ it.skipIf(!posix)(
     } finally {
       process.umask(oldMask);
     }
-  },
-);
+  });
+}
 
 it("conserva el mismo archivo ante aperturas concurrentes de varios procesos", async () => {
   const dir = path.join(root, "concurrente");
