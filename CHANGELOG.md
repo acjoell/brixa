@@ -1,0 +1,27 @@
+# Changelog de Brixa
+
+## v0.2.0
+
+### Aplicaciones generadas
+
+- **Autenticación opcional** para backend y Fullstack con persistencia. Incluye creación del administrador inicial, alta por invitación, activación de cuentas, sesiones revocables y cambio de contraseña. El backend independiente permite cookies o Bearer. Fullstack usa cookies e incorpora vistas de inicio de sesión y activación, además de un área protegida. Puedes elegir una aplicación privada o una landing pública con aplicación protegida.
+- **Frontend renovado** con React, Vite, Tailwind CSS v4 y temas Sistema, Claro y Oscuro. La internacionalización opcional ofrece inglés y español con preferencia persistente, también en las vistas de Auth.
+- **Preparación asistida** con `npm run setup` desde la raíz del proyecto generado. Según la composición, el asistente prepara el entorno, instala dependencias, aplica las migraciones incluidas y guía el alta del administrador. Los proyectos incluyen README y guía de desarrollo, con guías de despliegue o autenticación cuando corresponde. El procedimiento manual sigue documentado.
+- **Docker y HTTPS local.** En Linux con daemon local, el asistente puede aprovisionar un PostgreSQL dedicado nuevo, construir las imágenes, aplicar las migraciones y comprobar la salud de los servicios. Fullstack con Auth y Docker requiere HTTPS. El operador prepara el acceso de Nginx a la clave y la confianza de la CA. En macOS y Windows se conserva el procedimiento manual. Docker Desktop, rootless y `userns-remap` requieren validar los permisos y el mapeo de identidades por separado.
+
+### Persistencia y seguridad
+
+- **SQLite local** pasa de libSQL a `better-sqlite3`. Las plantillas usan Drizzle para persistencia y migraciones. La protección de auditoría usa disparadores y permisos del archivo según el modelo de SQLite.
+- **PostgreSQL** separa las credenciales de aprovisionamiento, migración (`table_owner`) y ejecución (`app_exec`). El backend comprueba la identidad y los privilegios efectivos. El operador conserva la responsabilidad sobre el aprovisionamiento de instancias externas.
+- **Seguridad base y Auth.** Validación de configuración con Zod y tratamiento uniforme de errores, contraseñas con Argon2id, sesiones opacas verificadas en el servidor, protección CSRF con cookies, controles de abuso y auditoría de operaciones sensibles. En despliegues públicos, configura HTTPS, origen, proxies confiables y secretos según la guía generada.
+
+### Compatibilidad y verificación
+
+- El generador admite Node.js 24.x y 26.0.0 en adelante. CI verifica Node.js 24 y 26 en Ubuntu, macOS y Windows. El alcance portable verifica proyectos generados y audita sus dependencias. Full Scope, bajo demanda en Linux, incluye Docker y PostgreSQL. Los arneses de seguridad, contratos Auth y navegador aportan evidencia adicional para combinaciones concretas.
+- **Auth UI A** acredita Fullstack TypeScript con PostgreSQL, cookies, aplicación privada, Docker, HTTPS local con Nginx, API Docs e i18n. **Auth UI B** acredita Fullstack JavaScript con SQLite, cookies y landing pública con aplicación protegida, sin Docker, API Docs ni i18n, con un proxy HTTPS local en el arnés. El CLI marca las demás combinaciones sin evidencia como experimentales. Consulta el [inventario de variantes](src/verified-variants.ts).
+- La composición mediante overlays y la derivación TypeScript a JavaScript para los archivos cubiertos permiten comprobar la sincronización de ambas variantes. El README incorpora demos actualizadas de generación y preparación, una galería y enlaces a la documentación técnica.
+- Estos cambios se aplican a nuevas generaciones. Los proyectos existentes se mantienen de forma independiente y no reciben una actualización automática. RBAC y multitenancy siguen planificados.
+
+## v0.1.0 — Referencia histórica
+
+El [tag anotado v0.1.0](https://github.com/acjoell/brixa/tree/v0.1.0) conserva el MVP del generador interactivo para frontend, backend y Fullstack en JavaScript o TypeScript, con persistencia, Docker, documentación de API e internacionalización opcionales. Esta versión precede a Auth, RBAC y multitenancy. D-060 documenta su preservación como publicación preliminar en GitHub y el bloqueo de npm por similitud del nombre.

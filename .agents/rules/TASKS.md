@@ -486,12 +486,16 @@ Actividades (detalle en `TASKS_POST_MVP.md`):
 
 Verificado antes del bloqueo: `npm publish --dry-run` correcto (162 archivos, 90,4 kB); tarball instalado en un directorio limpio, con banner `v0.1.0` y un proyecto `fullstack+ts+sqlite` generado cuyo backend y frontend pasan lint, tests y build; `dist/cli.js` con shebang.
 
-Preservación (2026-11-07): el tag anotado `v0.1.0` y el GitHub Release pre-release están creados (T-019, D-060). Pendiente tras resolver el nombre: publicar desde un checkout limpio del tag `v0.1.0` (nunca desde un `main` posterior), verificar con `npx` desde un directorio limpio y pasar el Release de pre-release a estable sin mover el tag.
+Preservación (2026-11-07): el tag anotado `v0.1.0` y el GitHub Release pre-release están creados (T-019, D-060). El plan original tras resolver el nombre era publicar desde un checkout limpio de `v0.1.0`. La primera versión para npm queda por decidir. Cuando se autorice, la publicación usará el checkout limpio del tag elegido y se verificará con `npx` desde un directorio limpio.
 
-Hecho:
+**Hito GitHub v0.2.0 en preparación.** Se actualizan los manifiestos y se documentan los cambios en el changelog. Quedan pendientes el commit de preparación, el tag, la GitHub Release y la guarda de publicación. El nombre sigue siendo `brixa` sin scope. T-015 permanece bloqueada para npm.
+
+**Prueba del tarball 0.2.0 confirmada por el responsable.** Se instaló en un directorio limpio y permitió generar una aplicación Fullstack con JavaScript, SQLite y Auth, ejecutar `npm run setup`, arrancar ambos servicios y recuperar el administrador inicial. El responsable confirmó el inicio de sesión. La persistencia de sesión y el cierre de sesión no se reconfirmaron expresamente en esta prueba.
+
+Hecho en v0.1.0:
 - README público con logo y GIF de demostración (`docs/assets/`, guion reproducible en `docs/demo.tape`, generado con VHS); sección «Uso» con `npx brixa`; banner de arranque y avisos experimentales más breves (D-058).
 Pendiente:
-- Comprobaciones previas a la publicación, `npm publish` de `0.1.0` y verificación del paquete publicado.
+- Comprobaciones previas, decisión sobre la primera versión para npm, publicación y verificación del paquete publicado.
 
 Actividades:
 
@@ -501,7 +505,7 @@ Actividades:
 - Preparar el procedimiento de publicación manual.
 - Verificar el paquete en un entorno limpio.
 - Confirmar la licencia antes de publicar.
-- Publicar la versión `0.1.0` (SemVer) con el nombre definitivo (D-046), sin scope, desde el checkout del tag `v0.1.0` (D-060).
+- Publicar la versión SemVer que apruebe el responsable con el nombre `brixa` sin scope, desde el checkout limpio del tag correspondiente (D-060).
 - Publicar manualmente con 2FA activada en npm y GitHub.
 - Confirmar que la licencia y la concesión sobre código generado (D-042) figuran en el paquete.
 

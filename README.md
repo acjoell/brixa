@@ -15,6 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/acjoell/brixa/actions/workflows/ci.yml"><img src="https://github.com/acjoell/brixa/actions/workflows/ci.yml/badge.svg?branch=main" alt="Estado del workflow CI en main"></a>
+  <a href="https://github.com/acjoell/brixa/releases"><img src="https://img.shields.io/github/v/release/acjoell/brixa?include_prereleases=true&amp;sort=semver&amp;label=Versi%C3%B3n&amp;color=6945C6" alt="Última versión de Brixa en GitHub, incluidas las preliminares"></a>
   <a href="package.json"><img src="https://img.shields.io/badge/Node.js-24%20%2F%2026-6945C6" alt="Node.js 24 y 26 verificados en CI"></a>
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/Licencia-AGPL--3.0-6945C6" alt="Licencia AGPL-3.0"></a>
 </p>
@@ -63,7 +64,7 @@ npm run dev
 
 Para **Fullstack**, sigue el README generado. Sin Docker, arranca el backend y el frontend desde sus respectivas carpetas. Vite reenvía `/api` al backend en desarrollo. Con Docker, usa el recorrido de Compose indicado para tu composición.
 
-> Esta guía corresponde al código actual de `main`, que incluye Auth. La versión histórica **0.1.0** se publicó sin Auth.
+> Esta guía usa el código fuente de `main`. Consulta [GitHub Releases](https://github.com/acjoell/brixa/releases) y el [CHANGELOG.md](https://github.com/acjoell/brixa/blob/main/CHANGELOG.md) para conocer las versiones y sus cambios. Brixa todavía no está disponible oficialmente en npm.
 
 ## Construye a tu manera
 

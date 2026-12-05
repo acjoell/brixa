@@ -319,9 +319,11 @@ Los Compose generados usan `postgres:17.4-alpine`; el arnés usa `postgres:17-al
 
 ### P-016 — Versión de `package.json` en `main` y guarda de publicación
 
-**Estado:** Pendiente.
+**Estado:** Parcialmente resuelta para el hito v0.2.0.
 
-Tras el tag (D-060), decidir qué versión declara `main` y si se añade una guarda que impida publicar desde un commit sin tag. Valor por defecto propuesto en TASKS_POST_MVP: una versión de preparación (por ejemplo `0.2.0-dev.0`). Hasta decidirlo, solo se publica desde el checkout del tag.
+Se prepara `brixa@0.2.0` en `main` para GitHub Releases. El tag y la Release quedan pendientes. La guarda contra publicaciones desde commits sin tag y la primera versión a publicar en npm siguen sin decidirse.
+
+Planteamiento original tras el tag (D-060): decidir qué versión declara `main` y si se añade una guarda de publicación. Se propuso `0.2.0-dev.0` como ejemplo de preparación. La publicación en npm sigue reservada al checkout limpio del tag aprobado.
 
 ### P-017 — Pruebas en navegador real
 

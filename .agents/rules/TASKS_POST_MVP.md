@@ -197,7 +197,7 @@ Notas:
 
 **Riesgos y limitaciones:** el README del tag dice `npx brixa`; las notas del Release lo advierten. Si npm rechaza el nombre de forma definitiva se abre una decisión nueva: no hay plan B asumido. La protección de tags `v*` es un cambio de configuración del repositorio que no estaba incluido en la autorización: queda a decisión del propietario.
 
-**Pendiente de decisión (P-016):** qué versión declara `package.json` en `main` y si se añade una guarda contra publicaciones desde commits sin tag. Valor por defecto propuesto: una versión de preparación (por ejemplo `0.2.0-dev.0`) para que dos códigos distintos no declaren `0.1.0`.
+**Seguimiento (P-016).** El próximo hito GitHub se prepara como `0.2.0` en `main`. La guarda de publicación y la primera versión para npm siguen pendientes. La preservación de `v0.1.0` se mantiene según D-060.
 
 ---
 
@@ -1062,7 +1062,7 @@ Para decisión del responsable (con valor por defecto cuando se propone uno):
 2. **Administrador de plataforma entre organizaciones.** Resuelta por D-084 y D-085: administración de plataforma estrictamente separada de la organizacional, sin acceso global automático a datos de organizaciones ni bypass genérico de RLS; aprovisionamiento local seguro sin panel global en v1.
 3. **Propiedades desconocidas en validación** (descartar o rechazar). Tras INV-02.
 4. **Router, estilos y pruebas del frontend.** Resuelta en arquitectura de Router por D-090 (P-010): React Router declarativo condicionado a fullstack con Auth, 4 estados explícitos de sesión, rutas protegidas solo para navegación/UX y accesibilidad obligatoria; diseño y stack base confirmados en D-112, modalidades de entrada confirmadas en D-113. Las herramientas de pruebas (P-017), los pines y las rutas UI están confirmados en D-090 y D-113.
-5. **Versión de `package.json` en `main`** tras el tag (P-016). Por defecto: versión de preparación.
+5. **Guarda de publicación desde un tag** (P-016). El manifiesto de `main` se prepara como `0.2.0` para el próximo hito GitHub.
 6. **T-013e.** Asignación resuelta en D-052. La implementación de N1–N7 queda pendiente en T-013e.
 7. **Relación con la decisión de validar `DATABASE_URL` sin que el servidor lo importe.** Tras INV-02.
 8. **Orden entre composición y seguridad base.** Este archivo ordena T-017a antes de T-017b; la propuesta v3 propone endurecer antes. ¿Se adelantan solo las partes que no tocan archivos compartidos (`redact` en los overlays de base de datos, `nginx.conf`)?
