@@ -11,10 +11,10 @@ import { createLoginAbuseService } from "../src/auth/login-abuse.js";
 import { hashPassword } from "../src/auth/password-crypto.js";
 import { createSessionService, tokenDigest } from "../src/auth/sessions.js";
 import type { ActivationDatabase } from "../src/db/activation-write.js";
-import type { db } from "../src/db/client.js";
+import type { AuthDatabase } from "../src/db/session-write.js";
 import { auditLogSystem, loginAbuseCounters, sessions, users } from "../src/db/schema.js";
 
-type Database = typeof db;
+type Database = AuthDatabase;
 
 export function holdWrite(skip = 0) {
   const entered = Promise.withResolvers<void>();

@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { URL, URLSearchParams } from "node:url";
 import type { ActivationDatabase } from "../src/db/activation-write.js";
-import type { db } from "../src/db/client.js";
+import type { AuthDatabase } from "../src/db/session-write.js";
 import {
   activationTokens,
   auditLogSystem,
@@ -15,7 +15,7 @@ import {
 import { activationTokenDigest } from "../src/auth/activation-token.js";
 import { tokenDigest } from "../src/auth/sessions.js";
 
-type Database = typeof db;
+type Database = AuthDatabase;
 type Admin = <T>(operation: (database: Database) => Promise<T>) => Promise<T>;
 
 export async function checkAuthLifecycle(

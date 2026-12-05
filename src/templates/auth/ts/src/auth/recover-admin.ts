@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { lockAccount } from "../db/activation-write.js";
-import type { db } from "../db/client.js";
+import type { AuthDatabase } from "../db/session-write.js";
 import { initialAdministrator, users } from "../db/schema.js";
 import { lockInitialAdministrator } from "../db/session-write.js";
 import { Argon2SaturatedError } from "./argon2-limiter.js";
@@ -20,7 +20,7 @@ export class AdminRecoveryError extends Error {
 }
 
 export async function recoverInitialAdministrator(
-  database: typeof db,
+  database: AuthDatabase,
   password: unknown,
   requestId: string,
 ): Promise<boolean> {

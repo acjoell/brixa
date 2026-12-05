@@ -3,9 +3,9 @@ import { Buffer } from "node:buffer";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { createClient } from "@libsql/client";
-import { drizzle } from "drizzle-orm/libsql";
-import { migrate } from "drizzle-orm/libsql/migrator";
+import { openSqlite } from "../src/db/sqlite-files.js";
+import { authDatabase } from "../src/db/activation-write.js";
+import { migrateFixture } from "./sqlite-fixture.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as schema from "../src/db/schema.js";
 import { createSessionService } from "../src/auth/sessions.js";
@@ -13,16 +13,16 @@ import { createSessionService } from "../src/auth/sessions.js";
 async function fixture() {
   const directory = await mkdtemp(path.join(tmpdir(), "auth-sessions-"));
   const url = "file:" + path.join(directory, "sessions.db");
-  const writer = createClient({ url });
-  const reader = createClient({ url });
-  const db = drizzle(writer, { schema });
-  const second = drizzle(reader, { schema });
+  const writer = openSqlite({ url });
+  const reader = openSqlite({ url });
+  const db = authDatabase(writer);
+  const second = authDatabase(reader);
   let now = 1_700_000_000_000;
   const clock = () => now;
   const service = createSessionService(db, {}, clock);
   const other = createSessionService(second, {}, clock);
   const id = randomUUID();
-  await migrate(db, { migrationsFolder: "drizzle" });
+  await migrateFixture(writer, { migrationsFolder: "drizzle" });
   await db.insert(schema.users).values({
     id,
     canonicalIdentifier: "persona",

@@ -31,3 +31,5 @@ export async function lockInitialAdministrator(tx: Pick<typeof db, "select">, us
     .for("share");
   return assignment !== undefined;
 }
+
+export type AuthDatabase = typeof db;

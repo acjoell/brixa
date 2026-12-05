@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { db } from "../db/client.js";
+import type { AuthDatabase } from "../db/session-write.js";
 import { initialAdministrator, users } from "../db/schema.js";
 import { emailSchema } from "./email.js";
 import { hashPassword } from "./password-crypto.js";
@@ -16,7 +16,7 @@ export class BootstrapError extends Error {
   }
 }
 
-export async function hasInitialAdministrator(database: typeof db): Promise<boolean> {
+export async function hasInitialAdministrator(database: AuthDatabase): Promise<boolean> {
   const [existing] = await database
     .select({ singleton: initialAdministrator.singleton })
     .from(initialAdministrator)
@@ -26,7 +26,7 @@ export async function hasInitialAdministrator(database: typeof db): Promise<bool
 
 // En PostgreSQL el llamador operativo usa el adaptador reservado a table_owner.
 export async function bootstrapInitialAdministrator(
-  database: typeof db,
+  database: AuthDatabase,
   { email, password }: { email: unknown; password: unknown },
 ): Promise<{ userId: string }> {
   const identifier = emailSchema.safeParse(email);

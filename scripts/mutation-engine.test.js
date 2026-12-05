@@ -273,9 +273,26 @@ export function testMe() {
     expect(classify(completeReport(report)).status).toBe("INFRASTRUCTURE_ERROR");
   });
 
+  it("conserva los argumentos literales y el directorio de trabajo", async () => {
+    const cwd = path.join(tmpDir, "dos palabras & más");
+    fs.mkdirSync(cwd);
+    const args = ["dos palabras", "x&y", "%PATH%", "a(b)", 'con"comillas'];
+    const result = await executeCommand(
+      process.execPath,
+      [
+        "-e",
+        "process.stdout.write(JSON.stringify([process.cwd(), ...process.argv.slice(1)]))",
+        ...args,
+      ],
+      cwd,
+    );
+    expect(result.exitCode).toBe(0);
+    const [directory, ...received] = JSON.parse(result.stdout);
+    expect(fs.realpathSync(directory)).toBe(fs.realpathSync(cwd));
+    expect(received).toEqual(args);
+  });
+
   it("clasifica errores reales al iniciar procesos y timeouts", async () => {
-    // En Windows, un comando inexistente falla dentro del shell que sí arrancó.
-    // Un cwd inexistente impide crear el proceso, incluso cuando se usa shell.
     const missing = await executeCommand(
       process.execPath,
       ["--version"],
@@ -293,7 +310,6 @@ export function testMe() {
     );
     // El marcador persiste hasta afterEach: se puede observar después de close.
     const running = executeCommand(process.execPath, ["persistent.cjs"], tmpDir, {
-      shell: false,
       timeoutMs: 1000,
     });
     let observationTimer;

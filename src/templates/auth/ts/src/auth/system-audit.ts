@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { db } from "../db/client.js";
+import type { AuthDatabase } from "../db/session-write.js";
 import { auditLogSystem } from "../db/schema.js";
 import { isDenialEvent, systemAuditEvents } from "./audit-events.js";
 import type { DenialEvent, SystemAuditEventName } from "./audit-events.js";
@@ -12,12 +12,12 @@ type SystemAuditEvent = {
 
 type AuditContext = Omit<SystemAuditEvent, "event">;
 type SuccessAuditInput = AuditContext & { event?: Exclude<SystemAuditEventName, DenialEvent> };
-type AuditWrite = Pick<typeof db, "select" | "insert" | "update" | "delete">;
+type AuditWrite = Pick<AuthDatabase, "select" | "insert" | "update" | "delete">;
 type AuditTransactions = { transaction<T>(operation: (tx: AuditWrite) => Promise<T>): Promise<T> };
 
 // Petición HTTP o invocación CLI: el llamador aporta la correlación de confianza.
 export async function recordSystemAudit(
-  database: Pick<typeof db, "insert">,
+  database: Pick<AuthDatabase, "insert">,
   input: SystemAuditEvent,
 ) {
   const { event, actorId, requestId } = input;

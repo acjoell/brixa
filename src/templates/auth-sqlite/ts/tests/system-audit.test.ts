@@ -2,9 +2,9 @@ import { systemAuditCatalog, systemAuditEvents } from "../src/auth/audit-events.
 import { Buffer } from "node:buffer";
 import { checkAuditTransactions } from "./system-audit-contract.js";
 import { randomUUID } from "node:crypto";
-import { createClient } from "@libsql/client";
-import { drizzle } from "drizzle-orm/libsql";
-import { migrate } from "drizzle-orm/libsql/migrator";
+import { openSqlite } from "../src/db/sqlite-files.js";
+import { authDatabase } from "../src/db/activation-write.js";
+import { migrateFixture, executeSql } from "./sqlite-fixture.js";
 import { expect, it } from "vitest";
 import * as schema from "../src/db/schema.js";
 import { recordSystemAudit } from "../src/auth/system-audit.js";
@@ -26,17 +26,17 @@ async function copyAuditMigrations(dir: string, count: number) {
   return folder;
 }
 
-async function migrationHistory(client: ReturnType<typeof createClient>) {
-  return (await client.execute("SELECT * FROM __drizzle_migrations ORDER BY created_at")).rows;
+async function migrationHistory(client: ReturnType<typeof openSqlite>) {
+  return (await executeSql(client, "SELECT * FROM __drizzle_migrations ORDER BY created_at")).rows;
 }
 
 it("persiste solo los campos de auditoría permitidos y conserva la correlación", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "audit-test-"));
-  const client = createClient({ url: "file:" + path.join(dir, "auth.db") });
+  const client = openSqlite({ url: "file:" + path.join(dir, "auth.db") });
   try {
-    const db = drizzle(client, { schema });
-    await migrate(db, { migrationsFolder: "drizzle" });
-    await client.execute("PRAGMA foreign_keys=ON");
+    const db = authDatabase(client);
+    await migrateFixture(client, { migrationsFolder: "drizzle" });
+    await executeSql(client, "PRAGMA foreign_keys=ON");
     const id = randomUUID();
     const now = new Date();
     await db
@@ -76,7 +76,7 @@ it("persiste solo los campos de auditoría permitidos y conserva la correlación
       ["logout", Buffer.from("a1")],
     ] as const) {
       await expect(
-        client.execute({
+        executeSql(client, {
           sql: "INSERT INTO audit_log_system(id,event,request_id,created_at) VALUES(?,?,?,1)",
           args: [randomUUID(), event, correlation],
         }),
@@ -92,25 +92,25 @@ it("atomicidad de auditoría y denegación durable", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "audit-tx-"));
   const url = "file:" + path.join(dir, "auth.db");
   try {
-    const client = createClient({ url });
+    const client = openSqlite({ url });
     let requestId: string;
     try {
-      const database = drizzle(client, { schema });
-      await migrate(database, { migrationsFolder: "drizzle" });
-      const observer = createClient({ url });
+      const database = authDatabase(client);
+      await migrateFixture(client, { migrationsFolder: "drizzle" });
+      const observer = openSqlite({ url });
       try {
-        requestId = await checkAuditTransactions(database, drizzle(observer, { schema }));
+        requestId = await checkAuditTransactions(database, authDatabase(observer));
       } finally {
         observer.close();
       }
     } finally {
       client.close();
     }
-    const reader = createClient({ url });
+    const reader = openSqlite({ url });
     try {
       expect(
         (
-          await reader.execute({
+          await executeSql(reader, {
             sql: "SELECT event FROM audit_log_system WHERE request_id=? AND event='login_failed'",
             args: [requestId],
           })
@@ -128,11 +128,11 @@ it.each([2, 4])(
   "migra auditoría SQLite desde %i migraciones conservando las protecciones",
   async (previousCount) => {
     const dir = await mkdtemp(path.join(tmpdir(), "audit-upgrade-"));
-    const client = createClient({ url: "file:" + path.join(dir, "auth.db") });
+    const client = openSqlite({ url: "file:" + path.join(dir, "auth.db") });
     try {
-      const db = drizzle(client, { schema });
+      const db = authDatabase(client);
       const previous = await copyAuditMigrations(dir, previousCount);
-      await migrate(db, { migrationsFolder: previous });
+      await migrateFixture(client, { migrationsFolder: previous });
       const id = randomUUID();
       const now = new Date();
       await db
@@ -154,20 +154,22 @@ it.each([2, 4])(
         ]);
       const before = await readData();
       const previousHistory = await migrationHistory(client);
-      await migrate(db, { migrationsFolder: "drizzle" });
+      await migrateFixture(client, { migrationsFolder: "drizzle" });
       const migrated = await migrationHistory(client);
       expect(migrated.slice(0, previousCount)).toEqual(previousHistory);
       const journal = JSON.parse(await readFile("drizzle/meta/_journal.json", "utf8"));
       expect(migrated).toHaveLength(journal.entries.length);
-      await migrate(db, { migrationsFolder: "drizzle" });
+      await migrateFixture(client, { migrationsFolder: "drizzle" });
       expect(await migrationHistory(client)).toEqual(migrated);
       expect(await readData()).toEqual(before);
 
-      const { rows: tables } = await client.execute(
+      const { rows: tables } = await executeSql(
+        client,
         "SELECT wr FROM pragma_table_list WHERE schema='main' AND name='audit_log_system'",
       );
       expect(tables).toEqual([expect.objectContaining({ wr: 1 })]);
-      const { rows: triggers } = await client.execute(
+      const { rows: triggers } = await executeSql(
+        client,
         "SELECT name FROM sqlite_schema WHERE type='trigger' AND tbl_name='audit_log_system'",
       );
       expect(triggers.map(({ name }) => name)).toEqual(
@@ -194,7 +196,8 @@ it.each([2, 4])(
         severity: "high",
       });
       await expect(
-        client.execute(
+        executeSql(
+          client,
           "INSERT INTO audit_log_system VALUES ('invalid', 'unknown', NULL, 'new', 0)",
         ),
       ).rejects.toThrow(/audit_system_event/);
@@ -209,7 +212,7 @@ it.each([2, 4])(
       const values =
         "audit_log_system(id,event,request_id,created_at) VALUES(?,'bootstrap','changed',0)";
       for (const recursive of [0, 1]) {
-        await client.execute("PRAGMA recursive_triggers=" + recursive);
+        await executeSql(client, "PRAGMA recursive_triggers=" + recursive);
         for (const sql of [
           "UPDATE audit_log_system SET event='bootstrap' WHERE id=?",
           "DELETE FROM audit_log_system WHERE id=?",
@@ -218,12 +221,13 @@ it.each([2, 4])(
           "INSERT INTO " + values + " ON CONFLICT(id) DO UPDATE SET request_id=excluded.request_id",
           "INSERT OR REPLACE INTO audit_log_system(id,event,request_id,created_at) VALUES('fresh','logout','new',0),(?,'logout','changed',0)",
         ]) {
-          await expect(client.execute({ sql, args: [target] })).rejects.toThrow(/append-only/);
+          await expect(executeSql(client, { sql, args: [target] })).rejects.toThrow(/append-only/);
           expect(await events()).toEqual(original);
         }
       }
       await expect(
-        client.execute(
+        executeSql(
+          client,
           "REPLACE INTO audit_log_system(rowid,id,event,request_id,created_at) VALUES(1,'other','logout','changed',0)",
         ),
       ).rejects.toThrow(/rowid/i);
@@ -237,15 +241,18 @@ it.each([2, 4])(
 
 it("revierte una reconstrucción interrumpida y permite reintentar la migración", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "audit-rollback-"));
-  const client = createClient({ url: "file:" + path.join(dir, "auth.db") });
+  const client = openSqlite({ url: "file:" + path.join(dir, "auth.db") });
   try {
-    const db = drizzle(client, { schema });
-    await migrate(db, { migrationsFolder: await copyAuditMigrations(path.join(dir, "before"), 2) });
+    const db = authDatabase(client);
+    await migrateFixture(client, {
+      migrationsFolder: await copyAuditMigrations(path.join(dir, "before"), 2),
+    });
     await recordSystemAudit(db, { event: "bootstrap", actorId: null, requestId: "original" });
     const entries = () => db.select().from(schema.auditLogSystem);
     const auditSchema = async () =>
       (
-        await client.execute(
+        await executeSql(
+          client,
           "SELECT name, sql FROM sqlite_schema WHERE tbl_name IN ('audit_log_system', 'audit_log_system_new') ORDER BY name",
         )
       ).rows;
@@ -262,20 +269,20 @@ it("revierte una reconstrucción interrumpida y permite reintentar la migración
       filename,
       migration.replace(drop, drop + "\n--> statement-breakpoint\nDROP TABLE audit_test_missing;"),
     );
-    await expect(migrate(db, { migrationsFolder: brokenFolder })).rejects.toThrow(
-      /no such table: (?:main\.)?audit_test_missing/,
-    );
+    await expect(migrateFixture(client, { migrationsFolder: brokenFolder })).rejects.toMatchObject({
+      cause: { message: expect.stringMatching(/no such table: (?:main\.)?audit_test_missing/) },
+    });
     expect(await entries()).toEqual(before);
     expect(await auditSchema()).toEqual(beforeSchema);
     expect(await migrationHistory(client)).toEqual(beforeHistory);
 
     const retryFolder = await copyAuditMigrations(path.join(dir, "retry"), 3);
-    await migrate(db, { migrationsFolder: retryFolder });
+    await migrateFixture(client, { migrationsFolder: retryFolder });
     expect(await entries()).toEqual(before);
     const afterHistory = await migrationHistory(client);
     expect(afterHistory).toHaveLength(3);
     expect(afterHistory.slice(0, 2)).toEqual(beforeHistory);
-    await expect(client.execute("DELETE FROM audit_log_system")).rejects.toThrow(/append-only/);
+    await expect(executeSql(client, "DELETE FROM audit_log_system")).rejects.toThrow(/append-only/);
   } finally {
     client.close();
     await rm(dir, { recursive: true, force: true });
@@ -285,10 +292,10 @@ it("revierte una reconstrucción interrumpida y permite reintentar la migración
 it("preserva los datos desde 0002 y restringe la autoridad inicial a una cuenta activa", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "initial-admin-"));
   const url = "file:" + path.join(dir, "auth.db");
-  const client = createClient({ url });
+  const client = openSqlite({ url });
   try {
-    const db = drizzle(client, { schema });
-    await migrate(db, { migrationsFolder: await copyAuditMigrations(dir, 3) });
+    const db = authDatabase(client);
+    await migrateFixture(client, { migrationsFolder: await copyAuditMigrations(dir, 3) });
     const id = randomUUID();
     const adminId = randomUUID();
     const now = new Date();
@@ -312,13 +319,13 @@ it("preserva los datos desde 0002 y restringe la autoridad inicial a una cuenta 
       ]);
     const before = await readData();
     const history = await migrationHistory(client);
-    await migrate(db, { migrationsFolder: "drizzle" });
+    await migrateFixture(client, { migrationsFolder: "drizzle" });
     expect(await readData()).toEqual(before);
     expect((await migrationHistory(client)).slice(0, 3)).toEqual(history);
     expect(await db.select().from(schema.initialAdministrator)).toEqual([]);
 
     const assign = (singleton: string | null, userId: string) =>
-      client.execute({
+      executeSql(client, {
         sql: "INSERT INTO initial_administrator(singleton,user_id) VALUES (?,?)",
         args: [singleton, userId],
       });
@@ -327,19 +334,25 @@ it("preserva los datos desde 0002 y restringe la autoridad inicial a una cuenta 
     await expect(assign("initial", randomUUID())).rejects.toThrow(/FOREIGN KEY/);
     await assign("initial", adminId);
     await expect(assign("initial", id)).rejects.toThrow(/UNIQUE/);
-    const otherClient = createClient({ url });
+    const otherClient = openSqlite({ url });
     try {
       await expect(
-        otherClient.execute({ sql: "DELETE FROM users WHERE id=?", args: [adminId] }),
+        executeSql(otherClient, { sql: "DELETE FROM users WHERE id=?", args: [adminId] }),
       ).rejects.toThrow(/FOREIGN KEY/);
     } finally {
       otherClient.close();
     }
     await expect(isInitialAdministrator(db, adminId)).resolves.toBe(false);
-    await client.execute({ sql: "UPDATE users SET status='active' WHERE id=?", args: [adminId] });
+    await executeSql(client, {
+      sql: "UPDATE users SET status='active' WHERE id=?",
+      args: [adminId],
+    });
     await expect(isInitialAdministrator(db, adminId)).resolves.toBe(true);
     await expect(isInitialAdministrator(db, id)).resolves.toBe(false);
-    await client.execute({ sql: "UPDATE users SET status='disabled' WHERE id=?", args: [adminId] });
+    await executeSql(client, {
+      sql: "UPDATE users SET status='disabled' WHERE id=?",
+      args: [adminId],
+    });
     await expect(isInitialAdministrator(db, adminId)).resolves.toBe(false);
   } finally {
     client.close();
@@ -349,9 +362,9 @@ it("preserva los datos desde 0002 y restringe la autoridad inicial a una cuenta 
 
 it.each(["vacía", "desde 0003", "desde 0009"])("tokens SQLite %s", async (scenario) => {
   const dir = await mkdtemp(path.join(tmpdir(), "activation-sqlite-"));
-  const client = createClient({ url: "file:" + path.join(dir, "auth.db") });
+  const client = openSqlite({ url: "file:" + path.join(dir, "auth.db") });
   try {
-    const db = drizzle(client, { schema });
+    const db = authDatabase(client);
     const userId = randomUUID();
     const issuedAt = new Date("2026-11-21T12:00:00Z");
     const expiresAt = new Date("2026-11-22T12:00:00Z");
@@ -371,7 +384,7 @@ it.each(["vacía", "desde 0003", "desde 0009"])("tokens SQLite %s", async (scena
       ]);
     if (scenario !== "vacía") {
       const count = scenario === "desde 0003" ? 4 : 10;
-      await migrate(db, { migrationsFolder: await copyAuditMigrations(dir, count) });
+      await migrateFixture(client, { migrationsFolder: await copyAuditMigrations(dir, count) });
       await seedUser();
       await db.insert(schema.sessions).values({
         userId,
@@ -385,16 +398,16 @@ it.each(["vacía", "desde 0003", "desde 0009"])("tokens SQLite %s", async (scena
     }
     const before = scenario !== "vacía" ? await readData() : [[], [], [], []];
     const history = scenario !== "vacía" ? await migrationHistory(client) : [];
-    await migrate(db, { migrationsFolder: "drizzle" });
+    await migrateFixture(client, { migrationsFolder: "drizzle" });
     const migrated = await migrationHistory(client);
     expect(migrated.slice(0, history.length)).toEqual(history);
     expect(migrated).toHaveLength(11);
     expect(await readData()).toEqual(before);
-    await migrate(db, { migrationsFolder: "drizzle" });
+    await migrateFixture(client, { migrationsFolder: "drizzle" });
     expect(await migrationHistory(client)).toEqual(migrated);
     if (scenario === "vacía") await seedUser();
     else {
-      await expect(client.execute("DELETE FROM audit_log_system")).rejects.toThrow();
+      await expect(executeSql(client, "DELETE FROM audit_log_system")).rejects.toThrow();
       expect(await readData()).toEqual(before);
     }
 
@@ -430,7 +443,7 @@ it.each(["vacía", "desde 0003", "desde 0009"])("tokens SQLite %s", async (scena
       await expect(insert({ tokenDigest: "e".repeat(64), ...invalid })).rejects.toThrow();
     }
     await expect(
-      client.execute({
+      executeSql(client, {
         sql: "INSERT INTO activation_tokens VALUES (?, ?, 'revoked', ?, ?, ?)",
         args: [
           Buffer.from(other),
@@ -442,7 +455,7 @@ it.each(["vacía", "desde 0003", "desde 0009"])("tokens SQLite %s", async (scena
       }),
     ).rejects.toThrow();
     await expect(
-      client.execute({
+      executeSql(client, {
         sql: "INSERT INTO activation_tokens VALUES (?, ?, 'unknown', ?, ?, ?)",
         args: ["f".repeat(64), userId, issuedAt.getTime(), expiresAt.getTime(), issuedAt.getTime()],
       }),

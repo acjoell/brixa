@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { openSqlite } from "./sqlite-files.js";
-import { drizzle } from "drizzle-orm/libsql";
-import { migrate } from "drizzle-orm/libsql/migrator";
+import { openSqlite, requirePersistentSqliteUrl } from "./sqlite-files.js";
+import { drizzle } from "drizzle-orm/better-sqlite3";
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { redact } from "../redact.js";
 
 try {
@@ -14,28 +14,8 @@ try {
   }
 }
 
-function getDatabaseUrl(): string {
-  const url = process.env.DATABASE_URL;
-  if (!url) {
-    throw new Error("Variable de entorno DATABASE_URL no configurada.");
-  }
-  if (url === ":memory:") {
-    return url;
-  }
-  if (
-    !url.startsWith("file:") &&
-    !url.startsWith("libsql:") &&
-    !url.startsWith("http:") &&
-    !url.startsWith("https:")
-  ) {
-    throw new Error(
-      "Variable de entorno DATABASE_URL inválida. Debe ser una URL de conexión válida para SQLite (ej. file:./data/app.db o :memory:).",
-    );
-  }
-  return url;
-}
-
 async function runMigrations(): Promise<void> {
+  const url = requirePersistentSqliteUrl(process.env.DATABASE_URL);
   const migrationsFolder = path.resolve(process.cwd(), "drizzle");
   if (!fs.existsSync(migrationsFolder)) {
     throw new Error(
@@ -50,11 +30,9 @@ async function runMigrations(): Promise<void> {
     return;
   }
 
-  const url = getDatabaseUrl();
   const client = openSqlite({ url });
-  const db = drizzle(client);
-
   try {
+    const db = drizzle(client);
     console.log("Aplicando migraciones en la base de datos...");
     await migrate(db, { migrationsFolder });
     console.log("Migraciones aplicadas con éxito.");

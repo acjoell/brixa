@@ -521,7 +521,7 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
             " o elige otro archivo persistente. " +
             "Usa el mismo destino para servidor y migraciones" +
             (auth ? ", así como para el bootstrap." : ".") +
-            " En Linux y macOS, los directorios y archivos SQLite nuevos se crean con 0700 y 0600. En macOS, revisa las ACL heredadas con " +
+            " db:migrate requiere un archivo persistente en un directorio privado. :memory: es privada por conexión. No se admiten memoria compartida ni URL remotas. En Linux y macOS, los directorios y archivos SQLite nuevos se crean con 0700 y 0600. En macOS, revisa las ACL heredadas con " +
             code("ls -lde") +
             ". En Windows, crea primero el directorio de datos y usa Propiedades → Seguridad para verificar que su ACL y la herencia de archivos permiten el acceso a la cuenta de ejecución y a las identidades autorizadas. Comprueba también la base y sus auxiliares existentes. Node no verifica la ACL efectiva. " +
             "Usa un directorio dedicado y protege WAL, SHM y journal con la misma política. Brixa conserva permisos y propietarios existentes. Si detecta un recurso incompatible, detén los procesos y corrige el recurso concreto o vuelve a configurar la ruta. Para un directorio POSIX dedicado y de tu propiedad, aplica " +

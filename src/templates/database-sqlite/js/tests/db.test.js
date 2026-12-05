@@ -18,8 +18,7 @@ describe("Base de datos SQLite", () => {
 
     const { client } = await import("../src/db/client.js");
     try {
-      const res = await client.execute("SELECT 1 AS alive");
-      expect(res.rows[0]?.alive).toBe(1);
+      expect(client.prepare("SELECT 1 AS alive").get()).toEqual({ alive: 1 });
     } finally {
       client.close();
     }

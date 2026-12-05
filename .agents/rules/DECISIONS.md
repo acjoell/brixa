@@ -2177,6 +2177,20 @@ Estas ejecuciones cubren únicamente esas dos configuraciones en sus topologías
 
 ---
 
+### D-120 — SQLite local con better-sqlite3
+
+**Estado:** Implementada. Verificación multiplataforma pendiente.
+
+**Decisión:** Sustituir el driver de D-041 por `better-sqlite3` 13.2.0 para proyectos nuevos, manteniendo Drizzle ORM, Drizzle Kit, las migraciones y la derivación de JavaScript de D-098. SQLite será local y embebido. La apertura rechazará explícitamente las URL remotas libSQL, HTTP y HTTPS, sustituyendo su conservación en D-119. Se mantienen las demás protecciones de archivos de D-119. La ruta abierta deberá identificar exactamente el archivo validado, incluidos los espacios interiores; se rechazarán las rutas que el driver reinterprete.
+
+**Memoria:** `:memory:` identifica una base privada por conexión y no crea archivos. Las configuraciones de memoria compartida, incluido `cache=shared`, se rechazan antes de acceder al sistema de archivos. Las URI de memoria nunca se interpretan como nombres de archivo. No se emula memoria compartida. Para compartir datos entre conexiones independientes se requiere un archivo SQLite en un directorio privado. El comando db:migrate y Auth requieren una base persistente en archivo. El migrador rechaza una configuración incompatible antes de abrir la conexión o ejecutar migraciones y termina con código distinto de cero.
+
+**Motivo:** En operaciones reales de Auth, cerrar clientes libSQL que habían preparado sentencias dejó descriptores abiertos. En la prueba con better-sqlite3 se liberaron al cerrar y se preservó la atomicidad tras contención y fallo de auditoría.
+
+**Consecuencias:** Un único driver SQLite, sin selector. SQLite conserva Auth y el alcance previsto para RBAC. Multitenancy permanece exclusivamente en PostgreSQL. Las validaciones de plataforma y el cierre de T-014a-ui siguen pendientes.
+
+---
+
 ## 5. Cuestiones pendientes
 
 - P-002: confirmación definitiva de versiones de dependencias de proyectos generados. El baseline de Node.js `^24.0.0 || >=26.0.0` queda verificado en la CI con Node 24 y 26 (D-055). Ver además P-008 y D-066.

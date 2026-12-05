@@ -5,9 +5,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createClient } from "@libsql/client";
-import { drizzle } from "drizzle-orm/libsql";
-import { migrate } from "drizzle-orm/libsql/migrator";
+import { openSqlite } from "../src/db/sqlite-files.js";
+import { authDatabase } from "../src/db/activation-write.js";
+import { migrateFixture } from "./sqlite-fixture.js";
 import { expect, it, vi } from "vitest";
 import { hashPassword } from "../src/auth/password-crypto.js";
 import { sqliteActivationDatabase } from "../src/db/activation-write.js";
@@ -19,15 +19,15 @@ import { checkBusinessAuth, checkBusinessTransportBoundaries } from "./require-a
 it("completa el ciclo Auth con cookies y SQLite en archivo", async () => {
   const directory = await mkdtemp(join(tmpdir(), "brixa-auth-lifecycle-"));
   const url = "file:" + join(directory, "test.db");
-  const client = createClient({ url });
+  const client = openSqlite({ url });
   vi.resetModules();
   vi.stubEnv("DATABASE_URL", url);
   vi.stubEnv("ENABLE_API_DOCS", "true");
   vi.stubEnv("ARGON2_MAX_CONCURRENT", "2");
   vi.stubEnv("ARGON2_MAX_QUEUE", "8");
-  const database = drizzle(client, { schema });
+  const database = authDatabase(client);
   try {
-    await migrate(database, { migrationsFolder: "drizzle" });
+    await migrateFixture(client, { migrationsFolder: "drizzle" });
     await checkAuthLifecycle(
       "cookie",
       database,
@@ -46,10 +46,10 @@ it.each(["cookie", "bearer"])(
   async (mode) => {
     const directory = await mkdtemp(join(tmpdir(), "brixa-business-auth-"));
     const url = "file:" + join(directory, "test.db");
-    const client = createClient({ url });
-    const database = drizzle(client, { schema });
+    const client = openSqlite({ url });
+    const database = authDatabase(client);
     try {
-      await migrate(database, { migrationsFolder: "drizzle" });
+      await migrateFixture(client, { migrationsFolder: "drizzle" });
       const writer = sqliteActivationDatabase({ url });
       await checkBusinessAuth(mode, database, writer);
       if (mode === "cookie") await checkBusinessTransportBoundaries(database, writer);
@@ -67,8 +67,8 @@ for (const mode of ["cookie", "bearer"]) {
     vi.stubEnv("ENABLE_API_DOCS", "true");
     const directory = await mkdtemp(join(tmpdir(), "brixa-auth-http-"));
     const url = "file:" + join(directory, "test.db");
-    const client = createClient({ url });
-    const db = drizzle(client, { schema });
+    const client = openSqlite({ url });
+    const db = authDatabase(client);
     let server;
     const env = {
       AUTH_PUBLIC_ORIGIN: "https://app.example.test",
@@ -95,7 +95,7 @@ for (const mode of ["cookie", "bearer"]) {
       "Sec-Fetch-Dest": "empty",
     };
     try {
-      await migrate(db, { migrationsFolder: "drizzle" });
+      await migrateFixture(client, { migrationsFolder: "drizzle" });
       await db.insert(schema.users).values({
         id: userId,
         canonicalIdentifier: email,

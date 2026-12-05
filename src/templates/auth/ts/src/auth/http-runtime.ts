@@ -1,7 +1,7 @@
 import { URL, URLSearchParams } from "node:url";
 import express from "express";
 import type { RequestHandler } from "express";
-import type { db } from "../db/client.js";
+import type { AuthDatabase } from "../db/session-write.js";
 import type { ActivationDatabase } from "../db/activation-write.js";
 import {
   createAccountActivationService,
@@ -105,7 +105,7 @@ function activationPage(raw: string | undefined, publicOrigin: string | undefine
 export async function initializeAuthHttp(
   mode: "cookie" | "bearer",
   cookieName: string,
-  database: typeof db,
+  database: AuthDatabase,
   writer: ActivationDatabase,
   env = process.env,
 ) {

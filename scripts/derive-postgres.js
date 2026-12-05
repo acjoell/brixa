@@ -60,10 +60,9 @@ const groups = {
   "database-sqlite": {
     files: [...database, "src/db/sqlite-files.ts", "tests/sqlite-files.test.ts"],
     modules: [
-      "@libsql/client",
-      "@libsql/core/config",
-      "drizzle-orm/libsql",
-      "drizzle-orm/libsql/migrator",
+      "better-sqlite3",
+      "drizzle-orm/better-sqlite3",
+      "drizzle-orm/better-sqlite3/migrator",
       "vitest/config",
     ],
   },
@@ -103,6 +102,7 @@ const groups = {
       "src/auth/bootstrap-cli.ts",
       "src/auth/recover-admin-cli.ts",
       "src/db/local-admin.ts",
+      "tests/sqlite-fixture.ts",
       "tests/session-lifecycle.test.ts",
       "tests/bootstrap.test.ts",
       "tests/managed-activation.test.ts",
@@ -118,9 +118,9 @@ const groups = {
     modules: [
       "drizzle-orm",
       "drizzle-orm/sqlite-core",
-      "@libsql/client",
-      "drizzle-orm/libsql",
-      "drizzle-orm/libsql/migrator",
+      "better-sqlite3",
+      "drizzle-orm/better-sqlite3",
+      "drizzle-orm/better-sqlite3/migrator",
     ],
   },
   auth: {

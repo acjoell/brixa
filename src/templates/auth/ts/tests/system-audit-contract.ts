@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect, vi } from "vitest";
-import type { db } from "../src/db/client.js";
+import type { AuthDatabase } from "../src/db/session-write.js";
 import { auditLogSystem, users } from "../src/db/schema.js";
 import { SystemAuditDenied, withSystemAudit } from "../src/auth/system-audit.js";
 
 export async function checkAuditTransactions(
-  database: typeof db,
-  observer: Pick<typeof db, "select">,
+  database: AuthDatabase,
+  observer: Pick<AuthDatabase, "select">,
 ) {
   const id = randomUUID();
   const input = {
@@ -94,7 +94,7 @@ export async function checkAuditTransactions(
     "brute_force_detected",
     "platform_admin_access_denied",
   ] as const) {
-    const mutate = vi.fn(async (tx: Pick<typeof db, "insert">) => {
+    const mutate = vi.fn(async (tx: Pick<AuthDatabase, "insert">) => {
       await tx.insert(users).values(user);
     });
     await expect(
@@ -111,7 +111,11 @@ export async function checkAuditTransactions(
       await tx.insert(users).values(user);
       throw platformDenial;
     }),
-  ).rejects.toMatchObject({ cause: { message: expect.stringMatching(/foreign key/i) } });
+  ).rejects.toSatisfy(
+    (error: unknown) =>
+      error instanceof Error &&
+      /foreign key/i.test(error.cause instanceof Error ? error.cause.message : error.message),
+  );
   expect(await readUser()).toEqual([]);
   expect(await events()).toEqual(deniedEvents);
 

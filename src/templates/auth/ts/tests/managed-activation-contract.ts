@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import type { db } from "../src/db/client.js";
+import type { AuthDatabase } from "../src/db/session-write.js";
 import type { ActivationDatabase } from "../src/db/activation-write.js";
 import { activationTokens, auditLogSystem, initialAdministrator, users } from "../src/db/schema.js";
 import { activationTokenDigest } from "../src/auth/activation-token.js";
 import { createManagedActivationService } from "../src/auth/managed-activation.js";
 
-type Database = typeof db;
+type Database = AuthDatabase;
 type Operation<T> = (activation: ActivationDatabase, database: Database) => Promise<T>;
 export type ActivationRace = <A, B>(
   first: Operation<A>,

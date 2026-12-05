@@ -1,6 +1,6 @@
-import { openSqlite } from "./sqlite-files.js";
-
-import { drizzle } from "drizzle-orm/libsql";
+import { openSqlite, requirePersistentSqliteUrl } from "./sqlite-files.js";
+import { pathToFileURL } from "node:url";
+import { drizzle } from "drizzle-orm/better-sqlite3";
 import { and, eq } from "drizzle-orm";
 import { setTimeout } from "node:timers/promises";
 
@@ -8,17 +8,43 @@ import * as schema from "./schema.js";
 
 export { isInitialAdministrator as hasActivationAuthority } from "../auth/initial-administrator.js";
 
+export function authDatabase(client, exclusive = false) {
+  if (client.memory) requirePersistentSqliteUrl(":memory:");
+  const database = drizzle(client, { schema });
+  return {
+    select: database.select.bind(database),
+    insert: database.insert.bind(database),
+    update: database.update.bind(database),
+    delete: database.delete.bind(database),
+    async transaction(operation) {
+      if (!exclusive)
+        return withActivationWrite(
+          sqliteActivationDatabase({ url: pathToFileURL(client.name).href }),
+          operation,
+        );
+      client.exec("BEGIN IMMEDIATE");
+      try {
+        const result = await operation(database);
+        client.exec("COMMIT");
+        return result;
+      } catch (error) {
+        if (client.inTransaction) client.exec("ROLLBACK");
+        throw error;
+      }
+    },
+  };
+}
+
 export function sqliteActivationDatabase(config) {
+  const url = requirePersistentSqliteUrl(config.url);
   return () => {
-    const client = openSqlite(config, false);
-    return { database: drizzle(client, { schema }), close: () => client.close() };
+    const client = openSqlite({ url }, false);
+    return { database: authDatabase(client, true), close: () => client.close() };
   };
 }
 
 export async function withActivationWrite(openDatabase, operation) {
-  // libSQL abre BEGIN IMMEDIATE. Un fallo SQLITE_BUSY al abrir puede dejar
-  // bloqueos en la conexión local hasta cerrarla. Cada intento tiene su propio
-  // cliente y solo se reintenta antes de ejecutar el callback.
+  // Solo se reintenta antes de entrar al callback, con una conexión nueva.
   for (let retry = 0; ; retry++) {
     const { database, close } = openDatabase();
     let started = false;

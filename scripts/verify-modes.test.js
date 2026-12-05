@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
+import { command } from "./command.js";
 import { getVerificationMode, prepareDependencies } from "./verify-generated.js";
 
 vi.mock("node:child_process", async (original) => ({
@@ -21,17 +22,21 @@ describe("Separación funcional y auditoría de proyectos generados", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     prepareDependencies("/project", "functional");
     expect(execFileSync).toHaveBeenCalledTimes(1);
-    expect(execFileSync.mock.calls[0][1]).toEqual(["install", "--no-audit"]);
+    expect(execFileSync.mock.calls[0].slice(0, 2)).toEqual(
+      command("npm", ["install", "--no-audit"]),
+    );
     expect(log).toHaveBeenCalledWith(expect.stringContaining("auditoría no evaluada"));
     log.mockRestore();
   });
 
   it.each(["all", "audit"])("%s propaga cualquier fallo de auditoría sin excepciones", (mode) => {
     vi.mocked(execFileSync).mockImplementation((_command, args) => {
-      if (args[0] === "audit") throw new Error("audit failed");
+      if (args.includes("audit")) throw new Error("audit failed");
     });
     expect(() => prepareDependencies("/project", mode)).toThrow("audit failed");
-    expect(execFileSync.mock.calls[1][1]).toEqual(["audit", "--audit-level=moderate"]);
+    expect(execFileSync.mock.calls[1].slice(0, 2)).toEqual(
+      command("npm", ["audit", "--audit-level=moderate"]),
+    );
   });
 
   it("un fallo de instalación también bloquea la verificación funcional", () => {

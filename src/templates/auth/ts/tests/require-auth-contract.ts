@@ -9,7 +9,7 @@ import express from "express";
 import { vi } from "vitest";
 import { createSessionService, tokenDigest } from "../src/auth/sessions.js";
 import type { ActivationDatabase } from "../src/db/activation-write.js";
-import type { db } from "../src/db/client.js";
+import type { AuthDatabase } from "../src/db/session-write.js";
 import { sessions, users } from "../src/db/schema.js";
 
 const origin = "https://app.example.test";
@@ -83,7 +83,7 @@ async function withBusinessRoutes(
 
 export async function checkBusinessAuth(
   mode: "cookie" | "bearer",
-  database: typeof db,
+  database: AuthDatabase,
   writer: ActivationDatabase,
 ) {
   const initial = Date.now();
@@ -205,7 +205,7 @@ export async function checkBusinessAuth(
 }
 
 export async function checkBusinessTransportBoundaries(
-  database: typeof db,
+  database: AuthDatabase,
   writer: ActivationDatabase,
 ) {
   await withBusinessRoutes(async ({ initialize, send }) => {

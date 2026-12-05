@@ -1,26 +1,25 @@
-import { createClient } from "@libsql/client";
-import { drizzle } from "drizzle-orm/libsql";
-import { migrate } from "drizzle-orm/libsql/migrator";
+import { openSqlite } from "../src/db/sqlite-files.js";
+import { authDatabase } from "../src/db/activation-write.js";
+import { migrateFixture, executeSql } from "./sqlite-fixture.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "vitest";
 import { sqliteActivationDatabase } from "../src/db/activation-write.js";
-import * as schema from "../src/db/schema.js";
 import { checkPasswordChange } from "./change-password-contract.js";
 
 it("cambia la contraseña de forma atómica en SQLite en archivo", async () => {
   const dir = await mkdtemp(join(tmpdir(), "brixa-password-sqlite-"));
   const url = "file:" + join(dir, "auth.db");
-  const client = createClient({ url });
-  const second = createClient({ url });
+  const client = openSqlite({ url });
+  const second = openSqlite({ url });
   try {
-    const database = drizzle(client, { schema });
-    await migrate(database, { migrationsFolder: "drizzle" });
+    const database = authDatabase(client);
+    await migrateFixture(client, { migrationsFolder: "drizzle" });
     await checkPasswordChange(
       database,
       database,
-      drizzle(second, { schema }),
+      authDatabase(second),
       sqliteActivationDatabase({ url }),
       sqliteActivationDatabase({ url }),
       (open, gate) => () => {
@@ -28,7 +27,8 @@ it("cambia la contraseña de forma atómica en SQLite en archivo", async () => {
         return { database: gate(connection), close };
       },
       (enabled, event = "password_changed") =>
-        client.execute(
+        executeSql(
+          client,
           enabled
             ? `CREATE TRIGGER reject_password_change BEFORE INSERT ON audit_log_system WHEN NEW.event='${event}' BEGIN SELECT RAISE(ABORT, 'fixture'); END`
             : "DROP TRIGGER reject_password_change",

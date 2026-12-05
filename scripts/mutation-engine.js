@@ -1,3 +1,4 @@
+import { command } from "./command.js";
 import fs from "node:fs";
 import path from "node:path";
 import { spawn, execFileSync } from "node:child_process";
@@ -81,20 +82,27 @@ export function restoreFile(filePath, originalBuffer) {
  * @param {string} cmd
  * @param {string[]} args
  * @param {string} cwd
- * @param {{ env?: Record<string, string>, timeoutMs?: number, shell?: boolean, signal?: AbortSignal }} options
+ * @param {{ env?: Record<string, string>, timeoutMs?: number, signal?: AbortSignal }} options
  * @returns {Promise<{ exitCode: number | null, signal: string | null, stdout: string, stderr: string, timedOut: boolean, durationMs: number }>}
  */
 export async function executeCommand(
   cmd,
   args,
   cwd,
-  { env = {}, timeoutMs = 60_000, shell = process.platform === "win32", signal } = {},
+  { env = {}, timeoutMs = 60_000, signal } = {},
 ) {
   signal?.throwIfAborted();
   const isWindows = process.platform === "win32";
-  const actualCmd = isWindows && cmd === "npm" ? "npm.cmd" : cmd;
-  const childEnv = { ...process.env, ...env };
-  delete childEnv.NODE_ENV;
+  // El objeto copiado pierde la semántica case-insensitive de process.env en Windows.
+  const overrides = new Set(Object.keys(env).map((key) => key.toUpperCase()));
+  const inherited = Object.entries(process.env).filter(
+    ([key]) => !isWindows || !overrides.has(key.toUpperCase()),
+  );
+  const childEnv = Object.fromEntries(
+    [...inherited, ...Object.entries(env)].filter(
+      ([key]) => (isWindows ? key.toUpperCase() : key) !== "NODE_ENV",
+    ),
+  );
 
   const startTime = performance.now();
   return new Promise((resolve) => {
@@ -103,10 +111,9 @@ export async function executeCommand(
     let timedOut = false;
     let spawnError;
 
-    const child = spawn(actualCmd, args, {
+    const child = spawn(...command(cmd, args), {
       cwd,
       env: childEnv,
-      shell,
       detached: !isWindows,
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -455,7 +462,14 @@ export async function runMutationCheck({
     if (fs.existsSync(targetFullPath)) originalBuffer = fs.readFileSync(targetFullPath);
     applyMutation(targetFullPath, searchPattern, replacement);
 
-    const args = ["run", "test", "--", testFile, "--reporter=json", `--outputFile=${reportPath}`];
+    const args = [
+      "run",
+      "test",
+      "--",
+      testFile,
+      "--reporter=json",
+      `--outputFile=${path.basename(reportPath)}`,
+    ];
     const execResult = await executeCommand("npm", args, projectDir, { timeoutMs });
 
     const report = parseVitestReport(reportPath);

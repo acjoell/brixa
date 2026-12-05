@@ -8,7 +8,7 @@ import {
   withActivationWrite,
 } from "../db/activation-write.js";
 import type { ActivationDatabase } from "../db/activation-write.js";
-import type { db } from "../db/client.js";
+import type { AuthDatabase } from "../db/session-write.js";
 import { activationTokens, users } from "../db/schema.js";
 import { parseActivationExpiryHours } from "./activation-config.js";
 import { activationTokenDigest, generateActivationToken } from "./activation-token.js";
@@ -22,7 +22,7 @@ export type ActorContext = Readonly<{ userId: string; requestId: string }>;
 
 type ActivationCode =
   "FORBIDDEN" | "INVALID_INPUT" | "ACCOUNT_NOT_PENDING" | "MANAGED_ACTIVATION_FAILED";
-type Write = Pick<typeof db, "select" | "insert" | "update">;
+type Write = Pick<AuthDatabase, "select" | "insert" | "update">;
 type ClosedStatus = "revoked" | "expired";
 
 export class ManagedActivationError extends Error {

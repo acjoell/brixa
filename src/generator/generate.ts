@@ -392,11 +392,11 @@ async function applySqliteOverlay(targetBackendDir: string, language: Language):
         "db:migrate": language === "ts" ? "tsx src/db/migrate.ts" : "node src/db/migrate.js",
       },
       dependencies: {
-        "@libsql/client": "0.18.0",
-        "@libsql/core": "0.18.0",
+        "better-sqlite3": "13.2.0",
         "drizzle-orm": "0.45.4",
       },
       devDependencies: {
+        ...(language === "ts" ? { "@types/better-sqlite3": "9.6.0" } : {}),
         "drizzle-kit": "0.31.11",
       },
     };
@@ -1465,14 +1465,14 @@ async function composeBackendInsertionPoints(
       const sqlite = options.database === "sqlite";
       add("startup", "http-auth", [
         'const { initializeAuthHttp } = await import("./auth/http-runtime.js");',
-        'const { db } = await import("./db/client.js");',
         ...(sqlite
           ? [
-              'const { sqliteActivationDatabase } = await import("./db/activation-write.js");',
-              'const { requirePersistentSqliteUrl } = await import("./db/local-admin.js");',
-              "const writer = sqliteActivationDatabase({ url: requirePersistentSqliteUrl(process.env.DATABASE_URL) });",
+              'const { authDatabase, sqliteActivationDatabase } = await import("./db/activation-write.js");',
+              "const writer = sqliteActivationDatabase({ url: process.env.DATABASE_URL });",
+              'const { client } = await import("./db/client.js");',
+              "const db = authDatabase(client);",
             ]
-          : ["const writer = db;"]),
+          : ['const { db } = await import("./db/client.js");', "const writer = db;"]),
         `await initializeAuthHttp(${JSON.stringify(options.authTransport ?? DEFAULT_AUTH_TRANSPORT)}, ${JSON.stringify(name)}, db, writer);`,
       ]);
     }

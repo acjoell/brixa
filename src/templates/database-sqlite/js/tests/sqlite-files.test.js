@@ -6,12 +6,14 @@ import {
   statSync,
   chmodSync,
   rmSync,
+  readdirSync,
+  readFileSync,
   writeFileSync,
   symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { pathToFileURL, URL } from "node:url";
+import { fileURLToPath, pathToFileURL, URL } from "node:url";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { openSqlite } from "../src/db/sqlite-files.js";
 
@@ -21,47 +23,86 @@ beforeEach(() => {
   root = mkdtempSync(path.join(tmpdir(), "brixa-sqlite-files-"));
 });
 afterEach(() => {
-  rmSync(root, {
-    recursive: true,
-    force: true,
-    maxRetries: 5,
-    retryDelay: 100,
-  });
+  rmSync(root, { recursive: true });
 });
 
 const mode = (filename) => statSync(filename).mode & 0o777;
+
+function runSqliteWorker(file, worker) {
+  const ts = import.meta.url.endsWith(".ts");
+  const entry = new URL("../src/db/sqlite-files." + (ts ? "ts" : "js"), import.meta.url);
+  return promisify(execFile)(process.execPath, [
+    ...(ts ? ["--import", "tsx"] : []),
+    "--input-type=module",
+    "-e",
+    worker,
+    entry.href,
+    pathToFileURL(file).href,
+  ]);
+}
 
 it("abre una ruta codificada y conserva la base al volver a abrirla", async () => {
   const dir = path.join(root, "datos nuevos");
   if (!posix) mkdirSync(dir); // Directorio preparado externamente, como exige el flujo manual.
   const file = path.join(dir, "mi base.db");
-  const config = { url: pathToFileURL(file).href, concurrency: 1 };
+  const config = { url: pathToFileURL(file).href };
   const first = openSqlite(config);
   try {
-    await first.execute("CREATE TABLE prueba (id INTEGER)");
-    await first.execute("INSERT INTO prueba VALUES (1)");
+    first.exec("CREATE TABLE prueba (id INTEGER); INSERT INTO prueba VALUES (1)");
   } finally {
     first.close();
   }
   const again = openSqlite(config);
   try {
-    expect((await again.execute("SELECT id FROM prueba")).rows[0]?.id).toBe(1);
-    if (posix) {
-      expect(mode(dir)).toBe(0o700);
-      expect(mode(file)).toBe(0o600);
-    }
+    expect(again.prepare("SELECT id FROM prueba").get()).toEqual({ id: 1 });
   } finally {
     again.close();
   }
+  expect(statSync(file).size).toBeGreaterThan(0);
+  if (posix) {
+    expect(mode(dir)).toBe(0o700);
+    expect(mode(file)).toBe(0o600);
+  }
 });
 
-it("mantiene SQLite en memoria fuera de la preparación de archivos", async () => {
-  const memory = openSqlite({ url: "file::memory:?cache=shared" });
-  try {
-    expect((await memory.execute("SELECT 1 AS ok")).rows[0]?.ok).toBe(1);
-  } finally {
-    memory.close();
-  }
+it("aísla las conexiones privadas y rechaza memoria compartida sin crear archivos", async () => {
+  const entry = new URL(
+    "../src/db/sqlite-files." + (import.meta.url.endsWith(".ts") ? "ts" : "js"),
+    import.meta.url,
+  );
+  await promisify(execFile)(
+    process.execPath,
+    [
+      ...(import.meta.url.endsWith(".ts") ? ["--import", import.meta.resolve("tsx")] : []),
+      "--input-type=module",
+      "-e",
+      `
+      import assert from "node:assert/strict";
+      const { openSqlite } = await import(process.argv[1]);
+      const first = openSqlite({ url: ":memory:" });
+      const second = openSqlite({ url: ":memory:" });
+      try {
+        first.exec("CREATE TABLE privada (id INTEGER)");
+        assert.equal(first.prepare("SELECT count(*) AS n FROM privada").get().n, 0);
+        assert.throws(() => second.prepare("SELECT * FROM privada"), /no such table/i);
+      } finally {
+        first.close();
+        second.close();
+      }
+      for (const url of ["https://example.invalid/db", "http://example.invalid/db", "libsql://example.invalid/db"]) {
+        assert.throws(() => openSqlite({ url }), /directorio privado/);
+      }
+      for (const url of ["file::memory:?cache=shared", "file:%3Amemory%3A?%63ache=sh%61red",
+                         "file:nuevo/base?mode=memory&cache=shared", "file:nuevo/base?MODE=MEMORY"]) {
+        assert.throws(() => openSqlite({ url }), /conexión privada/);
+      }
+      `,
+      entry.href,
+    ],
+
+    { cwd: root },
+  );
+  expect(readdirSync(root)).toEqual([]);
 });
 
 it.each(["-wal", "-shm", "-journal"])(
@@ -116,18 +157,18 @@ if (posix) {
         ["DELETE", ["-journal"]],
       ]) {
         const file = path.join(root, journalMode, "app.db");
-        const client = openSqlite({ url: pathToFileURL(file).href, concurrency: 1 });
+        const client = openSqlite({ url: pathToFileURL(file).href });
         try {
-          await client.execute("PRAGMA journal_mode=" + journalMode);
-          await client.execute("CREATE TABLE prueba (id INTEGER)");
-          const tx = await client.transaction("write");
+          client.exec("PRAGMA journal_mode=" + journalMode);
+          client.exec("CREATE TABLE prueba (id INTEGER)");
+          client.exec("BEGIN IMMEDIATE");
           try {
-            await tx.execute("INSERT INTO prueba VALUES (1)");
+            client.exec("INSERT INTO prueba VALUES (1)");
             expect(mode(path.dirname(file))).toBe(0o700);
             expect(mode(file)).toBe(0o600);
             for (const suffix of suffixes) expect(mode(file + suffix)).toBe(0o600);
           } finally {
-            await tx.rollback();
+            client.exec("ROLLBACK");
           }
         } finally {
           client.close();
@@ -143,22 +184,61 @@ it("conserva el mismo archivo ante aperturas concurrentes de varios procesos", a
   const dir = path.join(root, "concurrente");
   if (!posix) mkdirSync(dir);
   const file = path.join(dir, "app.db");
-  const ts = import.meta.url.endsWith(".ts");
-  const entry = new URL("../src/db/sqlite-files." + (ts ? "ts" : "js"), import.meta.url);
   const worker = `
     const { openSqlite } = await import(process.argv[1]);
     openSqlite({ url: process.argv[2] }).close();
   `;
-  const args = [
-    ...(ts ? ["--import", "tsx"] : []),
-    "--input-type=module",
-    "-e",
-    worker,
-    entry.href,
-    pathToFileURL(file).href,
-  ];
-
-  await Promise.all(Array.from({ length: 4 }, () => promisify(execFile)(process.execPath, args)));
+  const results = await Promise.allSettled(
+    Array.from({ length: 4 }, () => runSqliteWorker(file, worker)),
+  );
+  for (const result of results) if (result.status === "rejected") throw result.reason;
   expect(statSync(file).isFile()).toBe(true);
   if (posix) expect(mode(file)).toBe(0o600);
+});
+
+it("rechaza el espacio final antes de tocar el archivo vecino", () => {
+  const file = path.join(root, "vecino");
+  const open = () => openSqlite({ url: pathToFileURL(file + " ").href });
+  expect(open).toThrow();
+  expect(() => openSqlite({ url: pathToFileURL(file).href + " " })).toThrow();
+  expect(readdirSync(root)).toEqual([]);
+  writeFileSync(file, "original");
+  expect(open).toThrow();
+  expect(() => openSqlite({ url: pathToFileURL(file).href + " " })).toThrow();
+  expect(readFileSync(file, "utf8")).toBe("original");
+});
+
+it("db:migrate exige persistencia antes de abrir y conserva el historial en archivo", async () => {
+  const ts = import.meta.url.endsWith(".ts");
+  const entry = fileURLToPath(new URL("../src/db/migrate." + (ts ? "ts" : "js"), import.meta.url));
+  const migrate = (url) =>
+    promisify(execFile)(
+      process.execPath,
+      [...(ts ? ["--import", import.meta.resolve("tsx")] : []), entry],
+      { cwd: root, env: { ...process.env, DATABASE_URL: url } },
+    );
+  await expect(migrate(":memory:")).rejects.toMatchObject({
+    code: 1,
+    stdout: "",
+    stderr: expect.stringContaining("file:./data/app.db"),
+  });
+  expect(readdirSync(root)).toEqual([]);
+  mkdirSync(path.join(root, "drizzle", "meta"), { recursive: true });
+  writeFileSync(
+    path.join(root, "drizzle", "meta", "_journal.json"),
+    JSON.stringify({ entries: [{ idx: 0, when: 1, tag: "0000_prueba", breakpoints: true }] }),
+  );
+  writeFileSync(path.join(root, "drizzle", "0000_prueba.sql"), "CREATE TABLE prueba (id INTEGER)");
+  const url = pathToFileURL(path.join(root, "app.db")).href;
+  await migrate(url);
+  await migrate(url);
+  const client = openSqlite({ url });
+  try {
+    expect(client.prepare("SELECT * FROM prueba").all()).toEqual([]);
+    expect(client.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get()).toEqual({
+      n: 1,
+    });
+  } finally {
+    client.close();
+  }
 });

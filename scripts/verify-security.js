@@ -148,7 +148,13 @@ async function verifySecurityVariant(variant, step, total, pgContext) {
     const baselineReportPath = path.join(backendDir, `.baseline-report-${Date.now()}.json`);
     const baselineExec = await executeCommand(
       "npm",
-      ["run", "test:unit", "--", "--reporter=json", `--outputFile=${baselineReportPath}`],
+      [
+        "run",
+        "test:unit",
+        "--",
+        "--reporter=json",
+        `--outputFile=${path.basename(baselineReportPath)}`,
+      ],
       backendDir,
     );
     const baselineReport = parseVitestReport(baselineReportPath);

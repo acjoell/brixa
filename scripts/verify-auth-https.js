@@ -358,9 +358,9 @@ async function run() {
       `
 import { app } from "./dist/app.js";
 import { initializeAuthHttp } from "./dist/auth/http-runtime.js";
-import { db } from "./dist/db/client.js";
-import { sqliteActivationDatabase } from "./dist/db/activation-write.js";
-${bootstrapSource("dist")}await initializeAuthHttp("cookie", "brixa-session-fixture", db, sqliteActivationDatabase({ url: process.env.DATABASE_URL }));
+import { client } from "./dist/db/client.js";
+import { authDatabase, sqliteActivationDatabase } from "./dist/db/activation-write.js";
+${bootstrapSource("dist")}await initializeAuthHttp("cookie", "brixa-session-fixture", authDatabase(client), sqliteActivationDatabase({ url: process.env.DATABASE_URL }));
 const server = app.listen(0, "${address}", () => console.log("http://localhost:" + server.address().port));
 `,
     );

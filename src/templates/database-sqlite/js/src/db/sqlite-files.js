@@ -9,9 +9,8 @@ import {
   statSync,
 } from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
-import { createClient } from "@libsql/client";
-import { expandConfig, isInMemoryConfig } from "@libsql/core/config";
+import { fileURLToPath } from "node:url";
+import Database from "better-sqlite3";
 
 const windows = process.platform === "win32";
 const warnings = new Set();
@@ -140,33 +139,55 @@ function publiclyTraversable(directory) {
   }
 }
 
-function prepareFiles(config, diagnoseAcl) {
-  if (!/^file:/i.test(config.url)) return;
-  let expanded;
+function localFilename(url) {
+  if (!url?.startsWith("file:"))
+    unsafe(
+      "se requiere SQLite en archivo. Configura DATABASE_URL=file:./data/app.db en un directorio privado.",
+    );
+  const raw = url.slice(5);
+  if (/[?#]/.test(raw))
+    unsafe("usa :memory: para una conexión privada o un archivo privado sin parámetros.");
+  if (raw !== raw.trimEnd() || /[\t\r\n]/.test(raw))
+    unsafe("la URL SQLite local no identifica un archivo válido.");
+  let filename;
   try {
-    expanded = expandConfig(config, true);
+    filename = raw.startsWith("//") ? fileURLToPath(url) : decodeURIComponent(raw);
   } catch {
-    unsafe("la URL SQLite local no es válida.");
+    unsafe("la URL SQLite local no identifica un archivo válido.");
   }
-  if (expanded.scheme !== "file" || isInMemoryConfig(expanded)) return;
-  const authority = expanded.authority;
-  if (
-    authority &&
-    (!["", "localhost"].includes(authority.host.toLowerCase()) ||
-      authority.port !== undefined ||
-      authority.userinfo !== undefined)
-  )
-    unsafe("la autoridad de la URL SQLite local no es válida.");
-
-  const filename = windows ? expanded.path.replace(/^\/(?=[a-z]:[/\\])/i, "") : expanded.path;
   if (
     !filename ||
+    filename !== filename.trimEnd() ||
     filename.includes("\0") ||
+    /[\\/]$/.test(filename) ||
     /^file:/i.test(filename) ||
-    (windows && filename.slice(path.parse(filename).root.length).includes(":"))
+    /^[/\\]{2}/.test(filename) ||
+    /(?:^|[/\\]):memory:(?:$|[?#])/i.test(filename) ||
+    (windows && /^[A-Za-z]:/.test(filename) && !path.isAbsolute(filename)) ||
+    (windows &&
+      filename
+        .slice(path.parse(filename).root.length)
+        .split(/[/\\]/)
+        .some(
+          (part) =>
+            /[:<>"|?*]/.test(part) ||
+            (part !== "." && part !== ".." && /[. ]$/.test(part)) ||
+            /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part),
+        ))
   )
     unsafe("la URL SQLite local no identifica un archivo válido.");
+  return filename;
+}
 
+export function requirePersistentSqliteUrl(url) {
+  if (!url) unsafe("configura DATABASE_URL=file:./data/app.db en un directorio privado.");
+  localFilename(url);
+  return url;
+}
+
+export function openSqlite({ url }, diagnoseAcl = true) {
+  if (url === ":memory:") return new Database(":memory:", { timeout: 0 });
+  const filename = localFilename(url);
   const directory = localDirectory(path.dirname(filename), diagnoseAcl);
   const file = path.join(directory, path.basename(filename));
   const exposed = publiclyTraversable(directory);
@@ -191,11 +212,12 @@ function prepareFiles(config, diagnoseAcl) {
     if (!checkFile(file, "la base SQLite", exposed))
       unsafe("la base SQLite desapareció durante la preparación.");
   }
-  const query = config.url.match(/\?[^#]*/)?.[0] ?? "";
-  return pathToFileURL(file).href + query;
-}
-
-export function openSqlite(config, diagnoseAcl = true) {
-  const url = prepareFiles(config, diagnoseAcl);
-  return createClient(url === undefined ? config : { ...config, url });
+  const database = new Database(file, { timeout: 0, fileMustExist: true });
+  try {
+    database.pragma("foreign_keys=ON");
+    return database;
+  } catch (error) {
+    database.close();
+    throw error;
+  }
 }

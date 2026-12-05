@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { clearTimeout, setTimeout } from "node:timers";
-import type { db } from "../src/db/client.js";
+import type { AuthDatabase } from "../src/db/session-write.js";
 import { auditLogSystem, initialAdministrator, sessions, users } from "../src/db/schema.js";
 import { bootstrapInitialAdministrator } from "../src/auth/bootstrap.js";
 import { isInitialAdministrator } from "../src/auth/initial-administrator.js";
@@ -9,7 +9,7 @@ import { verifyPassword } from "../src/auth/password-crypto.js";
 const credentials = { email: " initial@EXAMPLE.test ", password: "  cafe\u0301 🧱 fixture  " };
 const other = { email: "other@example.test", password: "different test passphrase" };
 
-function snapshot(database: typeof db) {
+function snapshot(database: AuthDatabase) {
   return Promise.all([
     database.select().from(users).orderBy(users.id),
     database.select().from(initialAdministrator),
@@ -28,7 +28,7 @@ function rejectsWith(operation: Promise<unknown>, code: string) {
 }
 
 export async function checkBootstrap(
-  database: typeof db,
+  database: AuthDatabase,
   setAuditFailure: (enabled: boolean) => Promise<unknown>,
   bootstrap = (input: typeof credentials) => bootstrapInitialAdministrator(database, input),
 ) {
@@ -82,8 +82,8 @@ export async function checkBootstrap(
 }
 
 export async function checkBootstrapRace(
-  first: typeof db,
-  second: typeof db,
+  first: AuthDatabase,
+  second: AuthDatabase,
   { serializeWrites = false } = {},
 ) {
   const release = Promise.withResolvers<void>();
@@ -95,7 +95,7 @@ export async function checkBootstrapRace(
   );
   // Ambas llamadas ya leyeron la asignación y calcularon Argon2id al llegar aquí.
   // Las escrituras y la resolución del conflicto usan las dos conexiones reales.
-  const gated = (database: typeof db, first: boolean) =>
+  const gated = (database: AuthDatabase, first: boolean) =>
     new Proxy(database, {
       get(target, property, receiver) {
         if (property !== "transaction") return Reflect.get(target, property, receiver);

@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
-import type { db } from "../db/client.js";
+import type { AuthDatabase } from "../db/session-write.js";
 import { sessions, users } from "../db/schema.js";
 import { withSessionWrite } from "../db/session-write.js";
 import { parseSessionConfig } from "./session-config.js";
@@ -38,7 +38,7 @@ function expiry({ idleMs, lifetimeMs }: SessionConfig, now: number, created: num
 
 // El llamador comprueba que la cuenta está activa dentro de la misma transacción.
 export async function insertSession(
-  tx: Pick<typeof db, "insert">,
+  tx: Pick<AuthDatabase, "insert">,
   userId: string,
   config: SessionConfig,
   now: number,
@@ -54,7 +54,7 @@ export async function insertSession(
   return token.toString("hex");
 }
 
-export function readSession(connection: Pick<typeof db, "select">, hash: string) {
+export function readSession(connection: Pick<AuthDatabase, "select">, hash: string) {
   return connection
     .select({
       userId: sessions.userId,
@@ -87,7 +87,7 @@ export function isSessionValid(
 }
 
 export async function revokeUserSessions(
-  tx: Pick<typeof db, "update">,
+  tx: Pick<AuthDatabase, "update">,
   userId: string,
   timestamp: Date,
 ) {
@@ -97,7 +97,7 @@ export async function revokeUserSessions(
     .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
 }
 
-export function createSessionService(database: typeof db, env = process.env, clock = Date.now) {
+export function createSessionService(database: AuthDatabase, env = process.env, clock = Date.now) {
   const config = parseSessionConfig(env);
 
   async function createSession(userId: string) {
@@ -153,7 +153,7 @@ export function createSessionService(database: typeof db, env = process.env, clo
     }
   }
 
-  async function markRevoked(connection: Pick<typeof db, "update">, hash: string, now: number) {
+  async function markRevoked(connection: Pick<AuthDatabase, "update">, hash: string, now: number) {
     const [row] = await connection
       .update(sessions)
       .set({ revokedAt: new Date(now) })

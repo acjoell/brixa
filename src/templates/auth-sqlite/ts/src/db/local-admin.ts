@@ -1,27 +1,9 @@
-import { URL } from "node:url";
-import { openSqlite } from "./sqlite-files.js";
-import { drizzle } from "drizzle-orm/libsql";
-import * as schema from "./schema.js";
-import type { db } from "./client.js";
+import { requirePersistentSqliteUrl, openSqlite } from "./sqlite-files.js";
+import { authDatabase, type AuthDatabase } from "./activation-write.js";
 
-export function requirePersistentSqliteUrl(url: string | undefined): string {
-  if (!url?.startsWith("file:")) throw new Error("Se requiere SQLite en archivo.");
-  try {
-    const location = new URL(url);
-    const filename = decodeURIComponent(location.pathname);
-    if (
-      filename &&
-      !filename.endsWith("/:memory:") &&
-      location.searchParams.get("mode") !== "memory"
-    )
-      return url;
-  } catch {
-    // Do not expose the configured URL in an error.
-  }
-  throw new Error("Se requiere SQLite en archivo.");
-}
-
-export async function withSqliteAdministrator<T>(operation: (database: typeof db) => Promise<T>) {
+export async function withSqliteAdministrator<T>(
+  operation: (database: AuthDatabase) => Promise<T>,
+) {
   try {
     process.loadEnvFile();
   } catch (error) {
@@ -29,10 +11,9 @@ export async function withSqliteAdministrator<T>(operation: (database: typeof db
   }
 
   const url = requirePersistentSqliteUrl(process.env.DATABASE_URL);
-  const client = openSqlite({ url, concurrency: 1 });
+  const client = openSqlite({ url });
   try {
-    await client.execute("PRAGMA foreign_keys=ON");
-    return await operation(drizzle(client, { schema }));
+    return await operation(authDatabase(client));
   } finally {
     client.close();
   }

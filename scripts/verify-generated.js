@@ -20,6 +20,7 @@
  * --audit-only instala y audita sin ejecutar comprobaciones funcionales.
  * Sin estos flags conserva la verificación integral estricta.
  */
+import { command } from "./command.js";
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { provisionPostgres } from "./fixtures/postgres.js";
@@ -100,7 +101,9 @@ function verificationEnv(extra = {}) {
     "VERIFY_MIGRATION_DATABASE_URL",
   ];
   const inherited = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !reserved.includes(key)),
+    Object.entries(process.env).filter(
+      ([key]) => !reserved.includes(process.platform === "win32" ? key.toUpperCase() : key),
+    ),
   );
   return { ...inherited, ...extra };
 }
@@ -117,15 +120,12 @@ function run(cmd, args, cwd, extraEnv = {}, customTimeoutMs = null) {
   // se propaga a builds hijos, React se incluye en modo desarrollo (~70 kB extra).
   const env = verificationEnv(extraEnv);
   delete env.NODE_ENV;
-  const isWindows = process.platform === "win32";
-  const actualCmd = isWindows && cmd === "npm" ? "npm.cmd" : cmd;
 
   try {
-    execFileSync(actualCmd, args, {
+    execFileSync(...command(cmd, args), {
       cwd,
       stdio: "inherit",
       env,
-      shell: isWindows,
       timeout: timeoutMs,
     });
     const duration = performance.now() - startTime;
@@ -731,7 +731,7 @@ function verifyNoDatabaseArtifacts(dir) {
   if (fs.existsSync(pkgFile)) {
     const pkg = JSON.parse(fs.readFileSync(pkgFile, "utf-8"));
     const allDeps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
-    const forbiddenPkgs = ["drizzle-orm", "drizzle-kit", "pg", "@types/pg", "@libsql/client"];
+    const forbiddenPkgs = ["drizzle-orm", "drizzle-kit", "pg", "@types/pg", "better-sqlite3"];
     for (const p of forbiddenPkgs) {
       if (p in allDeps) {
         throw new Error(
@@ -1134,7 +1134,7 @@ export const testItems = sqliteTable("test_items", {
         run("docker", migrateArgs, projectDir);
 
         const checkScript =
-          "import { createClient } from '@libsql/client'; const client = createClient({ url: 'file:./data/app.db' }); const res = await client.execute(\"SELECT name FROM sqlite_master WHERE type='table' AND name='test_items'\"); client.close(); if (res.rows.length === 0) process.exit(1);";
+          "import Database from 'better-sqlite3'; const client = new Database('./data/app.db', { readonly: true }); const res = client.prepare(\"SELECT name FROM sqlite_master WHERE type='table' AND name='test_items'\").all(); client.close(); if (res.length === 0) process.exit(1);";
         execFileSync("docker", ["compose", "run", "--rm", "backend", "node", "-e", checkScript], {
           cwd: projectDir,
           stdio: "pipe",
@@ -1285,7 +1285,7 @@ export const testItems = sqliteTable("test_items", {
       run("docker", migrateArgs, projectDir);
 
       const checkScript =
-        "import { createClient } from '@libsql/client'; const client = createClient({ url: 'file:./data/app.db' }); const res = await client.execute(\"SELECT name FROM sqlite_master WHERE type='table' AND name='test_items'\"); client.close(); if (res.rows.length === 0) process.exit(1);";
+        "import Database from 'better-sqlite3'; const client = new Database('./data/app.db', { readonly: true }); const res = client.prepare(\"SELECT name FROM sqlite_master WHERE type='table' AND name='test_items'\").all(); client.close(); if (res.length === 0) process.exit(1);";
       execFileSync("docker", ["compose", "run", "--rm", "backend", "node", "-e", checkScript], {
         cwd: projectDir,
         stdio: "pipe",
@@ -1700,10 +1700,10 @@ export const testItems = sqliteTable("test_items", {
 
   // 5. Comprobar que la tabla existe en la base de datos SQLite
   const checkScript = `
-import { createClient } from "@libsql/client";
-const client = createClient({ url: process.env.DATABASE_URL });
-const res = await client.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='test_items'");
-if (res.rows.length === 0) {
+import Database from "better-sqlite3";
+const client = new Database("./data/app.db", { readonly: true });
+const res = client.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='test_items'").all();
+if (res.length === 0) {
   throw new Error("La tabla 'test_items' no existe en la base de datos tras ejecutar migraciones.");
 }
 console.log("✔ Tabla 'test_items' encontrada en SQLite.");

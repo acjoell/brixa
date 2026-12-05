@@ -1,24 +1,5 @@
-import { URL } from "node:url";
-import { openSqlite } from "./sqlite-files.js";
-import { drizzle } from "drizzle-orm/libsql";
-import * as schema from "./schema.js";
-
-export function requirePersistentSqliteUrl(url) {
-  if (!url?.startsWith("file:")) throw new Error("Se requiere SQLite en archivo.");
-  try {
-    const location = new URL(url);
-    const filename = decodeURIComponent(location.pathname);
-    if (
-      filename &&
-      !filename.endsWith("/:memory:") &&
-      location.searchParams.get("mode") !== "memory"
-    )
-      return url;
-  } catch {
-    // Do not expose the configured URL in an error.
-  }
-  throw new Error("Se requiere SQLite en archivo.");
-}
+import { requirePersistentSqliteUrl, openSqlite } from "./sqlite-files.js";
+import { authDatabase } from "./activation-write.js";
 
 export async function withSqliteAdministrator(operation) {
   try {
@@ -28,10 +9,9 @@ export async function withSqliteAdministrator(operation) {
   }
 
   const url = requirePersistentSqliteUrl(process.env.DATABASE_URL);
-  const client = openSqlite({ url, concurrency: 1 });
+  const client = openSqlite({ url });
   try {
-    await client.execute("PRAGMA foreign_keys=ON");
-    return await operation(drizzle(client, { schema }));
+    return await operation(authDatabase(client));
   } finally {
     client.close();
   }

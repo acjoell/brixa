@@ -1,11 +1,11 @@
 {
   "dependencies": {
-    "@libsql/client": "0.18.0",
-    "@libsql/core": "0.18.0",
+    "better-sqlite3": "13.2.0",
     "drizzle-orm": "0.45.4"
   },
   "devDependencies": {
-    "drizzle-kit": "0.31.11"
+    "drizzle-kit": "0.31.11",
+    "@types/better-sqlite3": "9.6.0"
   },
   "scripts": {
     "test:db": "vitest run tests/db.test.ts",

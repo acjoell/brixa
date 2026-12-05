@@ -4,7 +4,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Algorithm, hash, Version } from "@node-rs/argon2";
 import { eq } from "drizzle-orm";
 import type { ActivationDatabase } from "../src/db/activation-write.js";
-import type { db } from "../src/db/client.js";
+import type { AuthDatabase } from "../src/db/session-write.js";
 import {
   auditLogSystem,
   loginIdentifierReservations as reservations,
@@ -20,7 +20,7 @@ import { createManagedActivationService } from "../src/auth/managed-activation.j
 import { hashPassword, needsPasswordRehash } from "../src/auth/password-crypto.js";
 import { createSessionService } from "../src/auth/sessions.js";
 
-type Database = typeof db;
+type Database = AuthDatabase;
 const testKey = randomBytes(32).toString("hex");
 export const testLoginEnv = { LOGIN_ABUSE_HMAC_KEY: testKey };
 

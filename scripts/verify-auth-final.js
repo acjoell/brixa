@@ -73,7 +73,6 @@ async function checkOptionalDependencies(directory, signal) {
       NODE_OPTIONS: undefined,
       PORT: "0",
     },
-    shell: false,
     timeoutMs: 10_000,
     signal,
   };

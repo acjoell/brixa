@@ -36,7 +36,6 @@ export async function runStep(
     env,
     timeoutMs,
     signal,
-    ...(cmd === process.execPath ? { shell: false } : {}),
   });
   signal?.throwIfAborted();
   console.log(`${label}: ${(result.durationMs / 1000).toFixed(2)} s`);
@@ -129,10 +128,10 @@ try {
       }),
     );
   } else {
-    const { sqliteActivationDatabase } = await import("./src/db/activation-write." + ext);
+    const { authDatabase, sqliteActivationDatabase } = await import("./src/db/activation-write." + ext);
     const { withSqliteAdministrator } = await import("./src/db/local-admin." + ext);
     const writer = sqliteActivationDatabase({ url: process.env.DATABASE_URL });
-    await checkAuthLifecycle(mode, runtime.db, writer, withSqliteAdministrator);
+    await checkAuthLifecycle(mode, authDatabase(runtime.client), writer, withSqliteAdministrator);
   }
 } finally {
   if (engine === "postgres") await connection.end();

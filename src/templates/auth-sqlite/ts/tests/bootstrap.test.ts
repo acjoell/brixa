@@ -1,11 +1,10 @@
-import { createClient } from "@libsql/client";
-import { drizzle } from "drizzle-orm/libsql";
-import { migrate } from "drizzle-orm/libsql/migrator";
+import { openSqlite } from "../src/db/sqlite-files.js";
+import { authDatabase } from "../src/db/activation-write.js";
+import { migrateFixture, executeSql } from "./sqlite-fixture.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "vitest";
-import * as schema from "../src/db/schema.js";
 import { checkBootstrap, checkBootstrapRace } from "./bootstrap-contract.js";
 
 it.each(["transacción y rollback", "carrera de conexiones independientes"] as const)(
@@ -13,21 +12,22 @@ it.each(["transacción y rollback", "carrera de conexiones independientes"] as c
   async (scenario) => {
     const dir = await mkdtemp(join(tmpdir(), "brixa-bootstrap-"));
     const url = "file:" + join(dir, "auth.db");
-    const first = createClient({ url });
-    const second = createClient({ url });
+    const first = openSqlite({ url });
+    const second = openSqlite({ url });
     try {
-      const database = drizzle(first, { schema });
-      await migrate(database, { migrationsFolder: "drizzle" });
+      const database = authDatabase(first);
+      await migrateFixture(first, { migrationsFolder: "drizzle" });
       if (scenario === "transacción y rollback") {
         await checkBootstrap(database, (enabled) =>
-          first.execute(
+          executeSql(
+            first,
             enabled
               ? "CREATE TRIGGER bootstrap_test_failure BEFORE INSERT ON audit_log_system BEGIN SELECT RAISE(ABORT, 'bootstrap test'); END"
               : "DROP TRIGGER bootstrap_test_failure",
           ),
         );
       } else {
-        await checkBootstrapRace(database, drizzle(second, { schema }), { serializeWrites: true });
+        await checkBootstrapRace(database, authDatabase(second), { serializeWrites: true });
       }
     } finally {
       first.close();

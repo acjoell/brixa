@@ -1353,8 +1353,7 @@ describe("generate — persistencia SQLite (T-012b)", () => {
       dependencies?: Record<string, string>;
       scripts?: Record<string, string>;
     };
-    expect(pkg.dependencies?.["@libsql/client"]).toBe("0.18.0");
-    expect(pkg.dependencies?.["@libsql/core"]).toBe("0.18.0");
+    expect(pkg.dependencies?.["better-sqlite3"]).toBe("13.2.0");
     expect(pkg.dependencies?.["drizzle-orm"]).toBe("0.45.4");
     expect(pkg.scripts?.["db:generate"]).toBe("drizzle-kit generate");
     expect(pkg.scripts?.["db:migrate"]).toBe("tsx src/db/migrate.ts");

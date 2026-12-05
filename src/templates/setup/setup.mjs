@@ -80,7 +80,8 @@ function pendingValues(content, creating) {
       sqlite?.protocol !== "file:" ||
       !sqlite.pathname ||
       decodeURIComponent(sqlite.pathname).endsWith("/:memory:") ||
-      sqlite.searchParams.get("mode") === "memory"
+      sqlite.search ||
+      sqlite.hash
     )
       issues.push("DATABASE_URL");
   }

@@ -6,10 +6,10 @@ import { bootstrapInitialAdministrator } from "../src/auth/bootstrap.js";
 import { testLogin } from "./login-contract.js";
 import { createSessionService } from "../src/auth/sessions.js";
 import type { ActivationDatabase } from "../src/db/activation-write.js";
-import type { db } from "../src/db/client.js";
+import type { AuthDatabase } from "../src/db/session-write.js";
 import { auditLogSystem, sessions, users } from "../src/db/schema.js";
 
-type Database = typeof db;
+type Database = AuthDatabase;
 
 export async function checkLogout(
   owner: Database,

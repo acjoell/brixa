@@ -1,17 +1,17 @@
 import { isInitialAdministrator } from "../auth/initial-administrator.js";
-import type { db } from "./client.js";
+import type { AuthDatabase } from "./activation-write.js";
+export type { AuthDatabase } from "./activation-write.js";
 
 export function withSessionWrite<T>(
-  database: typeof db,
+  database: AuthDatabase,
   _userId: string,
   _hash: string | null,
-  operation: (tx: Pick<typeof db, "select" | "insert" | "update">) => Promise<T>,
+  operation: (tx: Pick<AuthDatabase, "select" | "insert" | "update">) => Promise<T>,
 ) {
-  // El cliente libSQL inicia por defecto una transacción de escritura (BEGIN IMMEDIATE).
   return database.transaction(operation);
 }
 
-export const lockSession: (connection: Pick<typeof db, "select">, hash: string) => void = () => {
+export const lockSession: (connection: Pick<AuthDatabase, "select">, hash: string) => void = () => {
   // BEGIN IMMEDIATE ya reserva la escritura de la BD.
 };
 

@@ -1,3 +1,4 @@
+import { command } from "./command.js";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -92,12 +93,9 @@ export async function verifyI18n(frontendDir, language) {
 
   // V1. npm run check:i18n
   console.log("V1. Ejecutando check:i18n...");
-  const isWindows = process.platform === "win32";
-  const npmCmd = isWindows ? "npm.cmd" : "npm";
-  execFileSync(npmCmd, ["run", "check:i18n"], {
+  execFileSync(...command("npm", ["run", "check:i18n"]), {
     cwd: frontendDir,
     stdio: "inherit",
-    shell: isWindows,
   });
   console.log("✔ V1. check:i18n completado con éxito.");
 

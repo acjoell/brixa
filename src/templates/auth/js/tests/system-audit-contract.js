@@ -104,7 +104,11 @@ export async function checkAuditTransactions(database, observer) {
       await tx.insert(users).values(user);
       throw platformDenial;
     }),
-  ).rejects.toMatchObject({ cause: { message: expect.stringMatching(/foreign key/i) } });
+  ).rejects.toSatisfy(
+    (error) =>
+      error instanceof Error &&
+      /foreign key/i.test(error.cause instanceof Error ? error.cause.message : error.message),
+  );
   expect(await readUser()).toEqual([]);
   expect(await events()).toEqual(deniedEvents);
 

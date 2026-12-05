@@ -45,6 +45,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "check:sqlite-template": "node --import tsx scripts/check-sqlite-template.js",
     "verify:generated": "node scripts/verify-generated.js",
     "verify:security": "node scripts/verify-security.js",
     "verify:auth": "node --import tsx scripts/verify-auth.js",

@@ -5,10 +5,10 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { URL, URLSearchParams } from "node:url";
-import { createClient } from "@libsql/client";
+import { openSqlite } from "../src/db/sqlite-files.js";
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/libsql";
-import { migrate } from "drizzle-orm/libsql/migrator";
+import { authDatabase } from "../src/db/activation-write.js";
+import { migrateFixture, executeSql } from "./sqlite-fixture.js";
 import { expect, it, vi } from "vitest";
 import { activationTokenDigest, generateActivationToken } from "../src/auth/activation-token.js";
 import { createLoginAbuseService } from "../src/auth/login-abuse.js";
@@ -24,8 +24,8 @@ it.each(["cookie", "bearer"] as const)(
     vi.stubEnv("ARGON2_MAX_QUEUE", "8");
     const dir = await mkdtemp(join(tmpdir(), "brixa-http-activation-"));
     const url = "file:" + join(dir, "auth.db");
-    const client = createClient({ url });
-    const database = drizzle(client, { schema });
+    const client = openSqlite({ url });
+    const database = authDatabase(client);
     const writer = sqliteActivationDatabase({ url });
     const origin = "https://app.example.test";
     const env = {
@@ -43,7 +43,7 @@ it.each(["cookie", "bearer"] as const)(
     };
     let server: ReturnType<typeof import("../src/app.js").app.listen> | undefined;
     try {
-      await migrate(database, { migrationsFolder: "drizzle" });
+      await migrateFixture(client, { migrationsFolder: "drizzle" });
       const adminId = randomUUID();
       const memberId = randomUUID();
       const now = new Date();
@@ -273,7 +273,8 @@ it.each(["cookie", "bearer"] as const)(
         .where(eq(schema.users.id, userId));
       await validate(usable, 200);
 
-      await client.execute(
+      await executeSql(
+        client,
         "CREATE TRIGGER reject_activation BEFORE INSERT ON audit_log_system WHEN NEW.event = 'account_activated' BEGIN SELECT RAISE(ABORT, 'fixture'); END",
       );
       const failed = await post("/activate", { token: usable, password });
@@ -285,7 +286,7 @@ it.each(["cookie", "bearer"] as const)(
         .where(eq(schema.users.id, userId));
       expect(unchanged.status).toBe("pending_activation");
       expect(unchanged.passwordHash).toBeNull();
-      await client.execute("DROP TRIGGER reject_activation");
+      await executeSql(client, "DROP TRIGGER reject_activation");
 
       const [successful, contested] = (
         await Promise.all([

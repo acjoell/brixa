@@ -1,9 +1,9 @@
 import { and, eq } from "drizzle-orm";
-import type { db } from "../db/client.js";
+import type { AuthDatabase } from "../db/session-write.js";
 import { initialAdministrator, users } from "../db/schema.js";
 
 export async function isInitialAdministrator(
-  database: Pick<typeof db, "select">,
+  database: Pick<AuthDatabase, "select">,
   userId: string,
 ): Promise<boolean> {
   const [assignment] = await database
