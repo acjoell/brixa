@@ -2197,6 +2197,10 @@ Estas ejecuciones cubren únicamente esas dos configuraciones en sus topologías
 
 **Motivo:** En operaciones reales de Auth, cerrar clientes libSQL que habían preparado sentencias dejó descriptores abiertos. En la prueba con better-sqlite3 se liberaron al cerrar y se preservó la atomicidad tras contención y fallo de auditoría.
 
+**Instalación:** Los manifiestos SQLite TS y JS y el fallback del generador declaran `"better-sqlite3": false` en `allowScripts`. La denegación se limita a este paquete y conserva las políticas de las demás dependencias. Con npm 11.19.1 y 11.21.3, una instalación limpia sin lockfile respeta el `gypfile: false` del paquete. Al instalar desde un lockfile v3, npm puede perder ese dato y deducir `node-gyp rebuild` a partir de `binding.gyp`, incluso con un precompilado presente. El caso se reprodujo con `npm ci` y `npm ci --omit=dev` en la imagen slim, donde la compilación implícita falla al buscar Python. Los lockfiles generados con Node 24 y 26 fueron idénticos y omitían `hasInstallScript` para este paquete. Véase [incidencia upstream #1503](https://github.com/WiseLibs/better-sqlite3/issues/1503).
+
+Docker conserva `npm ci` con lockfile y `npm install` cuando falta. Ambas rutas usan los binarios incluidos en el paquete sin habilitar compilación ni cambiar la política global. La instalación depende de una versión de npm que aplique `allowScripts` y de un precompilado compatible con el entorno. Si falta o es incompatible, la apertura de SQLite falla explícitamente. Las guías generadas de desarrollo y despliegue documentan cómo diagnosticar el fallo y compilar manualmente la versión fijada.
+
 **Consecuencias:** Un único driver SQLite, sin selector. SQLite conserva Auth y el alcance previsto para RBAC. Multitenancy permanece exclusivamente en PostgreSQL. Las validaciones de plataforma y el cierre de T-014a-ui siguen pendientes.
 
 ---

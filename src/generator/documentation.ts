@@ -249,6 +249,48 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
         ? " Si falta una tabla, confirma el destino y el historial de migraciones antes de aplicar SQL."
         : "") +
       " Edita directamente el código y los manifiestos del proyecto. El desarrollo y el despliegue son independientes del generador.",
+    sqlite
+      ? "### Errores de carga de better-sqlite3\n\n" +
+          "Si el backend informa que falta el archivo " +
+          code(".node") +
+          " o que el binario no es compatible, comprueba la versión de Node, el sistema y la arquitectura con " +
+          code(`node -p "[process.version, process.platform, process.arch].join(' ')"`) +
+          ". En Linux comprueba también si el entorno usa glibc o musl. Reinstala las dependencias en el entorno de destino si provienen de otro sistema o arquitectura.\n\n" +
+          "La entrada " +
+          code('"better-sqlite3": false') +
+          " de " +
+          code("allowScripts") +
+          " impide la ejecución automática de scripts de instalación de ese paquete, incluido un " +
+          code("node-gyp rebuild") +
+          " implícito de npm. El paquete se instala normalmente y puede cargar el binario precompilado que incluye.\n\n" +
+          "Si necesitas compilar better-sqlite3 13.2.0, usa la misma versión de Node y arquitectura con las que ejecutarás el backend. Node-gyp necesita los encabezados de esa versión de Node. Prepara las herramientas del sistema según la plataforma ([requisitos de node-gyp](https://github.com/nodejs/node-gyp#installation)).\n\n" +
+          "- Linux. Python 3 compatible con node-gyp, make y un compilador C/C++ con soporte de C++20, como GCC y G++.\n" +
+          "- macOS. Python 3 compatible y Xcode Command Line Tools, que proporcionan Clang, make y el SDK.\n" +
+          "- Windows. Python 3 compatible y Visual Studio 2022 Build Tools con Desarrollo para el escritorio con C++ y el SDK de Windows. Usa las herramientas de destino correspondientes a la arquitectura de Node.\n\n" +
+          "Con las dependencias instaladas, ejecuta desde la carpeta del backend" +
+          (full ? " (" + code("backend/") + ")" : " (la raíz del proyecto)") +
+          ":\n\n" +
+          shell(
+            "npm exec --yes --package=node-gyp@12.4.0 -- node-gyp rebuild --directory=node_modules/better-sqlite3 --force_build=1",
+            `node -e "const assert = require('node:assert/strict'); const db = new (require('better-sqlite3'))(':memory:'); try { assert.equal(db.prepare('SELECT 1').pluck().get(), 1); const addon = Object.keys(require.cache).find(file => file.endsWith('better_sqlite3.node')); assert.ok(addon); console.log(addon); } finally { db.close(); } assert.equal(db.open, false);"`,
+          ) +
+          "\n\nLa comprobación debe mostrar el archivo compilado de " +
+          code("node_modules/better-sqlite3/build/Release/") +
+          ". La opción " +
+          code("--force_build=1") +
+          " fuerza la compilación aunque exista un precompilado. Cambiar la política y repetir " +
+          code("npm install") +
+          " no garantiza esa compilación. La orden manual puede ejecutarse con la política predeterminada.\n\n" +
+          "Si necesitas autorizar el script de instalación del paquete para un diagnóstico, cambia solo su entrada a " +
+          code('"better-sqlite3": true') +
+          " en " +
+          code(backend + "package.json") +
+          ". Conserva las demás entradas y restaura " +
+          code("false") +
+          " al terminar. Una reinstalación limpia sustituye los archivos locales de " +
+          code("node_modules") +
+          "."
+      : "",
     apiDocs
       ? "## OpenAPI\n\nMantén " +
           code(backend + "src/docs/openapi.json") +
@@ -856,6 +898,17 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
         (auth
           ? "Mantén los controles de HTTPS y sesión, sanea las cabeceras reenviadas y valida en el origen público el enlace de activación y los flujos de Auth."
           : ""),
+      sqlite
+        ? "## Addon nativo de SQLite en despliegue\n\n" +
+            "Verifica que better-sqlite3 cargue el addon en el entorno de ejecución mediante una apertura real y una consulta. Consulta el [diagnóstico del addon](development.md#errores-de-carga-de-better-sqlite3)." +
+            (docker
+              ? "\n\nLa imagen instala sus propias dependencias. Mantén la política " +
+                code('"better-sqlite3": false') +
+                " y evita copiar o montar " +
+                code("node_modules") +
+                " del host. El precompilado debe corresponder a la arquitectura y libc de la imagen. Si necesitas compilar para una imagen personalizada, hazlo en una etapa de construcción con el mismo destino de ejecución y verifica el addon dentro de la imagen final con el usuario previsto. Mantén Python, make y el compilador fuera de la imagen final."
+              : "")
+        : "",
       "## Protección HTTP general en producción",
       "Configura el control general en el proxy inverso, API gateway o WAF. Mantén Express inaccesible desde el exterior para impedir que se eludan las reglas del perímetro." +
         (auth

@@ -13,7 +13,8 @@
     "db:migrate": "tsx src/db/migrate.ts"
   },
   "allowScripts": {
-    "esbuild": false
+    "esbuild": false,
+    "better-sqlite3": false
   },
   "overrides": {
     "@esbuild-kit/core-utils": {

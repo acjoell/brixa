@@ -381,6 +381,7 @@ async function applySqliteOverlay(targetBackendDir: string, language: Language):
     overlayDeps = {
       allowScripts: {
         esbuild: false,
+        "better-sqlite3": false,
       },
       overrides: {
         "@esbuild-kit/core-utils": {

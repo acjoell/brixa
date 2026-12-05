@@ -570,6 +570,7 @@ describe("overlay criptográfico de Auth", () => {
     ["backend", "js", true],
     ["fullstack", "ts", true],
     ["backend", "ts", false],
+    ["backend", "js", false],
   ] as const)("compone %s %s con auth=%s", async (modality, language, auth) => {
     const outputDir = await mkTmp("proyecto");
     const apiDocs = modality === "fullstack";
@@ -585,8 +586,14 @@ describe("overlay criptográfico de Auth", () => {
     const backend = modality === "fullstack" ? path.join(outputDir, "backend") : outputDir;
     const pkg = JSON.parse(await fs.readFile(path.join(backend, "package.json"), "utf8")) as {
       dependencies: Record<string, string>;
+      allowScripts: Record<string, boolean>;
     };
     expect(pkg.dependencies["@node-rs/argon2"]).toBe(auth ? "2.2.2" : undefined);
+    expect(pkg.allowScripts).toEqual({
+      esbuild: false,
+      "better-sqlite3": false,
+      ...(apiDocs ? { "@scarf/scarf": false } : {}),
+    });
     expect(pkg.dependencies.express).toBeDefined();
     expect(pkg.dependencies["drizzle-orm"]).toBeDefined();
     const moduleFile = path.join(backend, "src", "auth", "password-crypto." + language);
@@ -1358,6 +1365,65 @@ describe("generate — persistencia SQLite (T-012b)", () => {
     expect(pkg.scripts?.["db:generate"]).toBe("drizzle-kit generate");
     expect(pkg.scripts?.["db:migrate"]).toBe("tsx src/db/migrate.ts");
   });
+
+  it.each(["ts", "js"] as const)(
+    "conserva la política SQLite %s en el fallback",
+    async (language) => {
+      const dest = await mkTmp("backend-sqlite-fallback");
+      const overlay = fileURLToPath(
+        new URL(`../templates/database-sqlite/${language}/package.json`, import.meta.url),
+      );
+      const readFile = fs.readFile;
+      const readSpy = vi.spyOn(fs, "readFile").mockImplementation(async (file, ...args) => {
+        if (file === overlay)
+          throw Object.assign(new Error("Manifiesto ausente"), { code: "ENOENT" });
+        return readFile(file, ...args);
+      });
+      try {
+        expect(
+          (
+            await generate({
+              modality: "backend",
+              language,
+              database: "sqlite",
+              apiDocs: true,
+              outputDir: dest,
+            })
+          ).ok,
+        ).toBe(true);
+        expect(readSpy).toHaveBeenCalledWith(overlay, "utf-8");
+      } finally {
+        readSpy.mockRestore();
+      }
+      const pkg = JSON.parse(await fs.readFile(path.join(dest, "package.json"), "utf8"));
+      expect(pkg.allowScripts).toEqual({
+        esbuild: false,
+        "better-sqlite3": false,
+        "@scarf/scarf": false,
+      });
+    },
+  );
+
+  it.each(["postgres", "none"] as const)(
+    "mantiene las políticas de instalación del backend %s",
+    async (database) => {
+      const dest = await mkTmp("backend-" + database);
+      expect(
+        (
+          await generate({
+            modality: "backend",
+            language: "ts",
+            database,
+            apiDocs: true,
+            outputDir: dest,
+          })
+        ).ok,
+      ).toBe(true);
+      const pkg = JSON.parse(await fs.readFile(path.join(dest, "package.json"), "utf8"));
+      expect(pkg.allowScripts).toEqual({ esbuild: false, "@scarf/scarf": false });
+      expect(pkg.dependencies["better-sqlite3"]).toBeUndefined();
+    },
+  );
 
   it("acepta combinaciones válidas de SQLite para backend y fullstack", async () => {
     const backendDest = await mkTmp("backend-js-sqlite");
@@ -2603,11 +2669,14 @@ describe("documentación por variante", () => {
       apiDocs: true,
     },
     { modality: "backend", language: "ts", database: "postgres" },
-    { modality: "backend", language: "js", database: "sqlite", auth: true },
+    { modality: "backend", language: "js", database: "sqlite", auth: true, docker: true },
+    { modality: "backend", language: "js", database: "none" },
     { modality: "frontend", language: "js" },
   ] as const)("genera guías y comandos coherentes: %o", async (options) => {
     const dest = await mkTmp("documentacion");
     expect(await generate({ ...options, outputDir: dest })).toEqual({ ok: true });
+    const sqlite = "database" in options && options.database === "sqlite";
+    const tls = options.modality === "fullstack" && "auth" in options && "docker" in options;
     const files = await fs.readdir(dest, { recursive: true });
     const markdown = files.filter((file) => file.endsWith(".md"));
     const guides = files.filter(
@@ -2637,14 +2706,23 @@ describe("documentación por variante", () => {
           ast as { children: { type: string; lang?: string; value?: string }[] }
         ).children.filter((node) => node.type === "code");
         expect(content.match(/```/g)?.length ?? 0, file).toBe(codeBlocks.length * 2);
+        if (file === path.join("docs", "development.md")) {
+          expect(content.includes("### Errores de carga de better-sqlite3")).toBe(sqlite);
+          expect(content.includes('"better-sqlite3": false')).toBe(sqlite);
+          expect(codeBlocks.some((block) => block.value?.includes("--force_build=1"))).toBe(sqlite);
+        }
         if (file === path.join("docs", "deployment.md")) {
+          expect(content.includes("## Addon nativo de SQLite en despliegue")).toBe(sqlite);
+          expect(
+            content.includes("Mantén Python, make y el compilador fuera de la imagen final"),
+          ).toBe(sqlite && "docker" in options);
           expect(codeBlocks).toContainEqual(
             expect.objectContaining({
               lang: "nginx",
               value: expect.stringContaining("limit_req_status 429;"),
             }),
           );
-          if ("docker" in options) {
+          if (tls && !sqlite) {
             const steps = codeBlocks.map((block) => block.value).join("\n");
             const commands = [
               "config --quiet",
@@ -2703,7 +2781,7 @@ describe("documentación por variante", () => {
     expect(text.includes("Protección HTTP general en producción")).toBe(
       options.modality !== "frontend",
     );
-    expect(text.includes("TLS_CA_PATH")).toBe("docker" in options);
+    expect(text.includes("TLS_CA_PATH")).toBe(tls);
     expect(text.includes("MIGRATION_DATABASE_URL")).toBe(
       "database" in options && options.database === "postgres",
     );
@@ -2724,7 +2802,7 @@ describe("documentación por variante", () => {
           expect(text).toContain(key);
         }
       }
-      if ("docker" in options) {
+      if (tls) {
         const composeEnv = await fs.readFile(path.join(dest, ".env.example"), "utf8");
         await fs.access(path.join(dest, "compose.tls.yaml"));
         await fs.access(path.join(dest, "frontend/nginx.tls.conf"));
@@ -2744,7 +2822,10 @@ describe("documentación por variante", () => {
 
     if (options.modality === "frontend")
       expect(text).not.toMatch(/Express|Compose|Auth|\.env|npm test/);
-    if (options.modality === "backend") expect(text).not.toMatch(/Compose|Vite|React/);
+    if (options.modality === "backend") {
+      expect(text).not.toMatch(/Vite|React/);
+      if (!("docker" in options)) expect(text).not.toMatch(/Compose/);
+    }
     if (!("auth" in options)) expect(text).not.toMatch(/auth:bootstrap|AUTH_TRUSTED_PROXIES/);
   });
 });
