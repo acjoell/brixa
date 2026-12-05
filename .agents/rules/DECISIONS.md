@@ -798,11 +798,21 @@ Estas versiones aplican al toolchain del propio CLI. Las versiones de las depend
 
 **Estado:** Confirmada (temporal).
 
-**Decisión:** Todas las plantillas base (frontend y backend, ts y js) y Brixa fijan `overrides: { "minimatch": "11.0.1" }`, que coexiste con el override de `esbuild-kit` de D-039. Todas las variantes de `verify:generated` ejecutan `npm audit --audit-level=moderate`.
+**Decisión:** Todas las plantillas base (frontend y backend, ts y js) y Brixa fijan `overrides: { "minimatch": "11.0.10" }`, que coexiste con el override de `esbuild-kit` de D-039. Todas las variantes de `verify:generated` ejecutan `npm audit --audit-level=moderate`.
 
 **Motivo:** `minimatch <11.0.1` tiene un aviso de denegación de servicio por amplificación. Ninguna versión publicada de `eslint`, `@eslint/config-array` ni `@typescript-eslint/typescript-estree` depende ya de `minimatch >=11`, por lo que el override es la única forma de dejar `npm audit` en 0. El riesgo práctico es bajo (los patrones los escribe el desarrollador), pero un proyecto nuevo no debe mostrar avisos en el primer `npm install`.
 
 **Consecuencias:** Es una dependencia forzada y puede quedar obsoleta. Retirar el override cuando ESLint publique versiones que dependan de `minimatch >=11.0.1`. `npm audit` puede volver a fallar por avisos nuevos sin que cambie el código. Verificado solo en Linux x64 con Node 24.
+
+**Nota (2026-12-04):** Nuevos avisos de seguridad (GHSA-cf2h-pxjq-68xw y GHSA-c859-jr93-m5j4) afectan a la versión de minimatch fijada originalmente. Se actualiza el override de `11.0.1` a `11.0.10` en Brixa y las cuatro plantillas base.
+
+También se actualiza la resolución transitiva de `cross-spawn` de `7.0.6` a `7.1.2` en el lockfile de Brixa, resolviendo GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh y GHSA-w3gc-668g-rf8f, sin introducir un override adicional ni modificar las versiones directas de ESLint y typescript-eslint.
+
+**Validación:** Linux x64, Node 24.22.1, npm 11.19.1. Auditoría de Brixa y de un frontend TypeScript recién generado: cero vulnerabilidades. La auditoría mediante `prepareDependencies()` de `verify-generated.js` finaliza correctamente en 632 ms. Las ocho verificaciones ordinarias pasan.
+
+Se conserva el nivel de auditoría `moderate` y el timeout de 60 segundos. La causa de los timeouts observados en GitHub Actions no está confirmada. Pendiente de validación integral remota.
+
+El override continúa siendo temporal. Su retirada requiere comprobar que las dependencias resuelven versiones no vulnerables sin necesidad de forzarlas.
 
 ---
 

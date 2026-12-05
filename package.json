@@ -74,6 +74,6 @@
     "@inquirer/prompts": "8.7.4"
   },
   "overrides": {
-    "minimatch": "11.0.1"
+    "minimatch": "11.0.10"
   }
 }
