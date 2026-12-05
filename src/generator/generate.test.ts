@@ -2671,6 +2671,7 @@ describe("documentación por variante", () => {
     { modality: "backend", language: "ts", database: "postgres" },
     { modality: "backend", language: "js", database: "sqlite", auth: true, docker: true },
     { modality: "backend", language: "js", database: "none" },
+    { modality: "backend", language: "ts", database: "postgres", docker: true },
     { modality: "frontend", language: "js" },
   ] as const)("genera guías y comandos coherentes: %o", async (options) => {
     const dest = await mkTmp("documentacion");
@@ -2713,6 +2714,39 @@ describe("documentación por variante", () => {
         }
         if (file === path.join("docs", "deployment.md")) {
           expect(content.includes("## Addon nativo de SQLite en despliegue")).toBe(sqlite);
+          expect(content.includes("no las instala en el host")).toBe("docker" in options);
+          const initialMigration =
+            "docker" in options && "database" in options && !("auth" in options);
+          expect(content.includes("#### Primera generación de migraciones")).toBe(initialMigration);
+          if (initialMigration) {
+            expect(content).toMatch(
+              /src\/db\/schema\.ts[\s\S]+npm install\nnpm run db:generate[\s\S]+npm run setup/,
+            );
+          }
+          expect(content.includes("### Resolver permisos de la clave TLS en Linux")).toBe(tls);
+          if (tls) {
+            expect(
+              codeBlocks.some(({ value }) =>
+                value?.includes("docker run --rm --network none --entrypoint id"),
+              ),
+            ).toBe(true);
+            expect(
+              codeBlocks.some(
+                ({ value }) => value?.includes("setfacl -m") && value?.includes("getfacl -n"),
+              ),
+            ).toBe(true);
+            expect(content).toContain("**Volver a comprobar**");
+            const tlsGuide = content
+              .split("### Resolver permisos de la clave TLS en Linux")[1]
+              ?.split("## Operaciones con Compose")[0];
+            expect(tlsGuide).toMatch(
+              /#### 1\. Localizar TLS_KEY_PATH[\s\S]+#### 2\. Identificar la imagen frontend[\s\S]+continúa directamente al paso 3[\s\S]+Alternativa si ya existe un contenedor[\s\S]+Alternativa si todavía no existe la imagen[\s\S]+#### 3\. Obtener el UID efectivo[\s\S]+#### 4\. Aplicar la ACL[\s\S]+#### 5\. Reanudar setup/,
+            );
+            expect(tlsGuide).toMatch(
+              /### Casos especiales de permisos TLS[\s\S]+### Preparar certificados manualmente[\s\S]+### Resolver conflictos de red/,
+            );
+            expect(tlsGuide).not.toMatch(/<[\w-]+>/);
+          }
           expect(
             content.includes("Mantén Python, make y el compilador fuera de la imagen final"),
           ).toBe(sqlite && "docker" in options);

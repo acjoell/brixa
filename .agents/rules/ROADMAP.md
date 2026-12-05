@@ -146,9 +146,9 @@ Estas capacidades no deben tratarse como simples fragmentos de código. Cada una
 
 **Auth backend y generador.** T-014a está completada y registra las combinaciones acreditadas mediante verificación especializada.
 
-**Modernización del frontend base.** T-029 incorporó Tailwind CSS v4, renovó la bienvenida de los proyectos React generados e incluyó los temas Sistema, Claro y Oscuro (D-112). T-029 está completada tras la confirmación del CI multiplataforma por parte del responsable. T-014a-ui continúa en progreso.
+**Modernización del frontend base.** T-029 incorporó Tailwind CSS v4, renovó la bienvenida de los proyectos React generados e incluyó los temas Sistema, Claro y Oscuro (D-112). T-029 está completada tras la confirmación del CI multiplataforma por parte del responsable.
 
-**Vistas Auth.** T-014a-ui reutiliza la base modernizada y añade al CLI de fullstack con Auth la elección entre aplicación privada (predeterminada) y landing pública con aplicación protegida (D-113). Cada despliegue público valida su topología TLS y su URL de activación.
+**Vistas Auth.** T-014a-ui está completada. Reutiliza la base modernizada y añade al CLI de fullstack con Auth la elección entre aplicación privada (predeterminada) y landing pública con aplicación protegida (D-113). Cada despliegue público valida su topología TLS y su URL de activación. La siguiente tarea es T-014b1 (motor RBAC, API administrativa y auditoría mínima).
 
 **Evolución de Auth después de T-014a:** D-111 establece la dirección de las extensiones [T-024 a T-028](TASKS_POST_MVP.md#extensiones-futuras-de-auth-d-111). El alcance y estado de cada tarea se mantienen en ese registro.
 

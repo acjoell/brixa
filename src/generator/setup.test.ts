@@ -522,3 +522,111 @@ it("rechaza redes divergentes y solapamientos con diagnósticos sin secretos", a
   if (result.error) throw result.error;
   expect(result.status, result.stderr).toBe(0);
 });
+
+it.runIf(linux)(
+  "indica cómo generar las primeras migraciones Docker antes de reanudar",
+  async () => {
+    const { root, app } = await project({
+      modality: "fullstack",
+      language: "js",
+      database: "sqlite",
+      docker: true,
+    });
+    await writeFile(
+      path.join(root, "docker"),
+      `#!/bin/sh
+case "$*" in
+  "--version"|"compose version --short"|"info --format {{.ServerVersion}}"|ps*) exit 0;;
+  context*) printf 'unix:///var/run/docker.sock';;
+  compose*config*) printf '{"name":"app"}';;
+  *) exit 1;;
+esac
+`,
+      { mode: 0o700 },
+    );
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      PATH: root + path.delimiter + process.env.PATH,
+    };
+    delete env.DOCKER_HOST;
+    delete env.DOCKER_CONTEXT;
+    const result = spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        'for (const stream of [process.stdin, process.stdout]) Object.defineProperty(stream, "isTTY", { value: true }); await import("./scripts/setup.mjs");',
+      ],
+      { cwd: app, env, encoding: "utf8", timeout: 10_000 },
+    );
+    if (result.error) throw result.error;
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toMatch(
+      /backend\/src\/db\/schema\.js[\s\S]+\$ cd backend[\s\S]+\$ npm install[\s\S]+\$ npm run db:generate[\s\S]+\$ cd \.\.[\s\S]+\$ npm run setup/,
+    );
+    expect(result.stdout).not.toContain("up -d");
+  },
+);
+
+it.each([80, 26])("conserva la lectura de filas de estado a %i columnas sin color", (width) => {
+  const module = new URL("../templates/setup/setup-terminal.mjs", import.meta.url).href;
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+    process.stdout.columns = ${width};
+    const { terminalView } = await import(${JSON.stringify(module)});
+    terminalView.success("Migraciones", "Completadas");
+    terminalView.info("Descripción extensa que no cabe en la columna", "Verificado");
+    `,
+    ],
+    { env: { ...process.env, NO_COLOR: "1", LANG: "C" }, encoding: "utf8" },
+  );
+  if (result.error) throw result.error;
+  expect(result.status, result.stderr).toBe(0);
+  const lines = result.stdout.trimEnd().split(/\r?\n/);
+  expect(lines.at(-2)).toContain("Descripción extensa que no cabe en la columna");
+  expect(lines.at(-1)?.trim()).toBe("Verificado");
+  expect(result.stdout).not.toContain("\x1b");
+  if (width === 80)
+    expect(lines.at(-1)?.indexOf("Verificado")).toBe(lines[0]?.indexOf("Completadas"));
+  else expect(lines[1]?.trim()).toBe("Completadas");
+});
+
+it("muestra el resultado HTTPS sin cambiar la CA ni el criterio de salud", () => {
+  const module = new URL("../templates/setup/setup-docker.mjs", import.meta.url).href;
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+    import assert from "node:assert/strict";
+    import { EventEmitter } from "node:events";
+    import https from "node:https";
+    import { syncBuiltinESMExports } from "node:module";
+    let statusCode = 200;
+    https.get = (url, options, onResponse) => {
+      assert.equal(url.href, "https://localhost:8443/api/health");
+      assert.deepEqual(options, { ca: "ca-configurada", family: 4, timeout: 5000 });
+      queueMicrotask(() => onResponse({ statusCode, resume() {} }));
+      return new EventEmitter();
+    };
+    syncBuiltinESMExports();
+    const { checkHttps } = await import(${JSON.stringify(module)});
+    const check = () => checkHttps("https://localhost:8443", async () => "ca-configurada",
+      (message) => { throw new Error(message); }, false);
+    await check();
+    statusCode = 503;
+    await assert.rejects(check(), /no respondió por HTTPS con la CA configurada/);
+    `,
+    ],
+    { encoding: "utf8" },
+  );
+  if (result.error) throw result.error;
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stdout).toMatch(/\/api\/health por HTTPS\s+Verificado/);
+  expect(result.stderr).toContain("/api/health por HTTPS · Falló la comprobación");
+});

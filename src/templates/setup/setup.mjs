@@ -450,7 +450,17 @@ function summarize(plan, complete, docker) {
       view.warn("Preparación parcial");
       view.text("Completa los requisitos pendientes antes de iniciar.");
     }
-    if (project.docker) {
+    if (docker?.pendingMigrations) {
+      const fullstack = project.modality === "fullstack";
+      next.push(
+        `Define las tablas en ${fullstack ? "backend/" : ""}src/db/schema.${project.language}.`,
+        ...(fullstack ? ["$ cd backend"] : []),
+        "$ npm install",
+        "$ npm run db:generate",
+        ...(fullstack ? ["$ cd .."] : []),
+        "$ npm run setup",
+      );
+    } else if (project.docker) {
       const tls = project.auth && project.modality === "fullstack";
       const command = tls
         ? "docker compose --env-file .env -f compose.yaml -f compose.tls.yaml"

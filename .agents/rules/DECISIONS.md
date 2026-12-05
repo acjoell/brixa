@@ -2189,7 +2189,7 @@ Estas ejecuciones cubren únicamente esas dos configuraciones en sus topologías
 
 ### D-120 — SQLite local con better-sqlite3
 
-**Estado:** Implementada. Verificación multiplataforma pendiente.
+**Estado:** Implementada y verificada dentro del alcance de CI y aceptación registrado en T-014a-ui.
 
 **Decisión:** Sustituir el driver de D-041 por `better-sqlite3` 13.2.0 para proyectos nuevos, manteniendo Drizzle ORM, Drizzle Kit, las migraciones y la derivación de JavaScript de D-098. SQLite será local y embebido. La apertura rechazará explícitamente las URL remotas libSQL, HTTP y HTTPS, sustituyendo su conservación en D-119. Se mantienen las demás protecciones de archivos de D-119. La ruta abierta deberá identificar exactamente el archivo validado, incluidos los espacios interiores; se rechazarán las rutas que el driver reinterprete.
 
@@ -2201,7 +2201,7 @@ Estas ejecuciones cubren únicamente esas dos configuraciones en sus topologías
 
 Docker conserva `npm ci` con lockfile y `npm install` cuando falta. Ambas rutas usan los binarios incluidos en el paquete sin habilitar compilación ni cambiar la política global. La instalación depende de una versión de npm que aplique `allowScripts` y de un precompilado compatible con el entorno. Si falta o es incompatible, la apertura de SQLite falla explícitamente. Las guías generadas de desarrollo y despliegue documentan cómo diagnosticar el fallo y compilar manualmente la versión fijada.
 
-**Consecuencias:** Un único driver SQLite, sin selector. SQLite conserva Auth y el alcance previsto para RBAC. Multitenancy permanece exclusivamente en PostgreSQL. Las validaciones de plataforma y el cierre de T-014a-ui siguen pendientes.
+**Consecuencias:** Un único driver SQLite, sin selector. SQLite conserva Auth y el alcance previsto para RBAC. Multitenancy permanece exclusivamente en PostgreSQL. Las combinaciones acreditadas y los límites de plataforma se mantienen en D-053 y en el registro de T-014a-ui.
 
 ---
 

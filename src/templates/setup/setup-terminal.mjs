@@ -43,12 +43,15 @@ function row(stream, symbol, fallback, code, label, result) {
   const icon = paint(stream, code, unicode ? symbol : fallback);
   const prefix = unicode ? 2 : fallback.length + 1;
   const labelEnd = prefix + Array.from(label).length;
-  const column = Math.max(labelEnd + 2, Math.min(36, Math.floor(width() * 0.58)));
+  const column = Math.min(36, Math.floor(width() * 0.58));
   const start = `${indent}${icon} ${label}`;
   if (!result) stream.write(start + "\n");
-  else if (column + Array.from(result).length <= width())
-    stream.write(start + " ".repeat(column - labelEnd) + result + "\n");
-  else stream.write(`${start}\n${indent}  ${result}\n`);
+  else {
+    const fits = column + Array.from(result).length <= width();
+    if (labelEnd + 2 <= column && fits)
+      stream.write(start + " ".repeat(column - labelEnd) + result + "\n");
+    else stream.write(`${start}\n${indent}${" ".repeat(fits ? column : 2)}${result}\n`);
+  }
 }
 
 const { stdin } = process;

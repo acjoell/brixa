@@ -13,34 +13,7 @@ defaults:
     shell: bash
 
 jobs:
-  diagnose-sqlite:
-    name: SQLite and subprocess diagnosis (${{ matrix.os }}, Node ${{ matrix.node }})
-    if: github.ref == 'refs/heads/diagnostic/ci-07-windows'
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-        node: [24, 26]
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a
-        with:
-          node-version: ${{ matrix.node }}
-          cache: npm
-      - run: node --version
-      - id: install
-        run: npm ci
-      - run: npm test -- scripts/mutation-engine.test.js scripts/verify-modes.test.js
-        env:
-          NODE_OPTIONS: --throw-deprecation
-      - run: npm run check:sqlite-template -- ts
-      - run: npm run check:sqlite-template -- js
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-
   test:
-    if: github.ref != 'refs/heads/diagnostic/ci-07-windows'
     name: Test (${{ matrix.os }}, Node ${{ matrix.node-version }}${{ matrix.name-suffix }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ matrix.os == 'windows-latest' && 45 || 30 }}
@@ -194,7 +167,7 @@ jobs:
     name: Verify Generated Projects (Full Scope with Docker & PostgreSQL)
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/diagnostic/ci-07-windows'
+    if: github.event_name == 'workflow_dispatch'
     steps:
       - name: Checkout repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2

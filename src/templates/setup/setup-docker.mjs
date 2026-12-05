@@ -235,20 +235,31 @@ export async function checkDockerNetwork(
   }
 }
 
-async function checkHttps(origin, ca, fail) {
-  const healthy = await new Promise((resolve) => {
-    const request = get(
-      new URL("/api/health", origin),
-      { ca, family: 4, timeout: 5_000 },
-      (response) => {
-        response.resume();
-        resolve(response.statusCode === 200);
-      },
-    );
-    request.on("error", () => resolve(false));
-    request.on("timeout", () => request.destroy());
-  });
-  if (!healthy) fail("El servicio no respondió por HTTPS con la CA configurada.");
+export async function checkHttps(origin, readCa, fail, interrupted) {
+  const label = "/api/health por HTTPS";
+  const clear = view.progress(label, false, interrupted);
+  let passed = false;
+  try {
+    const ca = await readCa();
+    const healthy = await new Promise((resolve) => {
+      const request = get(
+        new URL("/api/health", origin),
+        { ca, family: 4, timeout: 5_000 },
+        (response) => {
+          response.resume();
+          resolve(response.statusCode === 200);
+        },
+      );
+      request.on("error", () => resolve(false));
+      request.on("timeout", () => request.destroy());
+    });
+    if (!healthy) fail("El servicio no respondió por HTTPS con la CA configurada.");
+    passed = true;
+  } finally {
+    clear();
+    if (passed) view.success(label, "Verificado");
+    else view.error(label + " · Falló la comprobación");
+  }
 }
 
 const tlsPaths = ["TLS_CERT_PATH", "TLS_KEY_PATH", "TLS_CA_PATH"];
@@ -738,7 +749,7 @@ export async function setupDocker({
   if (project.database !== "none" && !migrations) {
     if (project.auth) fail("Faltan las migraciones incluidas de Auth.");
     view.warn("Migraciones pendientes: genera SQL con db:generate antes de iniciar la aplicación.");
-    return;
+    return { pendingMigrations: true };
   }
   const volumeKey = project.database === "postgres" ? "postgres_data" : "sqlite_data";
   const volumeName = project.database === "none" ? undefined : skeleton.volumes?.[volumeKey]?.name;
@@ -1371,8 +1382,12 @@ export async function setupDocker({
   });
   const swagger = config.services.backend.environment?.ENABLE_API_DOCS;
   if (tls) {
-    view.info("Comprobando /api/health por HTTPS con la CA configurada…");
-    await checkHttps(settings.AUTH_PUBLIC_ORIGIN, await readFile(settings.TLS_CA_PATH), fail);
+    await checkHttps(
+      settings.AUTH_PUBLIC_ORIGIN,
+      () => readFile(settings.TLS_CA_PATH),
+      fail,
+      wasInterrupted(),
+    );
     return {
       running: true,
       started,
@@ -1492,7 +1507,7 @@ async function preparePostgres({
     );
     if (marker !== volumeMarker) fail("El volumen cambió antes del aprovisionamiento.");
     const empty = await psql(
-      "Confirmando que la base dedicada está sin aprovisionar",
+      "Comprobando el estado de aprovisionamiento de PostgreSQL",
       [
         "-c",
         "SELECT NOT EXISTS (SELECT FROM pg_roles WHERE rolname IN " +

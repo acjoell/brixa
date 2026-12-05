@@ -66,15 +66,15 @@ Una tarea aprobada en alcance conserva detalles propuestos o pendientes de evide
 | T-018 | COMPLETADA | Implementación e integración completadas; CI normal aprobado y CI Full con SV-5, Docker y PostgreSQL aprobado según confirmación del desarrollador |
 | T-014a | COMPLETADA (backend y generador; ①–⑤, CLI público y verificación final acreditados) | T-014-0 (diseño completado), T-017b (completada), T-018 y T-023 (derivador y verify:sync verificados antes de implementar Auth en ambas variantes; composición backend disponible vía D-069; D-080 a D-103 y D-107 consolidadas) |
 | T-029 | COMPLETADA | T-017a-ui y T-023 (completadas); D-112 |
-| T-014a-ui | EN PROGRESO (I-07 implementada) | T-014a, T-017a-ui y T-029 |
-| T-014b1 | BLOQUEADA | T-014a, T-014-0 (diseño completado), T-018, T-023 (composición backend disponible vía D-069; D-105 y D-106 consolidadas) |
+| T-014a-ui | COMPLETADA (2026-12-05) | T-014a, T-017a-ui y T-029 |
+| T-014b1 | PENDIENTE (siguiente tarea) | T-014a, T-014-0 (diseño completado), T-018, T-023 (composición backend disponible vía D-069; D-105 y D-106 consolidadas) |
 | T-014b2 | BLOQUEADA | T-014b1, T-014a-ui |
 | T-014c | BLOQUEADA | T-014a, T-014-0 (diseño completado), T-018; decisiones de arquitectura RLS consolidadas en D-094 a D-097 y D-104 (comprobación de sintaxis Drizzle Kit pendiente en implementación) |
 | T-014d | BLOQUEADA | T-014b1, T-014c |
 
 **Orden de ejecución propuesto (actualizado):**
 
-T-019 ✔ → T-020 y T-021 (en paralelo, sin tocar código) → decisiones P-008, P-012 y P-013 (aprobada en D-098 tras INV-08) → T-017a ✔ → T-017a-ui ✔ → T-017b ✔ → T-018 y T-023 (derivador JS/TS y verify:sync en verde antes de implementar plantillas de Auth/RBAC) → T-014-0 (diseño de identidad, organización y modelo de amenazas sin código) → T-014a ✔ → T-029 ✔ → T-014a-ui → T-014b1 → T-014b2 → T-014c → T-014d.
+T-019 ✔ → T-020 y T-021 (en paralelo, sin tocar código) → decisiones P-008, P-012 y P-013 (aprobada en D-098 tras INV-08) → T-017a ✔ → T-017a-ui ✔ → T-017b ✔ → T-018 y T-023 (derivador JS/TS y verify:sync en verde antes de implementar plantillas de Auth/RBAC) → T-014-0 (diseño de identidad, organización y modelo de amenazas sin código) → T-014a ✔ → T-029 ✔ → T-014a-ui ✔ → T-014b1 → T-014b2 → T-014c → T-014d.
 
 - T-014c y T-014b1 no dependen entre sí. El orden lineal es de conveniencia, no una restricción técnica.
 - T-017a y T-017a-ui ya están completadas; la incorporación de T-023 no altera ni reabre la composición de overlays existente, sino que se integra con el mecanismo existente.
@@ -660,19 +660,27 @@ Las cinco combinaciones llevan API Docs, con Docker e i18n desactivados en la ge
 - **Regresión i18n V2.** El renderizado con `react-dom/server` falló porque `App` leía `document.title` durante el renderizado, y el selector de tema también accedía al DOM al inicializar su estado. El punto de entrada del navegador ahora pasa el nombre generado y la preferencia inicial como props. V2 verifica el renderizado sin DOM con el contenido actual, y V4 comprueba ambos títulos localizados en el build. Después de la corrección, el agente verificó V1–V4 en `frontend+ts+i18n` y `fullstack+js+sqlite+i18n`.
 - **Matriz integral.** El responsable confirmó que la ejecución final de `npm run verify:generated` pasó después de corregir V2.
 
-**CI multiplataforma.** El responsable confirmó el resultado satisfactorio. T-014a-ui continúa en progreso.
+**CI multiplataforma.** El responsable confirmó el resultado satisfactorio. El cierre de las vistas Auth se registra en T-014a-ui.
 
 ---
 
 ### T-014a-ui — Vistas de autenticación (aplicación completa)
 
-**Estado:** EN PROGRESO. I-07 implementada. I-08 sigue pendiente.
+**Estado:** COMPLETADA (2026-12-05). Los incrementos I-01 a I-08 y los bloques 01–06 de implementación, estabilización y aceptación quedan cerrados.
+
+**Cierre y evidencia.** El responsable aceptó manualmente cuatro proyectos representativos sin nuevos defectos funcionales bloqueantes. También aprobó los siete ajustes finales tras la revisión del diff, las ocho comprobaciones ordinarias (352/352 pruebas) y la aceptación real focalizada con dos proyectos generados. La instalación y reejecución de setup con PostgreSQL, Docker, Auth y HTTPS pasaron. UX-F01–F04 cubren la reanudación tras generar el primer SQL, el mensaje de aprovisionamiento, la alineación y el resultado de salud HTTPS. DOC-F01–F03 documentan las migraciones iniciales, las dependencias del host y la preparación manual de permisos TLS. El cierre separa el recorrido principal de las alternativas de imagen en DOC-F03.
+
+**CI e integración.** El último CI integral aprobado fue el #57 sobre `c1e6e59`, con los ocho jobs multiplataforma y Full Scope aprobados. Se retiraron el job temporal de diagnóstico y las excepciones de rama, conservando la matriz Node 24/26, los grupos A/B, Full Scope bajo demanda, `check:sqlite-template` y las regresiones permanentes. El diff de cierre pasó las ocho comprobaciones ordinarias (352/352 pruebas). Su CI remoto queda pendiente y debe pasar antes de integrar. Un resultado satisfactorio no requiere otro cambio documental.
+
+**Límites de aceptación.** Se mantienen las acreditaciones exactas de D-053 y las demás composiciones experimentales. El CI multiplataforma no amplía la asistencia Docker interactiva fuera del Linux acreditado, ni cubre Docker rootless, userns-remap o Docker Desktop. TLS público, permisos, confianza de CA y protección perimetral siguen bajo responsabilidad del operador.
+
+**Siguiente tarea.** T-014b1, motor RBAC, API administrativa y auditoría mínima. Queda pendiente de iniciar.
 
 **Ajustes de aceptación — 01-A.** El guard de Swagger exige la autoridad del administrador inicial cuando se genera Auth (D-116). Se conserva el contrato sin Auth. La guía de desarrollo generada explica la limitación de navegación con Bearer.
 
 **Ajustes de aceptación — 01-B.1.** D-117 acota las denegaciones de las tres operaciones administrativas. Las migraciones amplían únicamente el catálogo admitido por el CHECK de auditoría y conservan el historial y sus protecciones. El presupuesto de cambio de contraseña se entrega por separado en 01-B.2.
 
-**Ajustes de aceptación — 01-B.2.** D-118 incorpora el presupuesto persistente de cambio de contraseña y su detección atómica con el contador. Las migraciones 0010 amplían el CHECK de auditoría. Se conservan el pendiente del bloque 03 y el alcance perimetral de D-116.
+**Ajustes de aceptación — 01-B.2.** D-118 incorpora el presupuesto persistente de cambio de contraseña y su detección atómica con el contador. Las migraciones 0010 amplían el CHECK de auditoría. El bloque 03 completa la guía perimetral de D-116.
 
 **Ajustes de aceptación — 01-C.** D-119 documenta la preparación de archivos SQLite para migrador, runtime y Auth, los permisos POSIX, la preparación manual de ACL en Windows y la comprobación dentro de Docker. DX-02, CI-01 y CI-02 conservan su alcance.
 
@@ -680,13 +688,11 @@ Las cinco combinaciones llevan API Docs, con Docker e i18n desactivados en la ge
 
 **Evidencia y límites.** Las ocho verificaciones ordinarias del último refinamiento pasaron, incluidas 337/337 pruebas. En Linux se comprobó el formulario por pseudoterminal con setup fullstack TS y bootstrap manual JS. Quedan pendientes la apertura por clic de los enlaces, Docker interactivo para este refinamiento y la validación en macOS y Windows.
 
-**Bloques pendientes.** T-014a-ui sigue abierta. El bloque 05 cubre las correcciones de CI y la validación multiplataforma, y el 06 la aceptación manual restante y las verificaciones integrales.
-
-**Bloque 05 — CI-03, CI-06 y CI-07.** En Linux con Node 24.22.1, `npm run check:sqlite-template -- ts` compila el backend generado SQLite con Auth y usa el Prettier del proyecto. Los controles negativos previos detectaron el tipo incorrecto de stream en bootstrap y el formato incorrecto en sqlite-files. Después de la última aserción pasaron 10/10 en TS y 10/10 en JS sin Auth. El flujo ordinario de CI añade una sola instalación en Ubuntu/24 ante cambios relevantes. El diagnóstico de Windows 24/26 prueba también los argumentos de subprocesos sin shell y trata las deprecaciones como errores. Queda pendiente su ejecución remota.
+**Bloque 05 — CI-03, CI-06 y CI-07.** En Linux con Node 24.22.1, `npm run check:sqlite-template -- ts` compila el backend generado SQLite con Auth y usa el Prettier del proyecto. Los controles negativos previos detectaron el tipo incorrecto de stream en bootstrap y el formato incorrecto en sqlite-files. Después de la última aserción pasaron 10/10 en TS y 10/10 en JS sin Auth. El flujo ordinario de CI añade una sola instalación en Ubuntu/24 ante cambios relevantes. El diagnóstico focalizado pasó en Windows y macOS con Node 24/26 y comprobó la instalación, la limpieza SQLite y los subprocesos sin shell. Su infraestructura temporal se retiró en el cierre.
 
 **CI-07 — alcance de la prueba y bloqueo de producción.** Un mismo subproceso abre, escribe, cierra, reabre y comprueba el dato. El padre verifica tamaño y permisos POSIX y exige la eliminación efectiva tras la salida. Esto estabiliza el ciclo de vida de la fixture. En el servidor Linux se observaron dos descriptores retenidos tras cerrar dos clientes y seis después de seis lecturas Auth. Reutilizar el cliente bajo contención produjo SQLITE_BUSY al confirmar. El cierre determinista y la integridad transaccional bajo contención siguen siendo condiciones de cierre de T-014a-ui.
 
-**Alternativas SQLite en evaluación, sin cambio aprobado.**
+**Alternativas SQLite evaluadas antes de D-120.**
 
 | Alternativa | Evidencia y compatibilidad | Coste y criterio de decisión |
 | --- | --- | --- |
@@ -697,7 +703,7 @@ Las cinco combinaciones llevan API Docs, con Docker e i18n desactivados en la ge
 
 **Impacto y aceptación de una alternativa.** Cambiar el driver local afecta a database-sqlite (sqlite-files, client, migrate), auth-sqlite (activation-write y adaptadores que usan transacciones), manifiestos, generador, derivados JS y pruebas. Mantener el acceso remoto libsql/http/https exigiría conservar su adaptador o aprobar un cambio de contrato. Drizzle Kit 0.31.11 genera SQL con dialecto sqlite independientemente del runtime. Antes de adoptar otro migrador, aplicar el historial existente sobre una copia poblada y verificar journal de Drizzle, filas, índices, triggers append-only y reaplicación sin cambios. Con y sin Auth: apertura, uso de sentencias y cierre en el mismo proceso sin depender de GC ni demoras, borrado inmediato en Windows y recuento de descriptores en Linux. Con dos conexiones: contención en BEGIN IMMEDIATE, COMMIT fallido, rollback y escritura posterior desde otra conexión. Solo reintentar antes del callback. Probar que mutación y auditoría confirman o revierten juntas. Validar Node 24/26 en Linux, macOS, Windows y la imagen Docker antes de acreditar un reemplazo. El diagnóstico de CI y la selección del driver permanecen independientes.
 
-**D-120 — sustitución implementada.** Las plantillas TS y sus derivados JS usan better-sqlite3 13.2.0. Auth usa conexiones privadas de escritura con BEGIN IMMEDIATE y reintentos limitados al inicio. CI-07 vuelve a exigir reapertura y limpieza en el mismo proceso. Linux Node 24.22.1: 173 pruebas por lenguaje con Auth, 59 sin Auth, cero descriptores del archivo tras 10/100/1000 lecturas y rollback tras COMMIT bloqueado. Una base libSQL poblada pasó de seis a once migraciones y conservó historial, datos y triggers al reaplicar. Migrador compilado validado en Docker Node 24 como usuario node. Pendientes Windows/macOS Node 24/26 y Docker Node 26. Bloque 05 y T-014a-ui abiertos.
+**D-120 — sustitución implementada.** Las plantillas TS y sus derivados JS usan better-sqlite3 13.2.0. Auth usa conexiones privadas de escritura con BEGIN IMMEDIATE y reintentos limitados al inicio. CI-07 vuelve a exigir reapertura y limpieza en el mismo proceso. Linux Node 24.22.1: 173 pruebas por lenguaje con Auth, 59 sin Auth, cero descriptores del archivo tras 10/100/1000 lecturas y rollback tras COMMIT bloqueado. Una base libSQL poblada pasó de seis a once migraciones y conservó historial, datos y triggers al reaplicar. Las imágenes finales con Node 24 y 26 verificaron el addon, las migraciones y la persistencia como usuario no privilegiado. La corrección de instalación se acreditó en Linux con y sin lockfile. La compilación manual de un addon alternativo se verificó en Linux con Node 24.
 
 **02-F.1 — BUG-01.** Setup bloquea redes divergentes y rangos ocupados antes de aprovisionar PostgreSQL; el diagnóstico de `up` clasifica errores conocidos sin publicar su salida cruda. Una reserva atribuible al mismo proyecto puede reanudarse con las credenciales existentes si la instancia dedicada sigue sin aprovisionar. Se conserva la validación de roles, migraciones y bootstrap. La precedencia entre variables exportadas y `.env` se reprodujo de forma aislada; se desconoce qué variables estaban exportadas durante la aceptación original.
 
@@ -717,7 +723,7 @@ Las cinco combinaciones llevan API Docs, con Docker e i18n desactivados en la ge
 
 **Protección HTTP general.** Incluida en `docs/deployment.md` para todo backend, con ejemplo Nginx y criterios para gateways y WAF conforme a D-116. Los límites efectivos, el proxy y la protección contra DDoS dependen de la infraestructura del operador.
 
-**Validación pendiente en el bloque 06.** Recorrer desde cero el procedimiento manual en host y Docker siguiendo solo las guías, incluido el aprovisionamiento, la activación, el HTTPS manual y la recuperación. Verificar en una infraestructura de prueba la configuración de límites de ejemplo y el tratamiento de cabeceras. La evidencia previa de Docker HTTPS en Linux corresponde a setup, no al procedimiento manual completo. El Compose distribuido no publica PostgreSQL, por lo que el recorrido híbrido con ese contenedor y la aplicación en el host queda sin acreditar.
+**Límites de despliegue del bloque 06.** La aceptación de setup con HTTPS en Linux no certifica todos los recorridos manuales ni la configuración perimetral de un despliegue concreto. El Compose distribuido no publica PostgreSQL. La combinación de un contenedor PostgreSQL de ese Compose y la aplicación en el host queda sin acreditar.
 
 **Aprobación:** Arquitectura, diseño, modalidades, rutas y herramientas de pruebas aprobados en D-090, D-112 y D-113.
 **Dependencias:** T-014a, T-017a-ui y T-029.
@@ -783,15 +789,15 @@ Las cinco combinaciones llevan API Docs, con Docker e i18n desactivados en la ge
 
 **Corrección de red de ⑧-B2.** El primer recorrido A del responsable falló al iniciar Compose. Docker rechazaba la IP fija de Nginx en una red con subred automática. La fixture reserva ahora un /28 privado explícito, reintenta de forma acotada ante solapamientos y usa la misma IP fija, fuera del rango dinámico, para Nginx y `AUTH_TRUSTED_PROXIES`. Pasó la regresión focalizada. Compose efectivo, dos reservas concurrentes y la creación aislada en Docker con la IP fija se comprobaron sin arrancar los servicios. El recorrido integral corregido sigue sin ejecutarse y A permanece sin acreditar.
 
-**Aceptación manual de las topologías de prueba de ⑧-B2.** El responsable ejecutó `npm run verify:auth-ui -- A` y `npm run verify:auth-ui -- B` con `BRIXA_CHROMIUM` apuntando al binario directo de Chromium. Ambas devolvieron `PASS Auth UI` con la validación TLS activa. Acredita las topologías temporales descritas arriba. El responsable confirmó un nuevo PASS de ambas variantes tras los ajustes de permisos, diagnóstico y limpieza, con validación TLS activa. La configuración TLS distribuida y los despliegues públicos quedan fuera de esta evidencia. T-014a-ui continúa abierta.
+**Aceptación manual de las topologías de prueba de ⑧-B2.** El responsable ejecutó `npm run verify:auth-ui -- A` y `npm run verify:auth-ui -- B` con `BRIXA_CHROMIUM` apuntando al binario directo de Chromium. Ambas devolvieron `PASS Auth UI` con la validación TLS activa. Acredita las topologías temporales descritas arriba. El responsable confirmó un nuevo PASS de ambas variantes tras los ajustes de permisos, diagnóstico y limpieza, con validación TLS activa. La configuración TLS distribuida y los despliegues públicos quedan fuera de esta evidencia de ⑧-B2.
 
-**Incremento ⑧-B3.2 — DX y HTTPS local optativo (D-114).** Los proyectos fullstack con Auth y Docker generan `compose.tls.yaml` y `frontend/nginx.tls.conf`. El README explica certificados externos, permisos de la clave, arranque, migraciones incluidas, bootstrap, alta administrativa y activación. También distingue el recorrido local sin Docker y las responsabilidades del despliegue público. El PASS de A y B anterior corresponde a las topologías del arnés. T-014a-ui continúa abierta.
+**Incremento ⑧-B3.2 — DX y HTTPS local optativo (D-114).** Los proyectos fullstack con Auth y Docker generan `compose.tls.yaml` y `frontend/nginx.tls.conf`. El README explica certificados externos, permisos de la clave, arranque, migraciones incluidas, bootstrap, alta administrativa y activación. También distingue el recorrido local sin Docker y las responsabilidades del despliegue público. El PASS de A y B anterior corresponde a las topologías del arnés.
 
 **Validación del override distribuido D-114.** A usa los archivos generados `compose.yaml`, `compose.tls.yaml` y `frontend/nginx.tls.conf` con su contenido intacto. Compose gestiona y limpia la red del proyecto, con reintentos acotados ante solapamientos. La fixture conserva la CA, el relay TCP y el puerto efímero, el bootstrap, el diagnóstico y los controles existentes. Prepara la clave `0400` para el UID 101 con un proceso efímero no privilegiado de la imagen generada. Los mínimos de Docker Engine 28.0.0 y Compose 2.24.4 solo se comprueban en A. La regresión preserva los archivos y comprueba el reintento. Un sondeo aislado confirmó la configuración efectiva de Compose, la clave del UID 101, HTTPS con validación activa y el healthcheck interno. El recorrido integral posterior a D-114 se confirmó en ⑧-B4.
 
 **Incremento ⑧-B4 — Acreditación exacta de Auth UI.** El responsable confirmó los PASS de `npm run verify:auth-ui -- A` y `npm run verify:auth-ui -- B` ejecutados con el binario directo de Chromium mediante `BRIXA_CHROMIUM` y validación TLS activa. A usó TypeScript, PostgreSQL, Docker, API Docs, i18n, Auth por cookies y modo privado, con HTTPS local de Nginx a través de los archivos distribuidos de D-114 intactos. B usó JavaScript, SQLite, Auth por cookies y modo público, sin Docker, API Docs ni i18n, con HTTPS local a través del proxy de la fixture. El CLI aplica el modo efectivo en ambos avisos y conserva experimental cualquier otra combinación Auth UI. Las cinco entradas de T-014a conservan su acreditación de servidor. Compose base HTTP, despliegues públicos y remapeo de UID quedan fuera de la evidencia.
 
-**Diferencia de pruebas del ajuste D-114 (320 → 319).** En `scripts/verify-auth-ui.test.js`, «adapta solo la fixture de Nginx y conserva CSP, SPA y upstream» y «reserva una subred explícita, reintenta solapamientos y separa la IP de Nginx» dieron paso a una regresión que ejecuta la orquestación de A con Docker simulado. Esta verifica la integridad de los archivos, el reintento, la IP fuera del rango dinámico, la preparación de la clave y la limpieza. Se retiraron las aserciones sobre la reescritura de archivos y la red externa. Las comprobaciones del generador sobre el override y los flujos reales HTTPS, CSP, SPA y proxy de A conservan la cobertura relevante. T-014a-ui continúa abierta.
+**Diferencia de pruebas del ajuste D-114 (320 → 319).** En `scripts/verify-auth-ui.test.js`, «adapta solo la fixture de Nginx y conserva CSP, SPA y upstream» y «reserva una subred explícita, reintenta solapamientos y separa la IP de Nginx» dieron paso a una regresión que ejecuta la orquestación de A con Docker simulado. Esta verifica la integridad de los archivos, el reintento, la IP fuera del rango dinámico, la preparación de la clave y la limpieza. Se retiraron las aserciones sobre la reescritura de archivos y la red externa. Las comprobaciones del generador sobre el override y los flujos reales HTTPS, CSP, SPA y proxy de A conservan la cobertura relevante.
 
 **Incremento I-01 — Compatibilidad HTTP en la aceptación manual.** El responsable verificó la variante A privada (fullstack TypeScript, PostgreSQL, Docker con TLS de D-114, Auth por cookies, i18n y API Docs). En Firefox 157, la combinación de `mode: 'same-origin'` y la política global `no-referrer` hizo que el POST de login enviara `Origin: null` y recibiera 403. Al indicar `referrerPolicy: 'same-origin'` en Fetch, el cuerpo vacío recibió 400 y el login válido devolvió 204 con sesión disponible al recargar. Chromium funcionó tras importar manualmente la CA local de mkcert.
 
@@ -869,7 +875,7 @@ Se generaron y validaron cuatro muestras aisladas sin instalar dependencias: ful
 
 ### T-014b1 — Motor RBAC, API administrativa y auditoría mínima
 
-**Estado:** BLOQUEADA (por T-014a, T-014-0, T-018; T-023 completada)
+**Estado:** PENDIENTE. Siguiente tarea tras T-014a-ui, sujeta a la integración de su cierre.
 **Aprobación:** Aprobado (alcance).
 **Dependencias:** T-014a, T-014-0, T-018 y T-023.
 

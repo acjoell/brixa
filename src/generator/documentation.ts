@@ -612,12 +612,7 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
             (db || auth || apiDocs
               ? "Copia el .env.example raíz a un .env privado sin sobrescribir uno existente. Restringe su acceso al propietario (0600 en sistemas POSIX o ACL equivalente). Edita el archivo en privado y conserva los secretos fuera del repositorio. "
               : "Usa los valores suministrados en compose.yaml. ") +
-            "Las imágenes instalan sus dependencias durante el build. " +
-            (!auth && db
-              ? "Antes de construir debe existir " +
-                code(backend + "drizzle/") +
-                " con las migraciones. Si aún no las tienes, genéralas desde el backend con las dependencias instaladas. "
-              : "") +
+            "El build instala las dependencias dentro de las imágenes. La preparación mediante Docker no las instala en el host. Instálalas localmente si el editor las necesita para el autocompletado o si vas a ejecutar comprobaciones estáticas, pruebas o generar migraciones. " +
             (auth ? "En Compose configura la clave HMAC en el .env raíz. " : "") +
             (postgres
               ? "Completa POSTGRES_USER y POSTGRES_DB si no usas postgres y app. Genera tres secretos independientes para la cuenta administrativa y los dos roles. El único .env raíz protege " +
@@ -640,7 +635,24 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
               ? "Sigue primero [HTTPS local](#https-local-con-compose) y luego [operaciones con Compose](#operaciones-con-compose). No uses el override hasta completar sus requisitos."
               : auth
                 ? "Antes de publicar el backend, prepara un terminador HTTPS externo y restringe el acceso directo al servicio."
-                : "")
+                : "") +
+            (!auth && db
+              ? "\n\n#### Primera generación de migraciones\n\n" +
+                "Antes de construir la imagen define tus tablas en " +
+                code(backend + "src/db/schema." + language) +
+                ". Desde la raíz, instala las dependencias del backend en el host y genera el SQL de " +
+                code(backend + "drizzle/") +
+                ":\n\n" +
+                shell(
+                  ...(full ? ["cd backend"] : []),
+                  "npm install",
+                  "npm run db:generate",
+                  ...(full ? ["cd .."] : []),
+                ) +
+                "\n\nRevisa el SQL generado. Para reanudar la preparación asistida, ejecuta " +
+                code("npm run setup") +
+                " desde la raíz. Para la preparación manual sigue [operaciones con Compose](#operaciones-con-compose), que incluye la aplicación del SQL antes del arranque."
+              : "")
         : "",
       tls
         ? "## HTTPS local con Compose\n\n" +
@@ -651,23 +663,66 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
             code("TLS_KEY_PATH") +
             ". El certificado debe cubrir el nombre del origen en su SAN. Monta la cadena con el certificado del sitio primero. " +
             "Usa una clave 0400 legible por la identidad efectiva de Nginx o, en Linux, una ACL limitada a una entrada nominal de solo lectura, sin permisos para grupo ni otros (setup la comprueba con getfacl). El certificado público también debe ser legible por ese UID. " +
-            "Con Docker rootless, userns-remap o Docker Desktop, verifica la identidad efectiva y su mapeo al host. La asistencia no está acreditada en esas configuraciones. Gestiona tú los permisos y la confianza de la CA en el navegador. " +
-            "Si setup deja HTTPS pendiente por el acceso al par, corrige los permisos de los archivos en las rutas configuradas desde otra terminal y selecciona **Volver a comprobar**. " +
-            "Puedes aplazar el ajuste y retomar con " +
+            "\n\n### Resolver permisos de la clave TLS en Linux\n\n" +
+            "#### 1. Localizar TLS_KEY_PATH\n\n" +
+            "Desde otra terminal en la raíz del proyecto, abre el .env con un editor y localiza solo el valor de " +
+            code("TLS_KEY_PATH") +
+            ". Copia la ruta absoluta sin mostrar el contenido de la clave ni volcar el .env. Pega la ruta sin las comillas del .env cuando Bash te la pida.\n\n" +
+            shell('read -r -p "Ruta absoluta de la clave TLS: " TLS_KEY_PATH') +
+            "\n\n#### 2. Identificar la imagen frontend\n\n" +
+            "Lista las imágenes locales e identifica la del frontend de tu proyecto. Su nombre suele ser el del proyecto seguido de " +
+            code("-frontend") +
+            ". Si la encuentras, introduce su etiqueta o ID y **continúa directamente al paso 3**.\n\n" +
+            shell(
+              'docker image ls --format "{{.Repository}}:{{.Tag}} {{.ID}}"',
+              'read -r -p "Etiqueta o ID de la imagen frontend: " IMAGEN_FRONTEND',
+            ) +
+            "\n\n**Alternativa si ya existe un contenedor frontend y no has identificado su imagen.** Localiza el contenedor de tu proyecto, introduce su nombre o ID y continúa al paso 3.\n\n" +
+            shell(
+              "docker ps -a --filter label=com.docker.compose.service=frontend",
+              'read -r -p "Nombre o ID del contenedor frontend: " CONTENEDOR_FRONTEND',
+              `IMAGEN_FRONTEND=$(docker inspect --format '{{.Image}}' "$CONTENEDOR_FRONTEND")`,
+            ) +
+            "\n\n**Alternativa si todavía no existe la imagen.** Construye solo el frontend y continúa al paso 3 cuando termine el build. Estas órdenes funcionan sin interpolar " +
+            code("DATABASE_URL") +
+            " con Compose.\n\n" +
+            shell(
+              "docker build -t brixa-frontend-tls-local ./frontend",
+              "IMAGEN_FRONTEND='brixa-frontend-tls-local'",
+            ) +
+            "\n\n#### 3. Obtener el UID efectivo y consultar los permisos\n\n" +
+            shell(
+              'UID_NGINX=$(docker run --rm --network none --entrypoint id "$IMAGEN_FRONTEND" -u)',
+              'printf "UID del contenedor: %s\\n" "$UID_NGINX"',
+              'getfacl -n -- "$TLS_KEY_PATH"',
+            ) +
+            "\n\nEl UID 101 es solo un ejemplo. El nombre asociado al mismo UID puede ser distinto en el host y en el contenedor.\n\n" +
+            "#### 4. Aplicar la ACL si hace falta y comprobarla\n\n" +
+            "Si la clave en modo 0400 ya es legible por Nginx, pasa al paso 5. En Docker Linux local sin remapeo, si la clave está en modo 0400, carece de ACL adicionales y necesita otro lector, verifica que el comando anterior devolvió un UID numérico distinto de 0 antes de ejecutar estas órdenes. Si hay entradas adicionales, revísalas antes de continuar. La ACL admitida concede lectura al propietario y a un único usuario nominal, con máscara de lectura y sin acceso para el grupo ni otros.\n\n" +
+            shell(
+              'setfacl -m "u:${UID_NGINX}:r--,g::---,m::r--,o::---" -- "$TLS_KEY_PATH"',
+              'getfacl -n -- "$TLS_KEY_PATH"',
+            ) +
+            "\n\nComprueba también que el certificado público sea legible.\n\n" +
+            "#### 5. Reanudar setup\n\n" +
+            "Selecciona **Volver a comprobar** para repetir la validación con Nginx. Puedes aplazar el ajuste y retomar con " +
             code("npm run setup") +
             " usando los mismos certificados. Si necesitas editar las rutas del .env, aplaza primero.\n\n" +
+            "### Casos especiales de permisos TLS\n\n" +
+            "Con Docker rootless, userns-remap o Docker Desktop, no uses directamente el UID obtenido para modificar una ACL del host. Verifica la identidad efectiva y su mapeo al host. La asistencia no está acreditada en esas configuraciones. Gestiona tú los permisos y la confianza de la CA en el navegador.\n\n" +
+            "### Preparar certificados manualmente\n\n" +
             "Para verificar una cadena con setup, indica " +
             code("TLS_CA_PATH") +
             " fuera del proyecto. Setup puede emitir con mkcert si ya dispone de una CA local. Para la alternativa manual, elige los archivos de destino en un directorio privado externo y el mismo nombre que usarás en el origen. Por ejemplo, desde ese directorio y con tu CA existente seleccionada:\n\n" +
             shell("mkcert -cert-file tls.crt -key-file tls.key localhost") +
             "\n\nAplica los permisos anteriores a la clave. Instala la confianza de la CA en tu navegador según las políticas del equipo. Setup no instala confianza. Si las tres rutas ya están configuradas, reanuda con setup: reutiliza los certificados y repite las comprobaciones. " +
-            "Configura " +
+            "\n\n### Configurar el origen HTTPS\n\nConfigura " +
             code("AUTH_PUBLIC_ORIGIN=https://localhost:8443") +
             " sin barra final y ajusta el origen si cambias " +
             code("TLS_PORT") +
             ". El override deriva la URL de activación, publica HTTPS en loopback y usa " +
             code("TLS_NGINX_IP") +
-            " como proxy confiable. Si la red se solapa, ajusta juntos " +
+            " como proxy confiable.\n\n### Resolver conflictos de red\n\nSi la red se solapa, ajusta juntos " +
             code("TLS_SUBNET") +
             ", " +
             code("TLS_DYNAMIC_RANGE") +
