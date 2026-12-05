@@ -1,22 +1,45 @@
 <p align="center">
-  <img src="docs/assets/logo.png" alt="Logo de Brixa" width="120">
+  <img src="docs/assets/logo.png" alt="Logo de Brixa, tres capas violetas" width="104">
 </p>
 
 <h1 align="center">Brixa</h1>
 
+<h3 align="center">Build what matters.</h3>
+
+<h4 align="center">Una base sólida para tu próximo proyecto web.</h4>
+
 <p align="center">
-  Genera la base de tu aplicación web con React, Vite, Node.js y Express.
+  Genera aplicaciones adaptadas a tus necesidades, con una arquitectura modular,
+  configuración segura y las herramientas necesarias para concentrarte en la lógica de tu negocio.
 </p>
 
-Brixa es un CLI interactivo para empezar un frontend, una API o una aplicación completa en JavaScript o TypeScript. Elige las capacidades que necesitas, revisa el resumen y recibe un proyecto que puedes editar, ejecutar y desplegar de forma independiente. El asistente opcional del proyecto prepara el entorno según la configuración elegida.
+<p align="center">
+  <a href="https://github.com/acjoell/brixa/actions/workflows/ci.yml"><img src="https://github.com/acjoell/brixa/actions/workflows/ci.yml/badge.svg?branch=main" alt="Estado del workflow CI en main"></a>
+  <a href="package.json"><img src="https://img.shields.io/badge/Node.js-24%20%2F%2026-6945C6" alt="Node.js 24 y 26 verificados en CI"></a>
+  <a href="LICENSE.md"><img src="https://img.shields.io/badge/Licencia-AGPL--3.0-6945C6" alt="Licencia AGPL-3.0"></a>
+</p>
 
-![Demostración del CLI de Brixa generando un proyecto con TypeScript y SQLite](docs/assets/demo.gif)
+<p align="center">
+  <a href="#inicio-rápido">Inicio rápido</a> ·
+  <a href="#características">Características</a> ·
+  <a href="#seguridad-y-arquitectura">Arquitectura</a> ·
+  <a href="#documentación-y-contribuciones">Documentación</a> ·
+  <a href="#roadmap">Roadmap</a>
+</p>
 
-*Demostración de una versión anterior del CLI. Sirve como referencia del flujo de generación.*
+## ¿Por qué Brixa?
+
+Dedica tu tiempo a construir tu producto en vez de resolver una y otra vez los mismos problemas de infraestructura.
+
+| Modular                                                                       | Seguridad                                                                                                                                                      |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Elige las capacidades que necesita tu proyecto.                               | Empieza con controles incorporados y una configuración validada.                                                                                               |
+| **Experiencia de desarrollo**                                                 | **Tu código**                                                                                                                                                  |
+| Genera y prepara el proyecto con asistentes y guías adaptadas a tus opciones. | Personaliza, ejecuta y despliega tu proyecto de forma independiente. Elige su licencia según las [condiciones del código generado](GENERATED_CODE_LICENSE.md). |
 
 ## Inicio rápido
 
-Desde este repositorio, con Git, npm y Node.js 24 o 26 en adelante:
+Necesitas Git, npm y Node.js **24.x o 26.0.0 en adelante**, según `engines` en [package.json](package.json). CI verifica Node.js **24 y 26**.
 
 ```bash
 git clone https://github.com/acjoell/brixa.git
@@ -26,59 +49,120 @@ npm run build
 node dist/cli.js
 ```
 
-Para probar un recorrido sencillo, elige **Frontend** e indica `./mi-app` cuando el CLI pregunte por el directorio de destino. Después, desde el repositorio:
+![CLI de Brixa generando my-app con JavaScript, SQLite y autenticación](docs/assets/demo.gif)
+
+_La demo genera una aplicación Fullstack con JavaScript, SQLite, Auth y una landing pública con aplicación protegida._
+
+Para empezar con un solo proceso, elige **Frontend** y usa `./my-app` como destino. Desde el repositorio, entra al proyecto generado y abre la URL que indique Vite:
 
 ```bash
-cd mi-app
+cd my-app
 npm run setup
 npm run dev
 ```
 
-Abre la URL que muestra Vite. Para una aplicación completa, sigue el README generado para iniciar frontend y backend o usar Compose. En desarrollo, Vite reenvía `/api` al backend.
+Para **Fullstack**, sigue el README generado. Sin Docker, arranca el backend y el frontend desde sus respectivas carpetas. Vite reenvía `/api` al backend en desarrollo. Con Docker, usa el recorrido de Compose indicado para tu composición.
 
-Esta guía describe el código actual del repositorio. La versión histórica `0.1.0` no incluye Auth.
+> Esta guía corresponde al código actual de `main`, que incluye Auth. La versión histórica **0.1.0** se publicó sin Auth.
 
-## Qué puedes generar
+## Construye a tu manera
 
-| Capacidad | Qué incluye |
-|---|---|
-| Frontend | React, Vite y Tailwind CSS v4, con temas Sistema, Claro y Oscuro. |
-| Backend | Express, `/health`, configuración validada con Zod, errores uniformes y pruebas con Vitest. |
-| Aplicación completa | Frontend y backend en carpetas independientes, con proxy `/api` en desarrollo. |
-| Persistencia opcional | Drizzle ORM y Drizzle Kit, generación y aplicación de migraciones. SQLite local en archivo con `better-sqlite3` o PostgreSQL con credenciales separadas para aprovisionamiento, migraciones (`table_owner`) y ejecución (`app_exec`). |
-| Auth opcional | Para backends y aplicaciones completas con persistencia. Incluye bootstrap del administrador, alta administrada, activación y gestión de sesiones. |
-| Docker opcional | Dockerfiles y Compose para backend o aplicación completa. El frontend de Compose se sirve con Nginx y el backend queda en la red interna. |
-| OpenAPI opcional | Swagger UI desactivada por defecto. Cuando se habilita con Auth, exige la sesión del administrador inicial. |
-| Internacionalización opcional | Inglés y español en el frontend, selector accesible, persistencia de la preferencia y comprobación de coherencia con `check:i18n`. |
+| Frontend                            | Backend                         | Fullstack                                                                     |
+| ----------------------------------- | ------------------------------- | ----------------------------------------------------------------------------- |
+| React y Vite para una interfaz web. | Node.js y Express para una API. | Frontend y backend en carpetas independientes, con integración en desarrollo. |
 
-Cada proyecto incluye un README y una guía de desarrollo. Si hay backend se añade una guía de despliegue. Si se selecciona Auth, se añade su propia guía. Las instrucciones incluyen el recorrido manual y se adaptan a la composición.
+Elige JavaScript o TypeScript y añade las capacidades compatibles con la modalidad que necesitas.
 
-### Autenticación
+## Características
 
-Una aplicación completa usa cookies y permite elegir entre **aplicación privada** y **landing pública con aplicación protegida**. Ambas incorporan inicio de sesión, activación y un área autenticada. El backend independiente permite elegir cookies o Bearer. La landing pública conserva el alta por invitación de un administrador.
+| Base del proyecto                                                                                                                                                             | Capacidades opcionales                                                                                                                                              |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Arquitectura modular.** Plantillas base con módulos que se incorporan según la composición.                                                                                 | **Persistencia.** Drizzle ORM y Drizzle Kit para migraciones con SQLite local en archivo mediante `better-sqlite3` o PostgreSQL. Disponible en Backend y Fullstack. |
+| **Configuración validada.** Zod valida el entorno del backend, que incluye `/health` y respuestas de error uniformes.                                                         | **Autenticación.** Disponible en Backend y Fullstack con persistencia. Incluye administrador inicial, alta por invitación, activación y gestión de sesiones.        |
+| **Interfaz y calidad.** React, Tailwind CSS v4 y temas Sistema, Claro y Oscuro. Las plantillas incluyen herramientas de desarrollo y el backend incorpora pruebas con Vitest. | **Docker y HTTPS local.** Dockerfiles y Compose para Backend y Fullstack. En Fullstack, Nginx sirve el frontend y el backend queda en la red interna.               |
+| **Internacionalización.** Inglés y español como opción en Frontend y Fullstack, con selector accesible, preferencia persistente y `check:i18n`.                               | **OpenAPI.** Opción para Backend y Fullstack. Swagger UI está desactivada por defecto y, si se habilita con Auth, exige la sesión del administrador inicial.        |
 
-Las sesiones son opacas y revocables. El servidor conserva un resumen del token y verifica expiración y autorización. El frontend no guarda credenciales en almacenamiento JavaScript. La configuración incluye Argon2id, controles de abuso específicos de Auth, auditoría de operaciones sensibles y protección CSRF para cookies. El despliegue público debe configurar HTTPS, origen y proxies confiables según la guía generada.
+Con Auth, Fullstack permite elegir **aplicación privada** o **landing pública con aplicación protegida**. Ambas incluyen inicio de sesión, activación y un área autenticada. El alta sigue siendo por invitación del administrador.
 
-### Preparación asistida
+## De cero a un entorno funcional
 
-`npm run setup` se ejecuta desde la raíz del proyecto generado. Según la composición, prepara el entorno, instala las dependencias que corresponden, ejecuta las migraciones disponibles y guía el alta del administrador inicial. En el recorrido Docker sobre Linux puede aprovisionar una instancia PostgreSQL dedicada nueva y completar la preparación con Compose. El aprovisionamiento de PostgreSQL externo queda a cargo del operador.
+Desde la raíz del proyecto generado, `npm run setup` prepara el entorno, instala las dependencias, ejecuta las migraciones disponibles y guía el alta del administrador inicial según la composición. El asistente es opcional. El README generado incluye el procedimiento manual y, si queda un paso pendiente, el asistente indica cómo retomarlo.
 
-En Docker, las dependencias se instalan dentro de la imagen. Instálalas también en el host si las necesitas para el editor, las pruebas o para generar las primeras migraciones de un esquema nuevo. Si un paso queda pendiente, setup indica cómo retomarlo.
+![Asistente de Brixa instalando dependencias, aplicando migraciones SQLite y creando el administrador inicial](docs/assets/setup.gif)
 
-Una aplicación completa con Auth en Docker requiere HTTPS. Setup puede reutilizar certificados o emitirlos con mkcert y una CA local existente. El operador prepara el acceso de Nginx a la clave e instala la confianza de la CA. La asistencia Docker interactiva se ha comprobado en Linux con daemon local. En macOS y Windows se mantiene el procedimiento manual. Rootless, userns-remap y Docker Desktop requieren comprobar por separado permisos y mapeo de identidades. El HTTPS local sirve para desarrollo. La guía de despliegue explica los requisitos adicionales del entorno público.
+<details>
+<summary>Ver preparación avanzada con Docker y HTTPS</summary>
 
-## Verificación y compatibilidad
+![Asistente de Brixa aprovisionando PostgreSQL en Docker y verificando la salud de la aplicación por HTTPS](docs/assets/setup-docker.gif)
 
-El CLI avisa cuando una combinación es experimental. Las verificaciones del generador y las acreditaciones de Auth cubren recorridos concretos. La matriz base comprueba instalación, auditoría, calidad y funcionamiento de los proyectos según sus capacidades. En la CI, el alcance portable se ejecuta en Ubuntu, macOS y Windows con Node 24 y 26. Full Scope se lanza bajo demanda en Linux e incluye Docker y PostgreSQL.
+- **Dependencias.** Docker las instala dentro de las imágenes. Instálalas también en el host si las necesitas para el editor, las pruebas o para generar las primeras migraciones de un esquema nuevo.
+- **PostgreSQL.** El asistente puede aprovisionar una instancia local dedicada y nueva. El aprovisionamiento de una instancia externa queda a cargo del operador.
+- **HTTPS local.** Es obligatorio para Fullstack con Auth y Docker. El asistente admite certificados existentes o puede emitirlos con `mkcert` y una CA local existente. El operador prepara el acceso de Nginx a la clave y configura la confianza de la CA.
+- **Entornos.** La preparación interactiva con Docker se acreditó en Linux con daemon local. En macOS y Windows se mantiene el procedimiento manual. Rootless, `userns-remap` y Docker Desktop requieren comprobar por separado los permisos y el mapeo de identidades.
+- **Despliegue público.** El HTTPS local sirve para desarrollo. La guía de despliegue generada cubre los requisitos de HTTPS, origen y proxies confiables para ese entorno.
 
-| Auth UI acreditada | Recorrido |
-|---|---|
-| A | Fullstack TS, PostgreSQL, Auth por cookies, aplicación privada, Docker, HTTPS local con Nginx, API Docs e i18n. |
-| B | Fullstack JS, SQLite, Auth por cookies y landing pública, sin Docker. El arnés proporciona un proxy HTTPS local. |
+</details>
 
-Los recorridos de Auth backend tienen su propia selección. Consulta las [variantes declaradas por el CLI](src/verified-variants.ts) y el [alcance de acreditación](.agents/rules/DECISIONS.md#d-053--combinaciones-no-verificadas-marcadas-como-experimentales). El último CI integral aprobado del cierre fue el #57 sobre `c1e6e59`. La ejecución remota del commit de cierre queda pendiente para la integración.
+_Las esperas prolongadas se han abreviado. Los tiempos mostrados por Brixa corresponden a la ejecución original._
 
-## Desarrollo de Brixa
+## Mira lo que genera Brixa
+
+Las capturas muestran el frontend de una composición Fullstack con Auth, landing pública e internacionalización. La activación aparece en inglés para mostrar el cambio de idioma.
+
+|                                          Landing clara                                           |                                             Landing oscura                                              |
+| :----------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------: |
+|     ![Landing pública en español con tema claro](docs/assets/screenshots/landing-light.webp)     |        ![Landing pública en español con tema oscuro](docs/assets/screenshots/landing-dark.webp)         |
+|                                       **Inicio de sesión**                                       |                                        **Activación de cuenta**                                         |
+| ![Formulario de inicio de sesión en español con tema oscuro](docs/assets/screenshots/login.webp) | ![Formulario de activación de cuenta en inglés con tema claro](docs/assets/screenshots/activation.webp) |
+
+## Stack tecnológico
+
+- **Interfaz** · React · Vite · Tailwind CSS
+- **Servidor y lenguajes** · Node.js · Express · TypeScript · JavaScript
+- **Datos** · Drizzle ORM · PostgreSQL · SQLite
+- **Entorno y pruebas** · Docker · Vitest
+
+## Seguridad y arquitectura
+
+- **Sesiones y credenciales.** Auth emite sesiones opacas y revocables. El servidor almacena un resumen del token y comprueba la vigencia y la autorización en cada petición autenticada. Las contraseñas se procesan con Argon2id.
+- **Transporte.** Fullstack usa cookies y el frontend mantiene las credenciales fuera del almacenamiento de JavaScript. El backend independiente ofrece cookies o Bearer. Los recorridos con cookies incluyen protección CSRF.
+- **Operaciones sensibles.** Auth incorpora auditoría y controles de abuso específicos en operaciones como inicio de sesión y activación.
+- **Persistencia.** PostgreSQL separa aprovisionamiento, migraciones (`table_owner`) y ejecución (`app_exec`). SQLite usa controles propios de una base en archivo, incluidos disparadores que protegen la auditoría frente a cambios y borrados. Su modelo de permisos es el del archivo.
+- **Operación.** El backend valida su configuración al arrancar. En un despliegue público, el operador configura HTTPS, origen y proxies confiables y gestiona los secretos según la guía generada.
+
+Consulta la [arquitectura del generador](.agents/rules/ARCHITECTURE.md) y los [criterios de diseño de seguridad](.agents/rules/SECURITY.md).
+
+## Calidad y compatibilidad
+
+|     Ubuntu      |      macOS      |            Windows             |
+| :-------------: | :-------------: | :----------------------------: |
+| Node.js 24 y 26 | Node.js 24 y 26 | Node.js 24 y 26 · grupos A y B |
+
+La [CI general](.github/workflows/ci.yml) ejecuta pruebas del generador, formato, lint, comprobación de tipos, compilación y verificación de sincronización TS/JS. Cuando se activa la verificación de proyectos generados, el alcance **portable** comprueba su instalación, calidad y funcionamiento y audita sus dependencias. **Full Scope** se ejecuta bajo demanda en Linux e incluye Docker y PostgreSQL. Hay arneses específicos para seguridad y autenticación, con un [workflow separado para los contratos de Auth](.github/workflows/verify-auth.yml).
+
+**Auth UI acreditada.** Ambas variantes son Fullstack y usan cookies.
+
+- **A** · TypeScript, PostgreSQL, aplicación privada, Docker, HTTPS local con Nginx, API Docs e i18n.
+- **B** · JavaScript, SQLite y landing pública con aplicación protegida. Docker, API Docs e i18n quedan desactivados. El arnés aporta un proxy HTTPS local.
+
+El CLI identifica como **experimentales** las combinaciones que carecen de acreditación. Auth de backend tiene sus propios recorridos. Consulta las [variantes verificadas](src/verified-variants.ts) y el [alcance de la acreditación](.agents/rules/DECISIONS.md#d-053--combinaciones-no-verificadas-marcadas-como-experimentales).
+
+## Roadmap
+
+- **Implementado** · Generador interactivo, Frontend, Backend y Fullstack, persistencia y migraciones, Docker y preparación asistida, Auth de backend y vistas de Auth.
+- **Planificado** · Motor RBAC con API administrativa y auditoría mínima, panel de roles y permisos, y multitenancy en PostgreSQL.
+
+Consulta el [roadmap](.agents/rules/ROADMAP.md) y el [seguimiento posterior al MVP](.agents/rules/TASKS_POST_MVP.md).
+
+## Documentación y contribuciones
+
+- **Diseño y evolución** · [Arquitectura](.agents/rules/ARCHITECTURE.md), [decisiones técnicas](.agents/rules/DECISIONS.md) y [roadmap](.agents/rules/ROADMAP.md).
+- **Contribuciones** · [Guía de contribución](CONTRIBUTING.md) y [canal privado para reportar vulnerabilidades](SECURITY.md).
+
+Cada proyecto generado incluye su propio README y una guía de desarrollo. Las composiciones con backend añaden una guía de despliegue y las que incorporan Auth incluyen su guía de autenticación.
+
+<details>
+<summary>Desarrollo y verificación de Brixa</summary>
 
 ```bash
 npm ci
@@ -90,20 +174,23 @@ npm run verify:sync
 npm run build
 ```
 
-- `npm run check:sqlite-template -- ts` comprueba una muestra SQLite con Auth. `npm run verify:generated:functional` ejecuta los recorridos funcionales y `npm run verify:generated:audit` comprueba las dependencias de los proyectos generados.
+- `npm run check:sqlite-template -- ts` comprueba una muestra SQLite con Auth.
+- `npm run verify:generated:functional` verifica los recorridos funcionales y `npm run verify:generated:audit` audita las dependencias de los proyectos generados. El alcance completo requiere Docker disponible para PostgreSQL y las variantes Docker.
 - `npm run verify:security` ejecuta el arnés de mutaciones de seguridad. `npm run verify:all` combina la verificación de proyectos generados y ese arnés.
-- `npm run verify:auth` comprueba los contratos de backend. `npm run verify:auth-ui -- A` y `npm run verify:auth-ui -- B` ejecutan los recorridos de navegador en Linux. Requieren Chromium disponible (o indicado en `BRIXA_CHROMIUM`), OpenSSL, Python 3 y `libnss3`. A requiere también Docker Compose.
+- `npm run verify:auth` comprueba los contratos de backend y requiere Docker para sus recorridos con PostgreSQL.
+- `npm run verify:auth-ui -- A` y `npm run verify:auth-ui -- B` ejecutan los recorridos de navegador en Linux. Requieren Chromium disponible (o indicado en `BRIXA_CHROMIUM`), OpenSSL, Python 3 y `libnss3`. La variante A requiere Docker Engine 28.0.0 o posterior y Docker Compose 2.24.4 o posterior para TLS.
 
-La implementación y la aceptación de las vistas Auth están completadas. El siguiente objetivo es el motor RBAC, su API administrativa y auditoría mínima (T-014b1), seguido del panel de administración y del trabajo de multitenancy en PostgreSQL. Estas capacidades están planificadas. Consulta el [roadmap](.agents/rules/ROADMAP.md) para seguir su estado.
-
-## Contribuir
-
-Lee [CONTRIBUTING.md](CONTRIBUTING.md). Para comunicar una vulnerabilidad, sigue el canal privado descrito en [SECURITY.md](SECURITY.md).
+</details>
 
 ## Licencia
 
-El código de Brixa (el CLI y las plantillas) se distribuye bajo la licencia [AGPL-3.0](LICENSE.md).
+- **CLI y plantillas** · [AGPL-3.0](LICENSE.md).
+- **Código generado** · Puede usarse, copiarse, modificarse, distribuirse y licenciarse para proyectos personales o comerciales bajo las condiciones de [GENERATED_CODE_LICENSE.md](GENERATED_CODE_LICENSE.md).
+- **Terceros** · Las plantillas de frontend derivan de `create-vite` (MIT). Consulta [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-**Código generado.** Los proyectos que genera Brixa son tuyos. Puedes usar, modificar, distribuir y licenciar libremente el código generado, incluso con fines comerciales y bajo la licencia que elijas. La AGPL-3.0 se aplica al código de Brixa, no al código que genera. Detalles en [GENERATED_CODE_LICENSE.md](GENERATED_CODE_LICENSE.md).
-
-**Terceros.** Las plantillas de frontend derivan de `create-vite` (MIT). Ver [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+<br><hr><br>
+<p align="center">
+  <img src="docs/assets/logo-transparent.png" alt="Logo de Brixa, tres capas violetas" width="44"><br>
+  <strong>Build what matters.</strong><br>
+  Construye tu producto. Brixa te ayuda con la base.
+</p>
