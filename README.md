@@ -188,7 +188,7 @@ npm run build
 - **Código generado** · Puede usarse, copiarse, modificarse, distribuirse y licenciarse para proyectos personales o comerciales bajo las condiciones de [GENERATED_CODE_LICENSE.md](GENERATED_CODE_LICENSE.md).
 - **Terceros** · Las plantillas de frontend derivan de `create-vite` (MIT). Consulta [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-<br><hr><br>
+<hr>
 <p align="center">
   <img src="docs/assets/logo-transparent.png" alt="Logo de Brixa, tres capas violetas" width="44"><br>
   <strong>Build what matters.</strong><br>
