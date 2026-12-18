@@ -67,7 +67,7 @@ Una tarea aprobada en alcance conserva detalles propuestos o pendientes de evide
 | T-014a | COMPLETADA (backend y generador; ①–⑤, CLI público y verificación final acreditados) | T-014-0 (diseño completado), T-017b (completada), T-018 y T-023 (derivador y verify:sync verificados antes de implementar Auth en ambas variantes; composición backend disponible vía D-069; D-080 a D-103 y D-107 consolidadas) |
 | T-029 | COMPLETADA | T-017a-ui y T-023 (completadas); D-112 |
 | T-014a-ui | COMPLETADA (2026-12-05) | T-014a, T-017a-ui y T-029 |
-| T-014b1 | PENDIENTE (siguiente tarea) | T-014a, T-014-0 (diseño completado), T-018, T-023 (composición backend disponible vía D-069; D-105 y D-106 consolidadas) |
+| T-014b1 | Diseño A–G aprobado, implementación PENDIENTE | T-014a, T-014-0 (diseño completado), T-018, T-023 (composición backend disponible vía D-069; D-105 y D-106 consolidadas) |
 | T-014b2 | BLOQUEADA | T-014b1, T-014a-ui |
 | T-014c | BLOQUEADA | T-014a, T-014-0 (diseño completado), T-018; decisiones de arquitectura RLS consolidadas en D-094 a D-097 y D-104 (comprobación de sintaxis Drizzle Kit pendiente en implementación) |
 | T-014d | BLOQUEADA | T-014b1, T-014c |
@@ -342,7 +342,7 @@ Notas:
 - **Contexto organizacional transaccional y pooling (D-095, B-8):** organización activa validada por petición contra la BD comprobando concesión vigente (D-080); contexto fijado mediante `set_config('app.current_organization_id', ?, true)` con `is_local = true` en transacciones Drizzle (`tx`); **todas las operaciones sobre tablas organizacionales (incluidos SELECT y GET) se ejecutan dentro de transacciones explícitas** (en autocommit el contexto local no permanece disponible); una organización por transacción; propagación estrictamente explícita de `tx` sin `AsyncLocalStorage`; denegación por defecto (cero filas); operaciones globales desacopladas de las de tenant; agregaciones multiorganización legítimas mediante consultas autorizadas independientes; compatibilidad nativa con pooling por transacción; limitación documentada: RLS no sustituye la prevención de inyección SQL.
 - **Políticas RLS, clasificación e integridad relacional (D-096):** clasificación explícita entre tablas globales y organizacionales; entidades organizacionales con `organization_id` obligatorio y `FORCE ROW LEVEL SECURITY`; políticas de lectura (`USING`) y escritura (`WITH CHECK`) restrictivas con `NULLIF(..., '')::uuid`; PK simples por defecto; FK compuestas con `organization_id` para aislar relaciones organizacionales; restricciones UNIQUE por organización; restricción de `TRUNCATE`, `COPY FROM`, vistas con `security_invoker = true` y `SECURITY DEFINER` acotado; extensibilidad modular sin desactivar RLS.
 - **Auditoría de dos ámbitos con integridad transaccional (D-097, D-105):** taxonomía en dos tablas *append-only*: `audit_log_system` (global: autenticación, seguridad, administración de plataforma e intentos de acceso indebido) y `audit_log_org` (organizacional con `organization_id` y RLS forzado); PostgreSQL con privilegios efectivos separados de ejecución y migración y `app_exec` sin UPDATE ni DELETE, incluso sin multitenancy; SQLite con auditoría obligatoria y garantías limitadas pendientes de especificación y verificación, sin equivalencia de privilegios; mutaciones de negocio y auditoría persistidas atómicamente en la misma transacción; persistencia de denegaciones y anomalías de seguridad fuera de transacciones revertidas; correlación obligatoria por `requestId`; en proyectos sin multitenancy opera únicamente el ámbito global; limitación documentada frente a superusuarios.
-- **Delegación administrativa y salvaguardas RBAC (D-106):** autorización explícita; principio de autoridad delegable (solo delegar lo que se posee dentro de la autoridad delegable); comprobación de permisos efectivos sin depender de nombres literales de roles; prohibición de automodificación directa de roles/permisos/concesiones; protección del último administrador efectivo mediante transacción con bloqueo pesimista (`SELECT FOR UPDATE`); gestión de concesiones administrada y prohibición de abandono voluntario de organizaciones (sin endpoints de auto-abandono).
+- **Delegación administrativa y salvaguardas RBAC (D-106):** T-014-0 vinculaba la delegación a los permisos poseídos. Para aplicación prevalecen D-123 y D-124 sobre posesión operativa, automodificación y último administrador. Se mantiene la gestión organizacional sin abandono voluntario.
 - **Aprovisionamiento administrado y activación segura de cuentas (D-107):** alta administrada con reutilización de identidades globales existentes y concesión directa de acceso; sin invitaciones obligatorias ni SMTP en el núcleo; cuentas nuevas en `pending_activation`; token criptográfico aleatorio de 32 bytes con caducidad y de un solo uso; almacén exclusivo de su hash SHA-256 en BD; enlace entregado de forma controlada al administrador para canal privado; enlace permite únicamente fijar contraseña inicial (Argon2id) sin otorgar sesión ni acceso a negocio; consumo y validación atómicos en una transacción; posibilidad de revocar y regenerar enlaces pendientes; prohibido registrar tokens en logs o errores; rate limiting y respuestas uniformes en activación; multitenancy: concesiones no utilizables hasta completar activación; duración configurable según D-107 (`ACTIVATION_TOKEN_EXPIRY_HOURS`).
 - **Estrategia JavaScript/TypeScript: Híbrido versionado (D-098):** TypeScript como fuente de verdad para el código aplicativo y pruebas de plantillas, derivando automáticamente JavaScript mediante AST/Babel con formateo determinista y manteniendo los archivos derivados versionados en Git. Mantenimiento manual acotado a archivos estructuralmente divergentes (`package.json`, Dockerfiles, ESLint, Drizzle config, `tsconfig.json`). Disciplina estricta de `import type`. Verificación determinista en CI con `verify:sync`. Prerrequisito de implementación (T-023) antes de codificar Auth/RBAC.
 - **Modelo integral de amenazas y contratos de arquitectura:** Consolidada la matriz de 15 amenazas mínimas y la especificación de contratos en `SECURITY.md` §14 y §15.
@@ -674,7 +674,7 @@ Las cinco combinaciones llevan API Docs, con Docker e i18n desactivados en la ge
 
 **Límites de aceptación.** Se mantienen las acreditaciones exactas de D-053 y las demás composiciones experimentales. El CI multiplataforma no amplía la asistencia Docker interactiva fuera del Linux acreditado, ni cubre Docker rootless, userns-remap o Docker Desktop. TLS público, permisos, confianza de CA y protección perimetral siguen bajo responsabilidad del operador.
 
-**Siguiente tarea.** T-014b1, motor RBAC, API administrativa y auditoría mínima. Queda pendiente de iniciar.
+**Siguiente tarea.** T-014b1, motor RBAC, API administrativa y auditoría mínima. Queda pendiente de iniciar la implementación de T-014b1.
 
 **Ajustes de aceptación — 01-A.** El guard de Swagger exige la autoridad del administrador inicial cuando se genera Auth (D-116). Se conserva el contrato sin Auth. La guía de desarrollo generada explica la limitación de navegación con Bearer.
 
@@ -875,38 +875,28 @@ Se generaron y validaron cuatro muestras aisladas sin instalar dependencias: ful
 
 ### T-014b1 — Motor RBAC, API administrativa y auditoría mínima
 
-**Estado:** PENDIENTE. Siguiente tarea tras T-014a-ui, sujeta a la integración de su cierre.
-**Aprobación:** Aprobado (alcance).
+**Estado:** Diseño A–G aprobado [APROB]. Implementación, pruebas y acreditación PENDIENTES [NO VERIFICADO]. Siguiente hito tras T-014a-ui.
 **Dependencias:** T-014a, T-014-0, T-018 y T-023.
 
-**Objetivo:** autorización efectiva en el servidor, administrable sin interfaz.
+**Procedencia:** Según el responsable [FUENTE], la investigación ⓪ del 2026-12-05 precedió a la aprobación A–G. Las propuestas de T-014-0 sobre delegación, automodificación, continuidad y evaluación por petición quedan resueltas para aplicación por D-121 a D-127. Se sustituye la exigencia de poseer operativamente lo que se concede (D-123). Quedan fuera el panel T-014b2, las invitaciones, multitenancy, RLS y la integración organizacional de T-014c/d.
 
-**Compatibilidad prevista:** Auth + RBAC con SQLite y PostgreSQL. SQLite sin multitenancy; multitenancy exclusivamente PostgreSQL. T-014b1 conserva su dependencia de T-014a. Las combinaciones permanecen experimentales hasta cumplir las verificaciones exigidas (D-053).
+**Objetivo y áreas:** Generar opcionalmente sobre Auth el motor de servidor, API administrativa y auditoría mínima mediante CLI, generador, plantillas backend y overlays. Véanse ARCHITECTURE.md §7 y SECURITY.md §4.
 
-**Alcance aprobado:**
-- Motor de autorización.
-- Catálogo declarativo de recursos y acciones. El desarrollador registra los módulos y acciones reales que implementa en el backend. El administrador no puede crear permisos arbitrarios.
-- Endpoints administrativos y gestión de usuarios.
-- Creación y edición de roles; asignación de permisos a roles y de roles a usuarios.
-- Autorización invocable desde servicios y casos de uso, no solo desde middleware HTTP.
-- Auditoría mínima: quién cambió roles, permisos y asignaciones.
+**Criterios de aceptación futuros.** Cada incremento sensible deberá incluir pruebas negativas y de seguridad.
 
-**Decisiones consolidadas (D-080, D-082, D-083, D-084):** paso estrictamente explícito de `ActorContext` (descartando `AsyncLocalStorage` para autorización); RBAC dinámico con catálogo de permisos en código sincronizado con BD; roles, asignaciones y permisos administrables desde el panel/API; alcances de aplicación y organización; sin motor genérico ABAC/ReBAC; con multitenancy, los roles se asignan a la concesión de acceso y no al usuario global; administración de plataforma separada de la organizacional sin bypass de RLS ni acceso global automático.
-**Propuesto / pendientes de diseño en T-014-0:** regla «solo se otorgan permisos que se poseen» y reglas de delegación; prohibir editar el propio rol; invariante del último administrador comprobada dentro de una transacción con bloqueo; permisos leídos por petición, sin caché local entre instancias; invitaciones a organizaciones.
+| Bloque | Evidencia exigida |
+|---|---|
+| A · D-121 | Bootstrap atómico e idempotente incluso ante carreras. Principal permanente protegido. Recuperación independiente del rol y correo único sin restaurar autoridad ni iniciar sesión. Rechazo de cuentas inelegibles. |
+| B · D-122 | Validación, sincronización idempotente y auditada, alta, retirada y reactivación sin privilegios accidentales. Rechazo de permisos desconocidos o inactivos y bloqueo de instancias incompatibles. |
+| C · D-123 | Unión de múltiples roles compartidos y denegación por defecto. El principal administra roles con los permisos vigentes de su rol reservado sin ámbitos delegables propios. El delegado requiere una concesión completa aunque no necesite poseer el permiso operativo. Rechazo de toda asignación de capacidades de gobierno reservadas a roles ordinarios, incluso si la intenta el principal. Rechazo de ámbitos combinados, cobertura insuficiente y creación indirecta de administradores. |
+| D · D-124 | Impedir automodificación directa e indirecta y degradación del principal. Demostrar revalidación tras espera, contención y rechazo atómico con conexiones reales independientes en PostgreSQL y SQLite en archivo. Los mocks no bastan. |
+| E · D-125 | Recorrer rutas y fallar ante cualquiera sin clasificación pública o protección explícita. Verificar controles en servicios y casos de uso, permisos por petición, efecto en la siguiente, 401/403, Swagger y revocación de todos los afectados, incluida concurrencia con emisión y credenciales. |
+| F · D-126 | Operaciones autorizadas e idempotentes, errores sin filtraciones, presupuesto y denegaciones independientes. Auditoría append-only sin secretos, rollback de cambio y revocación si falla la auditoría y ausencia de efectos de negocio ante rechazo. |
+| G · D-127 | Paridad JS/TS y garantías por motor y transporte, preservación de Auth sin RBAC y ausencia de artefactos RBAC cuando se omite. |
 
-**Áreas afectadas:** **[I]** CLI y generador. **[L]** plantillas backend y overlays de base de datos (cuatro archivos de esquema por tabla). Rutas nuevas: por determinar.
+**Verificaciones futuras según el incremento:** `npm run format:check`, `npm run lint`, `npm test`, `npm run typecheck`, `npm run verify:sync`, `npm run build`, `npm pack --ignore-scripts --dry-run` y `git diff --check`. La aceptación final exigirá además `verify:generated` y `verify:security` para las variantes correspondientes. Reutilizar el arnés y tomar §6.3 como referencia provisional. SV-7 contempla RBAC sin multitenancy. SV-1 y SV-6 incluyen multitenancy y exceden este alcance. Matriz, cobertura y variantes adicionales sujetas a contraste y aprobación. Sin acreditación exacta la variante seguirá experimental (D-053).
 
-**Criterios de aceptación:**
-- Cada ruta o caso de uso protegido aplica explícitamente su permiso. Declarar un permiso en el catálogo no protege nada por sí solo (AI_RULES §8).
-- El servidor valida cada asignación contra el catálogo y rechaza permisos desconocidos.
-- Toda modificación administrativa deja un registro de solo añadir.
-- Un cambio de permisos surte efecto en la petición siguiente.
-
-**Pruebas positivas:** usuario con permiso accede; rol creado y asignado; registro de auditoría con el actor.
-**Pruebas negativas:** sin sesión (401) y sin permiso (403); una prueba que recorre las rutas y falla si alguna no es pública ni protegida de forma explícita; asignación de permiso inexistente; escalada de privilegios; edición del propio rol; degradación simultánea del último administrador; acción administrativa sin registro; los datos no cambian tras un intento denegado.
-**Verificaciones:** batería local, `verify:generated` y `verify:security` en las variantes con RBAC.
-
-**Riesgos:** una auditoría alterable desde la API no es auditoría. Un catálogo persistido choca con que el servidor no ejecute migraciones al arrancar (D-037).
+**Pendiente de concreción:** Contrastar con el repositorio el esquema físico (incluida la relación de D-085), tablas, columnas, tipos, índices, archivos, migraciones, inserciones, rutas, permisos y eventos definitivos, fila y aislamiento PostgreSQL, transacción SQLite, orden de bloqueos, contención, integración transaccional con Auth y orden de incrementos. Someter cambios de contrato al responsable. Extender D-121 a Auth sin RBAC requiere aprobación explícita. D-109 sigue limitado al administrador inicial en esas variantes.
 
 ---
 

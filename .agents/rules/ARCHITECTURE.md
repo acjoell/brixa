@@ -132,7 +132,7 @@ Las particularidades de las bases de datos, sus migraciones, consultas y transac
 
 ### Capacidades futuras
 
-Autenticación, RBAC y multitenancy se incorporarán después de validar la generación base.
+Auth ya dispone de variantes acreditadas en T-014a. RBAC y multitenancy siguen pendientes de implementación.
 
 Docker y Docker Compose serán opcionales.
 
@@ -147,6 +147,34 @@ Un módulo no debe acceder indiscriminadamente a los detalles internos de otro.
 Los contratos compartidos deben limitarse a los tipos, funciones o interfaces que realmente necesiten varios módulos.
 
 No se deben crear directorios de código compartido que terminen convirtiéndose en un depósito de utilidades sin cohesión.
+
+### RBAC de aplicación (T-014b1, diseño aprobado pendiente de implementación)
+
+D-121 a D-127 de [DECISIONS.md](DECISIONS.md) delimitan la composición opcional sobre Auth. La composición registrará las declaraciones de módulos y la preparación sincronizará el catálogo. El arranque comprobará compatibilidad sin escribir (D-122). Auth aportará la identidad y el evaluador común resolverá la autoridad desde la BD con `ActorContext` explícito. Las mutaciones compartirán transacción con revocación y auditoría global (D-124 a D-126).
+
+**Modelo lógico de D-123.** Siete elementos, sin definir todavía el esquema físico.
+
+1. Usuarios de Auth con su UUID y estados. Una cuenta inactiva carecerá de autoridad efectiva. Deshabilitar conservará asignaciones y una reactivación ordinaria autorizada solo habilitará las aún vigentes.
+2. Roles con identidad estable y nombre único en aplicación. Solo el principal podrá renombrar los ordinarios. Sin estados adicionales, archivado ni suspensión.
+3. Permisos del catálogo activo o inactivo de D-122.
+4. Usuario–Rol, con cero o más roles por usuario y roles compartidos.
+5. Rol–Permiso, con roles vacíos permitidos y materialización completa para el principal.
+6. Ámbito administrativo que vincula un rol administrador a un rol administrado concreto.
+7. Permisos delegables concretos de cada ámbito, conservando origen y destino.
+
+Exigir integridad referencial y unicidad de relaciones en BD además de validación de aplicación. Para eliminar físicamente un rol ordinario retirar antes las relaciones correspondientes, sin asignaciones de usuarios ni referencias administrativas impeditivas. Preservar trazabilidad en auditoría. Sin tabla independiente de administradores, tablas por acción, políticas JSON arbitrarias ni persistencia organizacional. La relación inicial de Auth (D-085) requiere revisión técnica conforme a D-121.
+
+**Superficie orientativa de D-126.** Reutilizar Express 5, Zod, OpenAPI, respuestas, errores, seguridad y API de usuarios de Auth. Los ejemplos no fijan prefijo, rutas ni nombres de permisos.
+
+| Función | Ejemplo de operación |
+|---|---|
+| Catálogo | `GET /rbac/permissions` |
+| Roles | `GET` y `POST /rbac/roles`, `GET`, `PATCH` y `DELETE /rbac/roles/:roleId` |
+| Permiso individual | `PUT` y `DELETE /rbac/roles/:roleId/permissions/:permissionId` |
+| Asignación | `GET /rbac/users/:userId/roles`, `PUT` y `DELETE /rbac/users/:userId/roles/:roleId` |
+| Delegación | `GET /rbac/roles/:roleId/delegation`, `PUT` y `DELETE /rbac/roles/:roleId/delegation/:targetRoleId` |
+
+Ejemplos sujetos a concreción con las convenciones de Auth: `permissions.read`, `roles.read`, `roles.create`, `roles.update`, `roles.rename`, `roles.delete`, `roles.assign`, `roles.revoke`, `roles.manage-delegation`, `roles.manage-admin` y `swagger.read`. D-123 distingue operaciones delegables y reservadas. Ningún permiso ni combinación de permisos permitirá transmitir el gobierno reservado del principal. Sin permisos directos a usuarios ni panel. Si encaja en el contrato de consulta de identidad, podrá informar de permisos efectivos al futuro frontend sin sustituir controles del servidor.
 
 ## 8. Configuración y variables de entorno
 

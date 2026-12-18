@@ -40,7 +40,7 @@ Si se selecciona autenticación, la implementación debe incluir un flujo funcio
 - **Actualización diferida de actividad:** Umbral de **60 segundos** entre escrituras persistidas en la BD (`last_activity_at`) para evitar contención de filas ante peticiones concurrentes.
 - **Garantías de expiración:** El mecanismo de actualización diferida mantiene la vigencia estricta de las sesiones; la actualización diferida nunca extiende la sesión más allá de `created_at + max_lifetime`.
 - **Exclusión de tráfico de mantenimiento:** Consultas automatizadas (pings, polling de frontend o sondeos de salud `/health`) no prolongan la sesión; solo actividad intencionada de usuario actualiza la marca.
-- **Sin rotación periódica en v1:** No hay rotación automática periódica durante peticiones normales. La rotación del identificador de sesión se reserva para eventos sensibles como la elevación de privilegios. El cambio de contraseña y la recuperación privilegiada revocan todas las sesiones (D-108, D-109).
+- **Sin rotación periódica en v1:** No hay rotación automática periódica durante peticiones normales. Para cambios de autoridad con RBAC, D-125 precisa la rotación de D-088 mediante revocación y nueva autenticación. El cambio de contraseña y la recuperación privilegiada revocan todas las sesiones (D-108, D-109).
 - **Revocación inmediata:** La revocación de la sesión en base de datos impide el acceso en la petición inmediatamente posterior.
 
 ### Cookies de sesión y desarrollo local (D-089, D-099)
@@ -95,47 +95,21 @@ Si se selecciona autenticación, la implementación debe incluir un flujo funcio
 
 ## 4. Autorización y RBAC
 
-Si se selecciona RBAC, el sistema debe distinguir entre autenticación y autorización.
+**[APROB] T-014b1 · Diseño pendiente de implementación y acreditación.** Aplicar D-121 a D-127 de [DECISIONS.md](DECISIONS.md) solo en aplicación. Auth sin RBAC conservará D-085, D-109 y D-116. La ampliación local de recuperación y correo de D-121 fuera de RBAC requiere aprobación.
 
-Estar autenticado no implica tener permiso para realizar cualquier operación.
+### Evaluación y delegación
 
-### Catálogo de permisos
+- Auth acreditará identidad. Denegar por defecto y verificar en servidor cada operación protegida antes de ejecutarla. Ni registrar permisos ni ocultar controles en el frontend protegerá una ruta. Resolver desde BD por petición, sin aceptar autoridad del cliente. Propagar `ActorContext` explícitamente a servicios, casos de uso, repositorios y transacciones, sin ALS para autorización o aislamiento (D-080).
+- Exigir catálogo compatible y permisos activos (D-122). El evaluador común verificará los permisos vigentes materializados en el rol principal reservado sin exigir al principal ámbitos propios. Solo el principal podrá configurar y conceder autoridad administrativa delegable mediante roles. El gobierno reservado será intransferible incluso por decisión del principal.
+- Al ejercer autoridad delegada, exigir una concesión completa de D-123. Verificar origen, operación, destino y cobertura sin mezclar roles. Proteger por capacidades reales, nunca por nombres. Rechazar creación indirecta de administradores, toma de control de sus cuentas y automodificación incluso por roles compartidos.
+- Mantener activo al único principal institucional con su rol íntegro y exclusivo. Aplicar el bloqueo y la revalidación de D-124 antes de mutar. Confirmar cambio, revocación de afectados y auditoría global append-only juntos. Ante fallo revertir. Las denegaciones auditables sobrevivirán al rollback según D-105 y D-117.
+- En futuras organizaciones se conservarán separación de ámbitos, protección del último administrador y prohibición de autorrevocar concesiones o abandonar por autoservicio (D-083, D-084, D-106). Sin inferir reglas organizacionales de T-014b1.
 
-Los módulos declaran los permisos que necesitan en el código fuente.
+### Respuestas y abuso (D-125 y D-126)
 
-El sistema debe definirlos de forma declarativa en el código y sincronizarlos con la base de datos (D-082).
+Mantener el formato HTTP existente. Usar 200 para consulta o modificación con respuesta, 201 para creación y 204 para éxito sin contenido cuando corresponda. Datos inválidos darán 400, sesión inválida o revocada 401, falta de autoridad o automodificación 403, recurso inexistente 404 tras las comprobaciones de autorización pertinentes y conflicto de integridad o ciclo de vida 409. No revelar recursos protegidos ni detalles internos de un 500.
 
-Registrar un permiso en el catálogo no protege automáticamente una ruta ni una operación. Los administradores no pueden definir permisos arbitrarios desde la interfaz o la API sin respaldo en el código.
-
-### Aplicación efectiva de permisos y propagación de contexto
-
-Cada ruta, controlador o caso de uso protegido debe aplicar explícitamente el control de autorización correspondiente.
-
-La implementación debe verificar el permiso requerido antes de ejecutar la operación protegida.
-
-El contexto del actor (`ActorContext`) debe propagarse de forma estrictamente explícita como argumento en servicios, casos de uso, repositorios y transacciones (D-080). Queda descartado el uso de `AsyncLocalStorage` (ALS) para comprobaciones de autorización o decisiones de aislamiento.
-
-Los controles no deben depender exclusivamente de que el frontend oculte botones o páginas.
-
-### Roles y permisos dinámicos (D-082)
-
-Los roles agrupan permisos conocidos del catálogo y pueden crearse, editarse y asignarse dinámicamente desde el panel o la API administrativa (D-082).
-
-Los alcances de autorización admitidos en esta etapa son exclusivamente de **aplicación** (sistema) y de **organización** (D-082). Se descarta la implementación de motores genéricos ABAC o ReBAC.
-
-La asignación de permisos debe validar que los permisos existen en el catálogo y que quien realiza la asignación está autorizado para hacerlo.
-
-No se deben aceptar permisos arbitrarios enviados por el cliente.
-
-### Delegación administrativa y salvaguardas de RBAC (D-106)
-
-- **Autorización explícita:** Toda acción administrativa (crear usuarios, asignar roles, revocar accesos) exige permisos específicos en el catálogo.
-- **Principio de autoridad delegable:** Tener un permiso no implica la facultad de delegarlo. Asignar roles/permisos exige explícitamente autoridad de delegación y se acota a un subconjunto estricto de los permisos efectivos del actor. Nadie puede conceder privilegios superiores a los que posee.
-- **Verificación de permisos efectivos:** La autorización comprueba los permisos efectivos resueltos, nunca comparaciones literales de nombres de roles (`role.name === 'ADMIN'`).
-- **Prohibición de automodificación:** Un actor no puede alterar directamente sus propios roles, permisos ni concesiones de acceso, impidiendo auto-escaladas o degradaciones no autorizadas.
-- **Protección del último administrador efectivo:** En cada ámbito (plataforma o tenant con RBAC), siempre debe existir al menos un administrador activo. Cualquier intento de revocación o degradación que deje al ámbito sin administrador es rechazado de forma atómica bajo una transacción con bloqueo concurrente pesimista (`SELECT FOR UPDATE`).
-- **No abandono voluntario de organizaciones:** Los usuarios no pueden abandonar unilateralmente una organización ni autorrevocar sus concesiones; el acceso se administra exclusivamente por actores autorizados. Brixa no genera endpoints ni UI de autoservicio para abandonar organizaciones.
-- **Trazabilidad obligatoria:** Toda modificación o revocación administrativa se registra atómicamente en la auditoría correspondiente (D-105).
+Extender el presupuesto de D-117 a denegaciones administrativas RBAC por usuario autenticado. Antes del 429 con `Retry-After` comprobar autoridad vigente. No consumir cupo por éxito, validación ordinaria o conflicto. Mantener D-116 sin limitador HTTP general.
 
 ### Extensibilidad modular
 
@@ -356,7 +330,7 @@ Cuando existan controles de autenticación, autorización o multitenancy, las pr
 - Usuario de una organización intenta acceder a datos de otra (cero filas por RLS).
 - Usuario intenta modificar el identificador de organización en peticiones.
 - Usuario intenta asociar entidades de organizaciones diferentes (violación de FK compuesta rechazada por BD).
-- Usuario intenta asignar permisos que no posee o no puede delegar (rechazo por regla de autoridad delegable D-106).
+- Rechazar la asignación que un delegado intente fuera de su ámbito y comprobar que una concesión completa permite delegar sin poseer el permiso operativo (D-123).
 - Usuario intenta modificar directamente sus propios roles, permisos o concesiones (rechazo D-106).
 - Intento concurrente de revocación o degradación del último administrador de un ámbito (rechazo y preservación de la invariante D-106).
 - Usuario intenta abandonar voluntariamente una organización por autoservicio (operación no disponible / 404/403 D-106).
@@ -449,7 +423,7 @@ Este apartado describe las garantías reales del endurecimiento de seguridad de 
 - Denegaciones administrativas (D-117): alta, reemisión y revocación comparten un presupuesto por usuario autenticado y proceso. Los 403 admitidos se auditan individualmente. El último confirma también la detección en la misma transacción. Los 429 conservan la correlación HTTP sin filas redundantes. La saturación no emite detecciones y los administradores autorizados no consumen cupos.
 - Cambio de contraseña (D-118): presupuesto persistente por usuario con sesión válida, independiente de login y activación, antes de Argon2id. El último intento admitido audita el umbral junto a su contador. Los 429 posteriores no generan filas ni extienden el bloqueo. Agotar la cuota no prueba un compromiso.
 - Persistencia SQLite (D-119): directorio y base nuevos con 0700/0600 en POSIX, apertura exclusiva y comprobaciones básicas sobre la base y auxiliares existentes. Las ACL efectivas, la herencia Windows y los permisos de montajes administrados externamente corresponden al operador. Los recursos existentes conservan su propietario y permisos.
-- Swagger con Auth: la redirección, la página, los recursos y la especificación embebida requieren sesión válida del administrador inicial (D-116).
+- Swagger con Auth sin RBAC: la redirección, la página, los recursos y la especificación embebida requieren sesión válida del administrador inicial (D-116). Con RBAC se exigirá el permiso específico para toda esa superficie (D-125).
 - HSTS: no activado (responsabilidad del operador en el proxy de terminación TLS).
 - Auth v1 se ofrece mediante overlay en las variantes acreditadas de T-014a. RBAC, multitenancy y las vistas de Auth conservan sus respectivos criterios y tareas.
 
@@ -527,10 +501,10 @@ Ninguna protección se considera infalible. La seguridad del sistema se basa en 
 - **Escenario:** Un usuario estándar modifica parámetros en peticiones administrativas (como autoasignarse el rol de administrador, añadir permisos a su propio rol o forzar permisos arbitrarios no existentes).
 - **Activo afectado:** Matriz de control de acceso basada en roles (RBAC).
 - **Impacto:** Acceso no autorizado a funciones administrativas y control total del sistema.
-- **Controles aprobados (D-082, D-106):**
+- **Controles aprobados (D-082, D-106 y, en aplicación, D-123 y D-124):**
   - Catálogo de permisos cerrado y definido declarativamente en código; la base de datos y la API no admiten permisos arbitrarios.
   - Verificación de permisos efectivos en el backend, no de nombres literales de roles.
-  - Principio de autoridad delegable: solo se pueden asignar roles o permisos que formen parte de la autoridad explícitamente delegable del actor.
+  - En aplicación, exigir al delegado una concesión completa y al principal los permisos vigentes de su rol reservado (D-123). Impedir que cualquier actor asigne capacidades de gobierno a roles ordinarios.
   - Prohibición estricta de automodificación: un actor no puede alterar directamente sus propios roles, permisos ni concesiones.
   - Separación entre plataforma y organización: un admin de tenant no puede asignarse roles globales, y un admin de plataforma no opera sobre datos internos de una organización sin concesión explícita.
 - **Verificaciones necesarias:** Pruebas negativas de asignación de roles sin permiso; intento de un usuario de asignarse permisos a sí mismo; intento de asignar permisos no contenidos en el catálogo; intento de elevar el rol propio mediante petición modificada.
@@ -541,8 +515,8 @@ Ninguna protección se considera infalible. La seguridad del sistema se basa en 
 - **Escenario:** Dos administradores se revocan mutuamente los privilegios de forma simultánea, o un administrador envía peticiones concurrentes de eliminación de su propia cuenta, dejando a la organización o plataforma sin ningún administrador activo.
 - **Activo afectado:** Disponibilidad y gobernanza administrativa del tenant o del sistema.
 - **Impacto:** Bloqueo permanente de la administración de la organización (orfandad administrativa).
-- **Controles aprobados (D-106):** Verificación de la invariante del último administrador efectivo ejecutada dentro de una transacción con bloqueo pesimista de filas (`SELECT ... FOR UPDATE` sobre la tabla de concesiones/roles). Si la operación dejaría el conteo de administradores activos en cero, la transacción se aborta con error explícito de regla de negocio. Los usuarios no pueden autorrevocarse ni auto-abandonar la organización.
-- **Verificaciones necesarias:** Pruebas de integración con ejecución concurrente paralela (vía `Promise.all` o hilos Worker) de revocaciones mutuas simultáneas, verificando que exactamente una sea rechazada y al menos un administrador permanezca activo.
+- **Controles aprobados:** En aplicación, proteger al principal dentro de la transacción de D-124. En organización mantener D-106 con bloqueo pesimista, rechazo si no queda administrador efectivo y prohibición de autorrevocación y abandono.
+- **Verificaciones necesarias:** En aplicación, usar conexiones independientes en ambos motores y demostrar que una operación en espera no confirma con autoridad revocada. En el escenario organizacional de dos últimos administradores que se revocan mutuamente, comprobar que se rechaza una revocación y permanece un administrador activo.
 - **Riesgo residual:** Si un operador de base de datos manipula directamente las tablas en PostgreSQL eludiendo la aplicación, podría violar la invariante.
 - **Estado:** Mitigación definida.
 
@@ -720,7 +694,7 @@ export async function getOrganizationInvoices(ctx: ActorContext, db: Database) {
 
 #### 5. Control de acceso basado en roles (RBAC)
 - **Responsabilidad:** Evaluación de permisos declarativos.
-- **Contrato:** Catálogo en código sincronizado con BD. Roles y asignaciones dinámicos. En multitenancy con RBAC, los roles se asignan a la concesión de acceso (`access_grant_id`), no al usuario global. La evaluación calcula permisos efectivos y valida autoridad delegable (D-106).
+- **Contrato:** Catálogo en código sincronizado con BD. Roles y asignaciones dinámicos. En multitenancy con RBAC, los roles se asignan a la concesión de acceso (`access_grant_id`), no al usuario global. La evaluación calcula permisos efectivos y valida la autoridad delegable cuando se ejerce por delegación (D-106, precisada en aplicación por D-123).
 
 #### 6. Contexto de ejecución del actor (`ActorContext`)
 - **Responsabilidad:** Representar la identidad y autoridad verificada para una solicitud concreta.

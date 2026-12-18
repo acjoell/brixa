@@ -1973,6 +1973,8 @@ Estas ejecuciones cubren únicamente esas dos configuraciones en sus topologías
 
 **Estado:** Confirmada (2026-11-17; consolidación de T-014-0 B-6 y especificación de D-082/D-084).
 
+**Precedencia en T-014b1:** D-123 sustituye el requisito de posesión operativa en aplicación y excluye jerarquías. D-124 concreta la protección del principal y el bloqueo por motor. Se conserva el contrato organizacional.
+
 **Contexto:** Se requería definir el modelo de autoridad delegable para operaciones administrativas, las salvaguardas de integridad en asignación de roles y la política formal respecto al abandono de organizaciones.
 
 **Decisión:**
@@ -2204,6 +2206,113 @@ Estas ejecuciones cubren únicamente esas dos configuraciones en sus topologías
 Docker conserva `npm ci` con lockfile y `npm install` cuando falta. Ambas rutas usan los binarios incluidos en el paquete sin habilitar compilación ni cambiar la política global. La instalación depende de una versión de npm que aplique `allowScripts` y de un precompilado compatible con el entorno. Si falta o es incompatible, la apertura de SQLite falla explícitamente. Las guías generadas de desarrollo y despliegue documentan cómo diagnosticar el fallo y compilar manualmente la versión fijada.
 
 **Consecuencias:** Un único driver SQLite, sin selector. SQLite conserva Auth y el alcance previsto para RBAC. Multitenancy permanece exclusivamente en PostgreSQL. Las combinaciones acreditadas y los límites de plataforma se mantienen en D-053 y en el registro de T-014a-ui.
+
+---
+
+### D-121 — Principal institucional y recuperación local (T-014b1 A)
+
+**Estado:** Diseño aprobado por el responsable. Implementación y acreditación pendientes.
+
+**Decisión:** Ampliar D-085 con RBAC. El bootstrap local creará atómicamente la cuenta activa, el único rol principal explícitamente reservado, sus relaciones con todos los permisos activos, la única asignación permanente y la auditoría de D-105. Mantener idempotencia, resistencia a carreras, contraseña oculta y confirmada, sin valores predeterminados, HTTP ni sesión automática. La cuenta institucional conservará su UUID y utilizará Auth y el evaluador común sin bypass por identidad ni nombres de roles.
+
+**Motivo:** Garantizar continuidad sin transferir una identidad personal. Se excluyen transferencias, aceptación entre administradores, aprobación múltiple, procedimientos institucionales complejos y soporte remoto. La fila única de D-085 sigue rigiendo Auth sin RBAC. Con RBAC se aplicarán D-123 y D-124 sin otra fuente de autoridad. La adaptación física deberá preservar las garantías de integridad y privilegios de D-085.
+
+**Recuperación:** Extender D-109 a cualquier cuenta existente y activa con independencia del rol. Exigir concesión vigente cuando corresponda, sin introducir concesiones organizacionales. Rechazar activación pendiente (D-107), deshabilitación o acceso revocado. El CLI privilegiado independiente del bootstrap renovará credenciales con entrada oculta y confirmada, sin iniciar sesión, reactivar ni recuperar privilegios retirados. También se permitirá cambiar localmente el correo con privilegios y validación de unicidad. Ambas operaciones conservarán UUID, roles, permisos y autoridad, con revocación total de sesiones y auditoría atómicas. Sin recuperación remota, SMTP ni autoservicio adicional.
+
+Mantener D-085, D-109 y D-115 en PostgreSQL con `table_owner` y `MIGRATION_DATABASE_URL`, sin fallback a `DATABASE_URL` de `app_exec`. En SQLite usar el archivo persistente configurado. Extender la recuperación o el cambio de correo a Auth sin RBAC requiere decisión expresa porque cambiaría su alcance actual.
+
+---
+
+### D-122 — Catálogo declarativo y sincronización explícita (T-014b1 B)
+
+**Estado:** Diseño aprobado por el responsable. Implementación y acreditación pendientes.
+
+**Decisión:** Precisar D-082 y D-037. El código determinará qué permisos existen. Cada módulo declarará recursos y acciones registrados explícitamente en la composición. Construir identificadores canónicos únicos e inmutables `recurso.accion` de forma determinista, con un punto, minúsculas ASCII, dígitos y guiones como separadores internos, sin espacios ni comodines. Admitir acciones de negocio como `orders.approve` además de ejemplos CRUD como `products.read`. Diferenciar recursos similares con nombres explícitos. Rechazar duplicados, ambigüedades y formatos inválidos.
+
+Limitar metadatos a recurso, acción, identificador y descripción editable. Identificar explícitamente las capacidades reservadas de gobierno. Sin categorías redundantes, prioridades, riesgo, jerarquías, dependencias, iconos ni datos de React. Sin nombres personalizados, alias, equivalencias, renombrado ni transferencia automática entre identificadores. Añadir módulos sin tocar el evaluador, escanear directorios, usar reflexión, exigir decoradores, instalar plugins ni inferir CRUD. Registrar un permiso nunca protegerá por sí solo una operación.
+
+**Ciclo de vida:** Sincronizar durante preparación o actualización mediante operación explícita de sistema, privilegiada, determinista, idempotente, transaccional, atómica y auditada. No habilitar automodificación por usuarios. La BD conservará roles, asignaciones y ámbitos dinámicos.
+
+- Alta → activar y materializar exclusivamente en el rol principal. Ninguna ampliación automática de roles ordinarios o delegaciones.
+- Retirada → inactivar, impedir uso y nuevas concesiones y retirar relaciones con roles y ámbitos. Conservar registro e historia sin borrado físico ordinario.
+- Reintroducción → reactivar la misma identidad y devolverla al principal sin restaurar relaciones ordinarias ni delegaciones.
+
+**Motivo:** Evitar privilegios residuales y cambios implícitos al arrancar. Ante incompatibilidad, retirar del servicio las instancias anteriores incompatibles, migrar, sincronizar, comprobar consistencia y habilitar las nuevas. Al arrancar solo comparar el catálogo declarado con el activo persistido, sin alterar esquema ni catálogo. Impedir operaciones protegidas si difieren. Un rollback de versión no restituirá concesiones. Sin workers, programadores de tareas, coordinación distribuida, protocolos de versiones ni garantía de despliegue gradual sin interrupción.
+
+---
+
+### D-123 — Autoridad operativa y delegación por rol de aplicación (T-014b1 C)
+
+**Estado:** Diseño aprobado por el responsable. Implementación y acreditación pendientes.
+
+**Decisión:** Concretar D-080 y D-082 en aplicación. Denegar por defecto y evaluar en servidor la unión de permisos activos de múltiples roles compartidos. Propagar `ActorContext` explícitamente y permitir invocar el evaluador desde middleware, servicios y casos de uso. Sin ALS para autorizar, permisos directos o negativos, comodines, jerarquías, ABAC ni ReBAC. Véase ARCHITECTURE.md §7 para el modelo lógico.
+
+**Precedencia sobre D-106:** Sustituir solo en aplicación la exigencia de poseer operativamente lo que se concede. Los permisos operativos habilitan acciones de negocio. Los permisos administrativos delegables habilitan operaciones de gestión dentro de los ámbitos de autoridad delegable. Cada ámbito delimita el rol administrado y los permisos concretos existentes por recurso y acción que se pueden conceder o retirar. Administrar acceso a un módulo no requiere poder usarlo y poder usarlo no habilita a delegar.
+
+**Principal:** El evaluador RBAC común comprobará los permisos vigentes materializados en el rol principal reservado, sin exigir al principal ámbitos de delegación propios. Se mantienen los controles de sesión, integridad, automodificación, concurrencia y auditoría, sin bypass ni autorización por nombre de rol.
+
+**Autoridad delegada:** Solo al ejercerla se exigirá una concesión completa que vincule el mismo rol administrador de origen, la operación y sus permisos administrativos aplicables, el rol administrado y los permisos delegables correspondientes. Prohibido combinar coberturas parciales o incluir capacidades futuras.
+
+- **Gobierno reservado:** Solo el principal podrá crear, renombrar o eliminar roles ordinarios, configurar los permisos administrativos delegables y sus ámbitos, conceder o retirar mediante roles esa autoridad delegable a otros usuarios y gestionar concesiones sobre roles administrativos protegidos. Cada operación exigirá el permiso reservado específico. Las capacidades de gobierno son exclusivas del principal. Ni siquiera el principal podrá asignarlas a roles ordinarios ni transmitirlas a otros usuarios.
+- El delegado autorizado podrá asignar o retirar un rol ordinario existente si cubre **todos** sus permisos vigentes. Para añadir o retirar un permiso operativo individual deberá cubrir ese permiso concreto y respetar las demás salvaguardas.
+- Proteger roles administrativos por sus capacidades y concesiones reales. Impedir crear administradores indirectamente mediante cambios de permisos o asignación de roles protegidos. Otros administradores podrán igualar los permisos operativos actuales del principal sin adquirir su condición ni permisos futuros automáticos.
+
+**Motivo:** Aplicar mínimo privilegio sin obligar a ejecutar operaciones de negocio para administrar su acceso. D-083, D-084 y las reglas organizacionales de D-106 permanecen intactas para T-014c/d.
+
+---
+
+### D-124 — Continuidad administrativa y concurrencia (T-014b1 D)
+
+**Estado:** Diseño aprobado por el responsable. Implementación y acreditación pendientes.
+
+**Decisión:** Precisar D-106. Prohibir asignarse o retirarse roles, modificar permisos de cualquier rol propio aunque sea compartido, alterar la propia autoridad delegable o eludir indirectamente estas restricciones. Rechazar incluso sin escalada efectiva. Bootstrap y sincronización conservan sus contratos privilegiados.
+
+Después del bootstrap deberá permanecer una cuenta principal activa con una única asignación permanente del único rol reservado, todos los permisos activos materializados y las capacidades administrativas obligatorias del núcleo. Impedir eliminar o deshabilitar ordinariamente la cuenta, retirar, reasignar, borrar o editar manualmente su rol. Comprobar esta invariante dentro de toda transacción que pueda afectarla. No exigir sesión abierta ni contar administradores secundarios. Mantener la protección del último administrador en otros ámbitos.
+
+**Orden transaccional:** Adquirir el bloqueo administrativo común de aplicación, revalidar sesión, estado y autoridad actuales del actor cuando corresponda, validar operación y ámbito, modificar, comprobar invariantes, revocar sesiones afectadas y auditar antes de confirmar. Revertir en caso de fallo. Coordinar mutaciones de Auth que puedan invalidar identidad, sesión o autoridad. Las denegaciones auditables seguirán D-105 fuera del rollback.
+
+- PostgreSQL requerirá bloqueo pesimista sobre un punto común estable, preferiblemente una fila adecuada existente, con aislamiento que permita releer el estado vigente tras esperar.
+- SQLite local (D-120) requerirá transacción de escritura inmediata antes de resolver autoridad, contención acotada y fallo controlado sin efectos parciales ni simulación de `SELECT FOR UPDATE`.
+
+**Motivo:** Impedir confirmar con autoridad revocada durante la espera. No serializar todo el negocio ni cancelar retroactivamente operaciones ordinarias iniciadas. Sin Redis, mutex improvisados entre procesos ni bloqueos distribuidos. Exigir evidencia con conexiones reales independientes en ambos motores.
+
+---
+
+### D-125 — Sesiones y administración de Auth con RBAC (T-014b1 E)
+
+**Estado:** Diseño aprobado por el responsable. Implementación y acreditación pendientes.
+
+**Decisión:** Auth acreditará identidad y RBAC resolverá autoridad vigente en BD por petición protegida. Reutilizar contexto solo dentro de la petición, sin permisos persistidos en sesiones o tokens ni caché distribuida. Revalidar dentro de la transacción administrativa (D-124). Conservar sesiones opacas, persistencia, ambas expiraciones, transporte, CSRF y revocación de Auth.
+
+**Precisión de D-088 y D-101:** Revocar todas las sesiones de los usuarios potencialmente afectados por cambios reales de asignación o retirada de roles, alta o baja de permisos en roles compartidos, cambios de autoridad delegable, permisos nuevos del principal, retirada del catálogo, deshabilitación, cambio o recuperación de credenciales o cambio de correo. Confirmar cambio, revocación y auditoría atómicamente. Excluir cambios solo descriptivos y repeticiones sin efecto. La nueva autenticación emitirá otra sesión, sin rotar externamente tokens abiertos. Efecto en la petición siguiente, con 401 para sesión inválida o revocada y 403 para sesión válida sin autoridad.
+
+**Motivo:** Evitar calcular cada elevación o degradación efectiva. Separar gestión de usuarios y roles. Solo el principal podrá intervenir administrativamente en credenciales, activación, correo o estado de otras cuentas administrativas para impedir su toma de control por delegados. Conservar activación de D-107 y cambio propio de D-108.
+
+Con RBAC, las operaciones administrativas de Auth y toda la superficie Swagger de D-116 exigirán sus respectivos permisos del catálogo en lugar de comprobar exclusivamente la identidad inicial. Swagger conservará 404 deshabilitado, 401 sin sesión válida, 403 sin permiso y acceso con permiso específico. Sin RBAC se mantienen los contratos vigentes.
+
+---
+
+### D-126 — API administrativa y auditoría global (T-014b1 F)
+
+**Estado:** Diseño aprobado por el responsable. Implementación y acreditación pendientes.
+
+**Decisión:** Limitar la API a las operaciones de D-123 y al inventario funcional de ARCHITECTURE.md §7. Catálogo de solo lectura. Preferir cambios individuales de permisos y asignaciones. Autorizar incluso altas y retiradas idempotentes, evitar duplicados y omitir revocaciones y eventos de mutación exitosa cuando nada cambie. Conservar respuestas, validación y errores existentes.
+
+**Auditoría:** Reutilizar D-105 global para creación, renombrado y eliminación de roles, altas y bajas de permisos en roles y de roles en usuarios, cambios de delegación, sincronización y cambios relevantes del catálogo, denegaciones administrativas, recuperación y cambios de identidad de Auth. Mantener catálogo cerrado de eventos, identificadores estables, actor, entidad, correlación y cambios necesarios. Las operaciones locales privilegiadas usarán `actorId: null` y `requestId` del CLI. Conservar restricciones y privilegios de BD, solo inserción y atomicidad. Sin contraseñas, tokens, cookies, secretos ni cuerpos completos. Sin auditoría paralela, restauración de privilegios ni subsistema adicional de consulta.
+
+**Motivo:** Mantener trazabilidad sin amplificar abusos. Extender D-117 a denegaciones de autoridad de la API RBAC con el mismo presupuesto por usuario autenticado y registro controlado independiente del rollback (D-105). Comprobar autoridad vigente antes de responder 429 con `Retry-After` por agotamiento. Excluir operaciones autorizadas, errores ordinarios de validación y conflictos de datos. Conservar los límites por proceso y la protección perimetral de D-116 sin limitador HTTP general.
+
+---
+
+### D-127 — Generación selectiva y acreditación de RBAC (T-014b1 G)
+
+**Estado:** Diseño aprobado por el responsable. Implementación y acreditación pendientes.
+
+**Decisión:** RBAC será opcional y exigirá Auth. Prever backend con cookies o Bearer y fullstack solo con cookies (D-089), JavaScript y TypeScript, PostgreSQL o SQLite local persistente con `better-sqlite3` (D-120). Excluir frontend aislado. Sin selección no se generarán tablas, rutas, permisos ni dependencias RBAC.
+
+Reutilizar CLI, overlays, fragmentos deterministas, puntos de inserción, derivación TS/TSX a JS/JSX (D-098), Drizzle ORM y migraciones, composición de configuración y OpenAPI y scripts locales aplicables. Sin dependencias nuevas, cambio de driver, motor de plugins ni infraestructura anticipada del panel React, multitenancy, RLS o roles organizacionales (T-014b2, T-014c y T-014d).
+
+**Motivo:** Preservar Auth y acreditar únicamente combinaciones exactas (D-053). Reutilizar el arnés y contrastar las referencias de TASKS_POST_MVP.md §6.3 antes de aprobar matriz, cobertura o variantes adicionales. Cada variante sin evidencia seguirá experimental. Las matrices históricas no se suman ni acreditan RBAC.
 
 ---
 
