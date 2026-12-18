@@ -37,7 +37,10 @@ function mark(code, symbol, fallback, stream = stdout) {
 
 const indent = "    ";
 
-export async function readConsoleCredentials(policy) {
+export async function readConsoleCredentials(
+  policy,
+  prompts = ["Contraseña", "Confirma la contraseña"],
+) {
   const { stdin, stdout } = process;
   const rawBefore = stdin.isRaw;
   const answers = [];
@@ -73,7 +76,7 @@ export async function readConsoleCredentials(policy) {
         cancel();
       });
       terminal.on("line", (answer) => {
-        const total = policy ? 3 : 2;
+        const total = policy ? 3 : prompts.length;
         if (cancelled || answers.length === total) return;
         if (policy && answers.length === 0) {
           const email = emailSchema.safeParse(answer);
@@ -121,7 +124,7 @@ export async function readConsoleCredentials(policy) {
           completedField("Contraseña validada");
           stdout.write(`\n${activeField("Confirmar contraseña")}\n`);
           hiddenPrompt();
-        } else stdout.write("\nConfirma la contraseña: ");
+        } else stdout.write("\n" + prompts[answers.length] + ": ");
       });
       if (policy) {
         stdout.write(`\n${indent}${paint(stdout, "1;" + violet, "Administrador inicial")}\n`);
@@ -129,7 +132,7 @@ export async function readConsoleCredentials(policy) {
           `${indent}${paint(stdout, "2", "Crea la primera cuenta de tu aplicación.")}\n\n`,
         );
         stdout.write(activeField("Correo electrónico: "));
-      } else stdout.write("Contraseña: ");
+      } else stdout.write(prompts[0] + ": ");
     });
   } finally {
     terminal.close();

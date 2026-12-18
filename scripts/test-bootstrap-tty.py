@@ -278,6 +278,42 @@ def recovery(backend, engine, env):
     print(f"{engine} PTY: recuperación, confirmación exacta, cancelación y terminal restaurada")
 
 
+def local_account(backend, engine, env):
+    # PostgreSQL usa la base desechable del contrato local-account.test.
+    with tempfile.TemporaryDirectory(prefix="brixa-local-tty-") as directory:
+        current = b"new-root@example.test\r"
+        if engine == "sqlite":
+            env["DATABASE_URL"] = "file:" + str(Path(directory) / "auth.db")
+            subprocess.run(("npm", "run", "db:migrate"), cwd=backend, env=env, check=True, timeout=20)
+            interactive(backend, env, [(EMAIL_PROMPT, current), (HIDDEN_PROMPT, OTHER + b"\r"),
+                                       (HIDDEN_PROMPT, OTHER + b"\r")], b"Administrador inicial creado.", 0)
+        target = (b"Correo actual: ", current)
+        password = ("npm", "run", "auth:recover-password")
+        change = ("npm", "run", "auth:change-email")
+        first = ("Contraseña: ".encode(), SECRET + b"\r")
+        confirm = "Confirma la contraseña: ".encode()
+        steps = [target, first, (confirm, SECRET + b"\r")]
+        for cmd in [password, change]:
+            interactive(backend, env, [], b"sin argumentos.", 1, (*cmd, "--", "fixture-argument"))
+            interactive(backend, env, [(target[0], b"\x03")], b"cancelada", 130, cmd)
+        interactive(backend, env, [target, first, (confirm, OTHER + b"\r")], b"no coinciden", 1, password)
+        if engine == "postgres":
+            owner = env.pop("BRIXA_TEST_LOCAL_ACCOUNT_POSTGRES_URL")
+            for config in [env, {**env, "MIGRATION_DATABASE_URL": env["DATABASE_URL"]}]:
+                interactive(backend, config, steps, b"No se pudo", 1, password)
+            env["MIGRATION_DATABASE_URL"] = owner
+        else:
+            interactive(backend, {**env, "DATABASE_URL": ":memory:"}, steps, b"No se pudo", 1, password)
+        interactive(backend, env, steps, b"completada.", 0, password)
+        new = b"changed@example.test\r"
+        output = interactive(backend, env, [target, (b"Nuevo correo: ", new),
+                             (b"Confirma el nuevo correo: ", new)], b"completada.", 0, change)
+        assert current.strip() not in output and new.strip() not in output
+        interactive(backend, env, steps, b"No se pudo", 1, password)
+        interactive(backend, env, [(target[0], new), *steps[1:]], b"completada.", 0, password)
+    print(f"{engine} PTY: recuperación y correo locales, separación de conexión y cancelación")
+
+
 def main():
     backend, engine = Path(sys.argv[1]), sys.argv[2]
     env = {**os.environ}
@@ -293,6 +329,9 @@ def main():
     if sys.argv[3:] == ["presentation"]:
         assert engine == "frontend"
         presentation(backend, env)
+        return
+    if sys.argv[3:] == ["local-account"]:
+        local_account(backend, engine, env)
         return
     if sys.argv[3:] == ["recover"]:
         recovery(backend, engine, env)

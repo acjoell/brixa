@@ -25,6 +25,7 @@ async function runMigrations(): Promise<void> {
 
   const entries = fs.readdirSync(migrationsFolder);
   const sqlFiles = entries.filter((file) => file.endsWith(".sql"));
+  // @@INSERT:requireHistory@@
   if (sqlFiles.length === 0) {
     console.log("No hay migraciones para aplicar en el directorio drizzle/.");
     return;
@@ -34,7 +35,9 @@ async function runMigrations(): Promise<void> {
   try {
     const db = drizzle(client);
     console.log("Aplicando migraciones en la base de datos...");
+    // @@INSERT:beforeMigrate@@
     await migrate(db, { migrationsFolder });
+    // @@INSERT:afterMigrate@@
     console.log("Migraciones aplicadas con éxito.");
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);

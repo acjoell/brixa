@@ -6,6 +6,8 @@ import { hashPassword } from "./password-crypto.js";
 import { acceptsNewPassword, parsePasswordPolicy } from "./password-policy.js";
 import { withSystemAudit } from "./system-audit.js";
 
+// @@INSERT:imports@@
+
 type BootstrapCode =
   "INVALID_CREDENTIALS" | "ALREADY_INITIALIZED" | "EMAIL_IN_USE" | "BOOTSTRAP_FAILED";
 
@@ -21,6 +23,7 @@ export async function hasInitialAdministrator(database: AuthDatabase): Promise<b
     .select({ singleton: initialAdministrator.singleton })
     .from(initialAdministrator)
     .limit(1);
+  // @@INSERT:inspect@@
   return existing !== undefined;
 }
 
@@ -43,10 +46,12 @@ export async function bootstrapInitialAdministrator(
     const passwordHash = await hashPassword(password);
     const userId = randomUUID();
     const now = new Date();
+    const requestId = randomUUID();
     return await withSystemAudit(
       database,
-      { event: "bootstrap", actorId: null, requestId: randomUUID() },
+      { event: "bootstrap", actorId: null, requestId },
       async (tx) => {
+        // @@INSERT:beforeIdentity@@
         const [user] = await tx
           .insert(users)
           .values({
@@ -67,6 +72,7 @@ export async function bootstrapInitialAdministrator(
           .onConflictDoNothing({ target: initialAdministrator.singleton })
           .returning({ singleton: initialAdministrator.singleton });
         if (!authority) throw new BootstrapError("ALREADY_INITIALIZED");
+        // @@INSERT:afterIdentity@@
         return { userId };
       },
     );

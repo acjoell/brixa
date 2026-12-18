@@ -84,7 +84,7 @@ export async function withActivationWrite<T>(
 export async function lockAccount(tx: Pick<Write, "select">, userId: string) {
   const { users } = schema;
   const [user] = await tx
-    .select({ status: users.status, passwordHash: users.passwordHash })
+    .select({ status: users.status, passwordHash: users.passwordHash, canonicalIdentifier: users.canonicalIdentifier })
     .from(users)
     .where(eq(users.id, userId));
   return user;

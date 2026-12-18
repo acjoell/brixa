@@ -7,10 +7,11 @@ import {
   createAccountActivationService,
   createActivationValidationService,
 } from "./activate-account.js";
+import { createAdminDenialBudget } from "./admin-denial-budget.js";
 import { createPasswordChangeService } from "./change-password.js";
 import { createAuthHttpApp } from "./http.js";
 import { createAuthHttpTransport, isMutableMethod } from "./http-transport.js";
-import { isInitialAdministrator } from "./initial-administrator.js";
+// @@INSERT:docsImport@@
 import { createLoginService } from "./login.js";
 import { createLoginAbuseService } from "./login-abuse.js";
 import { createManagedActivationService } from "./managed-activation.js";
@@ -25,9 +26,9 @@ declare module "express-serve-static-core" {
 
 export const authRoutes = express();
 authRoutes.disable("x-powered-by");
-let docsGuard: RequestHandler | undefined;
 let businessAuth:
   | {
+      docsGuard?: RequestHandler;
       transport: ReturnType<typeof createAuthHttpTransport>;
       sessions: ReturnType<typeof createSessionService>;
     }
@@ -79,7 +80,7 @@ export function requireAuth({
 }
 
 export const protectApiDocs: RequestHandler = (req, res, next) => {
-  if (docsGuard) return docsGuard(req, res, next);
+  if (businessAuth?.docsGuard) return businessAuth.docsGuard(req, res, next);
   res.set("Cache-Control", "no-store").status(503).json({ error: "Service Unavailable" });
 };
 
@@ -108,6 +109,7 @@ export async function initializeAuthHttp(
   database: AuthDatabase,
   writer: ActivationDatabase,
   env = process.env,
+  denials = createAdminDenialBudget(env),
 ) {
   const transport = createAuthHttpTransport(mode, cookieName, env);
   const passwordPolicy = parsePasswordPolicy(env);
@@ -118,8 +120,9 @@ export async function initializeAuthHttp(
   const sessions = createSessionService(database, env);
   const login = await createLoginService(writer, env);
   const changePassword = createPasswordChangeService(writer, env);
+  // @@INSERT:administration@@
   const activation = {
-    managed: createManagedActivationService(writer, env),
+    managed: createManagedActivationService(writer, env, Date.now, denials),
     activateAccount: createAccountActivationService(writer, Date.now, passwordPolicy),
     validateToken: createActivationValidationService(writer),
     consumeIp: abuse.consumeActivationIp,
@@ -133,35 +136,15 @@ export async function initializeAuthHttp(
   };
   authRoutes.use(
     createAuthHttpApp(
-      { login, sessions, changePassword, activation },
+      {
+        login, sessions, changePassword, activation,
+        // @@INSERT:accounts@@
+      },
       transport,
       env,
       passwordPolicy,
     ),
   );
-  docsGuard = express.Router().use(
-    (_req, res, next) => {
-      res.set("Cache-Control", "no-store");
-      next();
-    },
-    transport.protect,
-    async (req, res, next) => {
-      try {
-        const userId = await sessions.validateSession(transport.readToken(req));
-        if (!userId) {
-          res.status(401).json({ error: "Unauthorized" });
-          return;
-        }
-        if (!(await isInitialAdministrator(database, userId))) {
-          res.status(403).json({ error: "Forbidden" });
-          return;
-        }
-      } catch {
-        res.status(500).json({ error: "Internal Server Error" });
-        return;
-      }
-      next();
-    },
-  );
   businessAuth = { transport, sessions };
+  // @@INSERT:docsGuard@@
 }

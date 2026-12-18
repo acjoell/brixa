@@ -252,6 +252,7 @@ describe.runIf(enabled)("sesiones PostgreSQL aisladas", () => {
         JSON.stringify({ ...journal, entries: [...journal.entries.slice(0, 2), platformAudit] }),
       );
       await migrate(database, { migrationsFolder });
+      // @@INSERT:auditColumns@@
     } finally {
       await rm(migrationsFolder, { recursive: true, force: true });
     }

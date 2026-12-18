@@ -1,19 +1,14 @@
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import {
-  hasActivationAuthority,
-  lockActivationUser,
-  readActivation,
-  withActivationWrite,
-} from "../db/activation-write.js";
+import { lockActivationUser, withActivationWrite } from "../db/activation-write.js";
 import type { ActivationDatabase } from "../db/activation-write.js";
 import type { AuthDatabase } from "../db/session-write.js";
 import { activationTokens, users } from "../db/schema.js";
 import { parseActivationExpiryHours } from "./activation-config.js";
 import { activationTokenDigest, generateActivationToken } from "./activation-token.js";
 import { AdminDenialRateLimitedError, createAdminDenialBudget } from "./admin-denial-budget.js";
-import { isInitialAdministrator } from "./initial-administrator.js";
+import { activationAuthority } from "./activation-authority.js";
 import { emailSchema } from "./email.js";
 import { recordSystemAudit, SystemAuditDenied } from "./system-audit.js";
 
@@ -21,8 +16,28 @@ import { recordSystemAudit, SystemAuditDenied } from "./system-audit.js";
 export type ActorContext = Readonly<{ userId: string; requestId: string }>;
 
 type ActivationCode =
-  "FORBIDDEN" | "INVALID_INPUT" | "ACCOUNT_NOT_PENDING" | "MANAGED_ACTIVATION_FAILED";
+  | "INVALID_SESSION"
+  | "FORBIDDEN"
+  | "INVALID_INPUT"
+  | "ACCOUNT_NOT_PENDING"
+  | "MANAGED_ACTIVATION_FAILED";
 type Write = Pick<AuthDatabase, "select" | "insert" | "update">;
+type ManagedActor = ActorContext & { readonly sessionToken?: unknown };
+type Action = "register" | "regenerate" | "revoke";
+export type ActivationAuthority = {
+  preflight?(
+    database: ActivationDatabase,
+    actorId: string,
+    denials: ReturnType<typeof createAdminDenialBudget>,
+  ): Promise<void>;
+  authorize(
+    tx: Write,
+    actor: ManagedActor,
+    action: Action,
+    targetUserId: string | undefined,
+    env: NodeJS.ProcessEnv,
+  ): Promise<boolean | null>;
+};
 type ClosedStatus = "revoked" | "expired";
 
 export class ManagedActivationError extends Error {
@@ -42,16 +57,32 @@ const correlationSchema = z
   .max(128)
   .regex(/^[a-zA-Z0-9._:-]+$/);
 
+export function confirmAdminDenial(
+  database: ActivationDatabase,
+  reservation: ReturnType<ReturnType<typeof createAdminDenialBudget>["reserve"]>,
+  context: { actorId: string | null; requestId: string },
+) {
+  return reservation.confirm((exhausted) =>
+    withActivationWrite(database, async (tx) => {
+      await recordSystemAudit(tx, { ...context, event: "platform_admin_access_denied" });
+      if (exhausted)
+        await recordSystemAudit(tx, { ...context, event: "platform_admin_abuse_detected" });
+    }),
+  );
+}
+
 export function createManagedActivationService(
   database: ActivationDatabase,
   env = process.env,
   clock = Date.now,
+  denials = createAdminDenialBudget(env),
 ) {
-  const denials = createAdminDenialBudget(env);
   const expiryMs = parseActivationExpiryHours(env) * 3_600_000;
 
   async function write<T>(
-    actor: ActorContext,
+    actor: ManagedActor,
+    action: Action,
+    targetUserId: string | undefined,
     operation: (tx: Write, audit: { actorId: string; requestId: string }) => Promise<T>,
   ): Promise<T> {
     try {
@@ -63,20 +94,20 @@ export function createManagedActivationService(
       ) {
         throw new ManagedActivationError("INVALID_INPUT");
       }
-      const wait = denials.retryAfter(actorId);
-      if (
-        wait !== undefined &&
-        !(await readActivation(database, (connection) =>
-          isInitialAdministrator(connection, actorId),
-        ))
-      ) {
-        throw new AdminDenialRateLimitedError(wait);
-      }
-
+      const identity = { userId: actorId, requestId, sessionToken: actor.sessionToken };
+      await activationAuthority.preflight?.(database, actorId, denials);
       let reservation: ReturnType<typeof denials.reserve> | undefined;
       try {
         return await withActivationWrite(database, async (tx) => {
-          if (!(await hasActivationAuthority(tx, actorId))) {
+          const allowed = await activationAuthority.authorize(
+            tx,
+            identity,
+            action,
+            userIdSchema.safeParse(targetUserId).success ? targetUserId : undefined,
+            env,
+          );
+          if (allowed === null) throw new ManagedActivationError("INVALID_SESSION");
+          if (!allowed) {
             reservation = denials.reserve(actorId);
             const [known] = await tx
               .select({ id: users.id })
@@ -88,14 +119,10 @@ export function createManagedActivationService(
         });
       } catch (error) {
         if (!(error instanceof SystemAuditDenied) || !reservation) throw error;
-        await reservation.confirm((exhausted) =>
-          withActivationWrite(database, async (tx) => {
-            const context = { actorId: error.actorId ?? null, requestId };
-            await recordSystemAudit(tx, { ...context, event: "platform_admin_access_denied" });
-            if (exhausted)
-              await recordSystemAudit(tx, { ...context, event: "platform_admin_abuse_detected" });
-          }),
-        );
+        await confirmAdminDenial(database, reservation, {
+          actorId: error.actorId ?? null,
+          requestId,
+        });
         throw new ManagedActivationError("FORBIDDEN");
       } finally {
         reservation?.release();
@@ -140,8 +167,8 @@ export function createManagedActivationService(
     return status;
   }
 
-  function registerAccount(actor: ActorContext, identifier: unknown) {
-    return write(actor, async (tx, audit) => {
+  function registerAccount(actor: ManagedActor, identifier: unknown) {
+    return write(actor, "register", undefined, async (tx, audit) => {
       const parsed = emailSchema.safeParse(identifier);
       if (!parsed.success) throw new ManagedActivationError("INVALID_INPUT");
       const canonicalIdentifier = parsed.data;
@@ -160,24 +187,25 @@ export function createManagedActivationService(
         return { created: false as const, userId: existing.id };
       }
       const emission = await issue(tx, created.id, now);
-      await recordSystemAudit(tx, { ...audit, event: "user_created" });
-      await recordSystemAudit(tx, { ...audit, event: "activation_token_issued" });
+      const subject = { ...audit, targetUserId: created.id };
+      await recordSystemAudit(tx, { ...subject, event: "user_created" });
+      await recordSystemAudit(tx, { ...subject, event: "activation_token_issued" });
       return { created: true as const, userId: created.id, ...emission };
     });
   }
 
   function changeToken(
-    actor: ActorContext,
+    actor: ManagedActor,
     userId: string,
     regenerate: true,
   ): Promise<{ closed: ClosedStatus | null; token: string; expiresAt: Date }>;
   function changeToken(
-    actor: ActorContext,
+    actor: ManagedActor,
     userId: string,
     regenerate: false,
   ): Promise<{ closed: ClosedStatus | null }>;
-  function changeToken(actor: ActorContext, userId: string, regenerate: boolean) {
-    return write(actor, async (tx, audit) => {
+  function changeToken(actor: ManagedActor, userId: string, regenerate: boolean) {
+    return write(actor, regenerate ? "regenerate" : "revoke", userId, async (tx, audit) => {
       if (!userIdSchema.safeParse(userId).success)
         throw new ManagedActivationError("INVALID_INPUT");
       const status = await lockActivationUser(tx, userId);
@@ -185,26 +213,27 @@ export function createManagedActivationService(
         throw new ManagedActivationError("ACCOUNT_NOT_PENDING");
       }
       const now = new Date(clock());
+      const subject = { ...audit, targetUserId: userId };
       const closed = await closeOpenToken(tx, userId, now);
       if (closed !== null) {
         await recordSystemAudit(tx, {
-          ...audit,
+          ...subject,
           event: closed === "expired" ? "activation_token_expired" : "activation_token_revoked",
         });
       }
       if (!regenerate) return { closed } as const;
 
       const emission = await issue(tx, userId, now);
-      await recordSystemAudit(tx, { ...audit, event: "activation_token_issued" });
+      await recordSystemAudit(tx, { ...subject, event: "activation_token_issued" });
       return { closed, ...emission };
     });
   }
 
   return {
     registerAccount,
-    revokeActivationToken: (actor: ActorContext, userId: string) =>
+    revokeActivationToken: (actor: ManagedActor, userId: string) =>
       changeToken(actor, userId, false),
-    regenerateActivationToken: (actor: ActorContext, userId: string) =>
+    regenerateActivationToken: (actor: ManagedActor, userId: string) =>
       changeToken(actor, userId, true),
   };
 }

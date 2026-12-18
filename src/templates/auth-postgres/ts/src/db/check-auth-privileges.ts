@@ -2,6 +2,7 @@ import { checkRuntimeIdentity, pool } from "./client.js";
 
 export async function checkAuthPrivileges(): Promise<void> {
   await checkRuntimeIdentity();
+  // @@INSERT:readPrivileges@@
   const { rows } = await pool.query<{ allowed: boolean }>(`
     SELECT NOT EXISTS (
         SELECT FROM unnest(ARRAY['public.users','public.sessions','public.activation_tokens','public.audit_log_system','public.login_abuse_counters','public.login_identifier_reservations']) AS t(name)
@@ -45,6 +46,7 @@ export async function checkAuthPrivileges(): Promise<void> {
     WITH RECURSIVE protected_views(relid, owner_rights, authority) AS (
       SELECT oid, false, relname = 'initial_administrator' FROM pg_class
       WHERE oid IN ('public.audit_log_system'::regclass, 'public.initial_administrator'::regclass)
+      // @@INSERT:authorityRoots@@
       UNION
       SELECT r.ev_class, a.owner_rights OR NOT EXISTS (
         SELECT FROM pg_options_to_table(v.reloptions)
@@ -60,6 +62,7 @@ export async function checkAuthPrivileges(): Promise<void> {
           OR has_any_column_privilege(p.proowner, 'public.audit_log_system', 'UPDATE')
           OR has_table_privilege(p.proowner, 'public.initial_administrator', 'DELETE,TRUNCATE,TRIGGER')
           OR has_any_column_privilege(p.proowner, 'public.initial_administrator', 'INSERT,UPDATE')
+          // @@INSERT:authorityRoutines@@
           OR pg_has_role(p.proowner, 'table_owner', 'USAGE'))
     )
     SELECT format('rutina %s', p.oid::regprocedure) AS object FROM privileged_routines p
@@ -69,9 +72,13 @@ export async function checkAuthPrivileges(): Promise<void> {
     SELECT format('trigger %I sobre %s', t.tgname, t.tgrelid::regclass)
       FROM pg_trigger t JOIN privileged_routines p ON p.oid = t.tgfoid
       WHERE NOT t.tgisinternal AND t.tgenabled <> 'D'
-        AND t.tgrelid IN ('public.users'::regclass,'public.sessions'::regclass,'public.activation_tokens'::regclass,'public.audit_log_system'::regclass,'public.login_abuse_counters'::regclass,'public.login_identifier_reservations'::regclass)
+        AND t.tgrelid IN ('public.users'::regclass,'public.sessions'::regclass,'public.activation_tokens'::regclass,'public.audit_log_system'::regclass,'public.login_abuse_counters'::regclass,'public.login_identifier_reservations'::regclass
+          // @@INSERT:writableTriggers@@
+        )
         AND ((t.tgtype::int & 4) <> 0 OR ((t.tgtype::int & 16) <> 0 AND t.tgrelid NOT IN ('public.audit_log_system'::regclass,'public.login_identifier_reservations'::regclass))
-          OR ((t.tgtype::int & 8) <> 0 AND t.tgrelid IN ('public.login_abuse_counters'::regclass,'public.login_identifier_reservations'::regclass)))
+          OR ((t.tgtype::int & 8) <> 0 AND t.tgrelid IN ('public.login_abuse_counters'::regclass,'public.login_identifier_reservations'::regclass
+          // @@INSERT:deleteTriggers@@
+        )))
     UNION ALL
     SELECT format('vista %s', v.oid::regclass) FROM protected_views a
       JOIN pg_class v ON v.oid = a.relid AND v.relkind = 'v'

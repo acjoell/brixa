@@ -55,6 +55,7 @@ export const auditLogSystem = pgTable(
   {
     id: uuid("id").notNull().primaryKey(),
     event: text("event").$type<SystemAuditEventName>().notNull(),
+    // @@INSERT:auditFields@@
     actorId: uuid("actor_id").references(() => users.id),
     requestId: text("request_id").notNull(),
     createdAt: instant("created_at").notNull(),
@@ -147,3 +148,5 @@ export const loginIdentifierReservations = pgTable(
     index("login_reservation_expiry_idx").on(table.expiresAtMs, table.id),
   ],
 );
+
+// @@INSERT:tables@@

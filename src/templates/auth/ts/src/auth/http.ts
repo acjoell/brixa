@@ -23,7 +23,10 @@ import { parsePasswordPolicy, PasswordPolicyError } from "./password-policy.js";
 import { tokenDigest } from "./sessions.js";
 import type { createSessionService } from "./sessions.js";
 
+// @@INSERT:imports@@
+
 type Services = {
+  // @@INSERT:accounts@@
   login: Awaited<ReturnType<typeof createLoginService>>;
   sessions: Pick<ReturnType<typeof createSessionService>, "validateSession" | "logout">;
   changePassword: ReturnType<typeof createPasswordChangeService>;
@@ -103,6 +106,8 @@ const handleError: ErrorRequestHandler = (error: unknown, _req, res, next) => {
     (error instanceof ManagedActivationError && error.code === "INVALID_INPUT")
   ) {
     res.status(400).json({ error: "Bad Request" });
+  } else if (error instanceof ManagedActivationError && error.code === "INVALID_SESSION") {
+    unauthorized(res);
   } else if (error instanceof ManagedActivationError && error.code === "FORBIDDEN") {
     res.status(403).json({ error: "Forbidden" });
   } else if (error instanceof ManagedActivationError && error.code === "ACCOUNT_NOT_PENDING") {
@@ -232,12 +237,22 @@ export function createAuthHttpApp(
     res.status(204).end();
   });
 
+  function managedActor(session: { userId: string; token: unknown }, res: Response) {
+    return {
+      userId: session.userId,
+      requestId: requestId(res),
+      // @@INSERT:proof@@
+    };
+  }
+
+  // @@INSERT:accountRoutes@@
+
   app.post("/register", json, async (req, res) => {
     const session = await authenticated(req, res);
     if (!session) return;
     const { email } = parseInput(registration, req.body);
     const result = await activation.managed.registerAccount(
-      { userId: session.userId, requestId: requestId(res) },
+      managedActor(session, res),
       email,
     );
     if (!result.created) {
@@ -257,7 +272,7 @@ export function createAuthHttpApp(
     if (!session) return;
     const { userId } = parseInput(activationTarget, req.body);
     await activation.managed.revokeActivationToken(
-      { userId: session.userId, requestId: requestId(res) },
+      managedActor(session, res),
       userId,
     );
     res.status(204).end();
@@ -268,7 +283,7 @@ export function createAuthHttpApp(
     if (!session) return;
     const { userId } = parseInput(activationTarget, req.body);
     const result = await activation.managed.regenerateActivationToken(
-      { userId: session.userId, requestId: requestId(res) },
+      managedActor(session, res),
       userId,
     );
     res.json({ activationUrl: activation.link(result.token), expiresAt: result.expiresAt });

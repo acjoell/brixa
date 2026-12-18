@@ -5,6 +5,7 @@ import { isDenialEvent, systemAuditEvents } from "./audit-events.js";
 import type { DenialEvent, SystemAuditEventName } from "./audit-events.js";
 
 type SystemAuditEvent = {
+  // @@INSERT:context@@
   event: SystemAuditEventName;
   actorId: string | null;
   requestId: string;
@@ -38,7 +39,10 @@ export async function recordSystemAudit(
   }
   await database
     .insert(auditLogSystem)
-    .values({ id: randomUUID(), event, actorId, requestId, createdAt: new Date() });
+    .values({
+      // @@INSERT:details@@
+      id: randomUUID(), event, actorId, requestId, createdAt: new Date(),
+    });
 }
 
 export class SystemAuditDenied extends Error {

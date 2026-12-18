@@ -19,6 +19,7 @@ async function runMigrations() {
 
   const entries = fs.readdirSync(migrationsFolder);
   const sqlFiles = entries.filter((file) => file.endsWith(".sql"));
+  // @@INSERT:requireHistory@@
   if (sqlFiles.length === 0) {
     console.log("No hay migraciones para aplicar en el directorio drizzle/.");
     return;
@@ -38,7 +39,9 @@ async function runMigrations() {
       FROM pg_catalog.pg_roles WHERE rolname = current_user
     `);
     if (rows[0]?.allowed !== true) throw new Error("Identidad PostgreSQL de migración insegura.");
+    // @@INSERT:beforeMigrate@@
     await migrate(drizzle(client), { migrationsFolder });
+    // @@INSERT:afterMigrate@@
     console.log("Migraciones aplicadas con éxito.");
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

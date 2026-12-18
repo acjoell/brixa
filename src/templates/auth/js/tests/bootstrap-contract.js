@@ -1,3 +1,4 @@
+// @@INSERT:imports@@
 import assert from "node:assert/strict";
 import { clearTimeout, setTimeout } from "node:timers";
 
@@ -13,7 +14,11 @@ function snapshot(database) {
   return Promise.all([
     database.select().from(users).orderBy(users.id),
     database.select().from(initialAdministrator),
-    database.select().from(auditLogSystem).orderBy(auditLogSystem.id),
+    database
+      .select()
+      .from(auditLogSystem)
+      // @@INSERT:authEvents@@
+      .orderBy(auditLogSystem.id),
     database.select().from(sessions),
   ]);
 }

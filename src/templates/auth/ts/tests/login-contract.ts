@@ -55,15 +55,6 @@ export async function checkLogin(
     email: adminEmail,
     password,
   });
-  const registration = await createManagedActivationService(activation).registerAccount(
-    { userId: admin, requestId: "register" },
-    managedEmail,
-  );
-  assert(registration.created);
-  assert.equal(
-    await createAccountActivationService(activation)(registration.token, password, "activate"),
-    true,
-  );
   const login = await testLogin(activation);
   const loginOther = await testLogin(other);
   const audit = (requestId: string) =>
@@ -79,6 +70,15 @@ export async function checkLogin(
     createHash("sha256").update(Buffer.from(token, "hex")).digest("hex"),
   );
   assert.equal((await audit("bootstrap-login"))[0].event, "login_succeeded");
+  const registration = await createManagedActivationService(activation).registerAccount(
+    { userId: admin, requestId: "register", sessionToken: token },
+    managedEmail,
+  );
+  assert(registration.created);
+  assert.equal(
+    await createAccountActivationService(activation)(registration.token, password, "activate"),
+    true,
+  );
   assert(await login(managedEmail, password, "managed-login"));
 
   const now = new Date();

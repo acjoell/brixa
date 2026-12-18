@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { openSqlite } from "../src/db/sqlite-files.js";
 import { authDatabase } from "../src/db/activation-write.js";
-import { migrateFixture, executeSql } from "./sqlite-fixture.js";
+import { migrateFixture, executeSql, migrationCount } from "./sqlite-fixture.js";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -42,7 +42,7 @@ it("recupera al administrador y conserva la auditoría SQLite al migrar desde 00
       async () => {
         await migrateFixture(first, { migrationsFolder: "drizzle" });
         const migrated = (await history()).rows;
-        assert.equal(migrated.length, 11);
+        assert.equal(migrated.length, await migrationCount());
         assert.deepEqual(migrated.slice(0, 6), priorHistory);
         await migrateFixture(first, { migrationsFolder: "drizzle" });
         assert.deepEqual((await history()).rows, migrated);
@@ -72,6 +72,7 @@ it("recupera al administrador y conserva la auditoría SQLite al migrar desde 00
             ? "CREATE TRIGGER reject_recovery BEFORE INSERT ON audit_log_system WHEN NEW.event='initial_admin_password_recovered' BEGIN SELECT RAISE(ABORT, 'fixture'); END"
             : "DROP TRIGGER reject_recovery",
         ),
+      // @@INSERT:legacySeed@@
     );
   } finally {
     second.close();

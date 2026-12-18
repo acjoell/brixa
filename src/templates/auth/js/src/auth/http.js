@@ -18,6 +18,8 @@ import { isPasswordWithinLimits } from "./password-limits.js";
 import { parsePasswordPolicy, PasswordPolicyError } from "./password-policy.js";
 import { tokenDigest } from "./sessions.js";
 
+// @@INSERT:imports@@
+
 const password = z.string().min(1).refine(isPasswordWithinLimits);
 const credentials = z.strictObject({ email: emailSchema, password });
 const registration = z.strictObject({ email: emailSchema });
@@ -69,6 +71,8 @@ const handleError = (error, _req, res, next) => {
     (error instanceof ManagedActivationError && error.code === "INVALID_INPUT")
   ) {
     res.status(400).json({ error: "Bad Request" });
+  } else if (error instanceof ManagedActivationError && error.code === "INVALID_SESSION") {
+    unauthorized(res);
   } else if (error instanceof ManagedActivationError && error.code === "FORBIDDEN") {
     res.status(403).json({ error: "Forbidden" });
   } else if (error instanceof ManagedActivationError && error.code === "ACCOUNT_NOT_PENDING") {
@@ -196,14 +200,21 @@ export function createAuthHttpApp(
     res.status(204).end();
   });
 
+  function managedActor(session, res) {
+    return {
+      userId: session.userId,
+      requestId: requestId(res),
+      // @@INSERT:proof@@
+    };
+  }
+
+  // @@INSERT:accountRoutes@@
+
   app.post("/register", json, async (req, res) => {
     const session = await authenticated(req, res);
     if (!session) return;
     const { email } = parseInput(registration, req.body);
-    const result = await activation.managed.registerAccount(
-      { userId: session.userId, requestId: requestId(res) },
-      email,
-    );
+    const result = await activation.managed.registerAccount(managedActor(session, res), email);
     if (!result.created) {
       res.json({ created: false, userId: result.userId });
       return;
@@ -220,10 +231,7 @@ export function createAuthHttpApp(
     const session = await authenticated(req, res);
     if (!session) return;
     const { userId } = parseInput(activationTarget, req.body);
-    await activation.managed.revokeActivationToken(
-      { userId: session.userId, requestId: requestId(res) },
-      userId,
-    );
+    await activation.managed.revokeActivationToken(managedActor(session, res), userId);
     res.status(204).end();
   });
 
@@ -232,7 +240,7 @@ export function createAuthHttpApp(
     if (!session) return;
     const { userId } = parseInput(activationTarget, req.body);
     const result = await activation.managed.regenerateActivationToken(
-      { userId: session.userId, requestId: requestId(res) },
+      managedActor(session, res),
       userId,
     );
     res.json({ activationUrl: activation.link(result.token), expiresAt: result.expiresAt });

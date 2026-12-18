@@ -50,6 +50,7 @@ export async function checkAuditTransactions(database, observer) {
   expect(await readUser()).toEqual([]);
   expect(await events()).toEqual([
     {
+      // @@INSERT:denialFields@@
       id: expect.any(String),
       event: "login_failed",
       actorId: null,

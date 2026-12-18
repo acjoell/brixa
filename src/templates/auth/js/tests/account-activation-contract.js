@@ -55,6 +55,10 @@ function activationFailed(operation) {
 }
 
 export async function checkAccountActivation(fixture, runtime, failAudit) {
+  const initialSessions = await fixture.owner
+    .select()
+    .from(sessions)
+    .orderBy(sessions.sessionTokenHash);
   const { activate, validate, manage, issue, account, audit, succeeded, setNow } =
     activationSetup(fixture);
   const consume = activate(runtime);
@@ -149,7 +153,10 @@ export async function checkAccountActivation(fixture, runtime, failAudit) {
   assert.deepEqual(closed.closedAt, expired.expiresAt);
   assert.equal((await account(expired.userId)).status, "pending_activation");
   assert.equal((await account(expired.userId)).passwordHash, null);
-  assert.deepEqual(await fixture.owner.select().from(sessions), []);
+  assert.deepEqual(
+    await fixture.owner.select().from(sessions).orderBy(sessions.sessionTokenHash),
+    initialSessions,
+  );
   const serializedAudit = JSON.stringify(await fixture.owner.select().from(auditLogSystem));
   for (const secret of [
     first.token,
@@ -163,6 +170,10 @@ export async function checkAccountActivation(fixture, runtime, failAudit) {
 }
 
 export async function checkAccountActivationRaces(fixture, runtime, race) {
+  const initialSessions = await fixture.owner
+    .select()
+    .from(sessions)
+    .orderBy(sessions.sessionTokenHash);
   const { activate, manage, issue, account, audit, succeeded, setNow } = activationSetup(fixture);
   const first = await issue(runtime, "race-consume");
   const [confirmed, racing] = await race(
@@ -236,5 +247,8 @@ export async function checkAccountActivationRaces(fixture, runtime, race) {
   );
   await audit("expires-while-waiting", ["activation_token_expired"]);
   await audit("after-expiry-race", []);
-  assert.deepEqual(await fixture.owner.select().from(sessions), []);
+  assert.deepEqual(
+    await fixture.owner.select().from(sessions).orderBy(sessions.sessionTokenHash),
+    initialSessions,
+  );
 }

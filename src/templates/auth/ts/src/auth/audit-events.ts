@@ -22,6 +22,7 @@ export const systemAuditCatalog = Object.freeze({
   initial_admin_password_recovered: { category: "security", severity: "warning" },
   platform_admin_abuse_detected: { category: "security", severity: "high", denial: true },
   password_change_abuse_detected: { category: "security", severity: "warning", denial: true },
+  // @@INSERT:events@@
 } as const satisfies Record<string, AuditMetadata>);
 
 export type SystemAuditEventName = keyof typeof systemAuditCatalog;

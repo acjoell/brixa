@@ -16,6 +16,7 @@ it("valida y cierra sesiones de login en SQLite en archivo", async () => {
   try {
     const database = authDatabase(client);
     await migrateFixture(client, { migrationsFolder: "drizzle" });
+    // @@INSERT:prepare@@
     await checkLogout(
       database,
       database,

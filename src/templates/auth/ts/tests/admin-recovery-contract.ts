@@ -24,6 +24,10 @@ export async function checkAdminRecovery(
   wrapWriter: (gate: (database: Database) => Database) => ActivationDatabase,
   upgrade: () => Promise<void>,
   failAudit: (enabled: boolean) => Promise<unknown>,
+  seed: (
+    db: Database,
+    credentials: { email: string; password: string },
+  ) => Promise<{ userId: string }> = bootstrapInitialAdministrator,
 ) {
   const email = "initial@example.test";
   const previous = "original test credential";
@@ -33,7 +37,7 @@ export async function checkAdminRecovery(
     recoverInitialAdministrator(owner, password, requestId);
   assert.equal(await recover(next, "missing"), false);
   assert.deepEqual(systemAuditCatalog[event], { category: "security", severity: "warning" });
-  const { userId } = await bootstrapInitialAdministrator(owner, { email, password: previous });
+  const { userId } = await seed(owner, { email, password: previous });
   const login = await testLogin(runtimeWriter);
   const validation = createSessionService(runtime);
   async function issue(password: string, requestId: string, identifier = email) {
@@ -63,11 +67,22 @@ export async function checkAdminRecovery(
       await owner.select().from(users).orderBy(users.id),
       await owner.select().from(initialAdministrator),
       await owner.select().from(sessions).orderBy(sessions.sessionTokenHash),
-      await owner.select().from(auditLogSystem).orderBy(auditLogSystem.id),
+      await owner
+        .select({
+          id: auditLogSystem.id,
+          event: auditLogSystem.event,
+          actorId: auditLogSystem.actorId,
+          requestId: auditLogSystem.requestId,
+          createdAt: auditLogSystem.createdAt,
+        })
+        .from(auditLogSystem)
+        .orderBy(auditLogSystem.id),
     ] as const;
-  const before = await read();
+  const historical = await read();
   await upgrade();
-  assert.deepEqual(await read(), before);
+  assert.deepEqual(await read(), historical);
+  // @@INSERT:preparePrincipal@@
+  const before = await read();
   const status = (value: "disabled" | "active") =>
     owner.update(users).set({ status: value }).where(eq(users.id, userId));
   await status("disabled");

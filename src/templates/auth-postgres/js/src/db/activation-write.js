@@ -20,7 +20,11 @@ export async function hasActivationAuthority(tx, actorId) {
 
 export async function lockAccount(tx, userId) {
   const [user] = await tx
-    .select({ status: users.status, passwordHash: users.passwordHash })
+    .select({
+      status: users.status,
+      passwordHash: users.passwordHash,
+      canonicalIdentifier: users.canonicalIdentifier,
+    })
     .from(users)
     .where(eq(users.id, userId))
     .for("no key update");

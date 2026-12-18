@@ -1157,7 +1157,18 @@ async function applySetup(options: UserOptions): Promise<void> {
 // Setup exige que los directorios del proyecto que alojan .env no permitan escritura de terceros.
 const SETUP_DIRECTORY_MODE = 0o755;
 
-export async function generate(input: UserOptions): Promise<GenerateResult> {
+export function generate(input: UserOptions): Promise<GenerateResult> {
+  return generateProject(input, false);
+}
+
+// Composición interna para probar el overlay antes de ofrecerlo en el CLI.
+export function generateRbacFixture(input: UserOptions): Promise<GenerateResult> {
+  if (!input.auth || input.modality === "frontend" || !input.database || input.database === "none")
+    throw new Error("RBAC requiere backend con Auth y persistencia.");
+  return generateProject(input, true);
+}
+
+async function generateProject(input: UserOptions, rbac: boolean): Promise<GenerateResult> {
   const authOptions = validateAuthOptions(input);
   if (!authOptions.ok) return authOptions;
 
@@ -1250,7 +1261,7 @@ export async function generate(input: UserOptions): Promise<GenerateResult> {
         await applyAuthUiOverlay(frontendDest, language, options.authAppMode, options.i18n);
       }
       await composeFrontendInsertionPoints(frontendDest, language, options);
-      await composeBackendInsertionPoints(backendDest, options);
+      await composeBackendInsertionPoints(backendDest, options, rbac);
       await applySetup(options);
       await writeProjectDocs(options);
 
@@ -1313,7 +1324,7 @@ export async function generate(input: UserOptions): Promise<GenerateResult> {
           options,
           options.docker ? outputDir : undefined,
         );
-      await composeBackendInsertionPoints(outputDir, options);
+      await composeBackendInsertionPoints(outputDir, options, rbac);
     }
     await applySetup(options);
     await writeProjectDocs(options);
@@ -1404,10 +1415,333 @@ async function copyFile(src: string, dest: string, projectName: string): Promise
   }
 }
 
+async function composePersistence(backend: string, options: UserOptions, rbac: boolean) {
+  const { database, language } = options;
+  if (!database || database === "none") return;
+  const postgres = database === "postgres";
+  async function compose(
+    file: string,
+    points: Record<string, string[]>,
+    root = "src",
+    authOnly: Record<string, string[]> = {},
+  ) {
+    const target = path.join(backend, root, file + "." + language);
+    const content = await fs.readFile(target, "utf8");
+    const contributions: InsertionMap = {};
+    for (const [point, lines] of Object.entries(rbac ? points : authOnly))
+      contributions[point] = [{ contributor: rbac ? "rbac" : "auth", lines }];
+    await fs.writeFile(target, resolveInsertionPoints(content, contributions));
+  }
+
+  if (rbac) {
+    const overlay = path.join(templatesDir(), "rbac-" + database);
+    const history = path.join(backend, "drizzle");
+    const journalFile = path.join(history, "meta/_journal.json");
+    const journal = JSON.parse(await fs.readFile(journalFile, "utf8")) as {
+      entries: { idx: number; version: string; when: number; tag: string; breakpoints: boolean }[];
+    };
+    const last = journal.entries.at(-1);
+    const when = postgres ? 1797485412493 : 1797485412996;
+    if (
+      journal.entries.length !== 11 ||
+      last?.idx !== 10 ||
+      last.tag !== "0010_password_change_abuse_audit" ||
+      last.when >= when
+    )
+      throw new Error("Historial Auth incompatible con RBAC.");
+    for (const file of [
+      "0011_rbac.sql",
+      "meta/0011_snapshot.json",
+      "0012_role_created.sql",
+      "meta/0012_snapshot.json",
+      "0013_role_governance.sql",
+      "meta/0013_snapshot.json",
+      "0014_user_status.sql",
+      "meta/0014_snapshot.json",
+      "0015_local_account.sql",
+      "meta/0015_snapshot.json",
+    ])
+      await fs.copyFile(
+        path.join(overlay, "drizzle", file),
+        path.join(history, file),
+        fs.constants.COPYFILE_EXCL,
+      );
+    journal.entries.push({
+      idx: 11,
+      version: last.version,
+      when,
+      tag: "0011_rbac",
+      breakpoints: true,
+    });
+    journal.entries.push({
+      idx: 12,
+      version: last.version,
+      when: 1797514031000,
+      tag: "0012_role_created",
+      breakpoints: true,
+    });
+    journal.entries.push({
+      idx: 13,
+      version: last.version,
+      when: 1797514032000,
+      tag: "0013_role_governance",
+      breakpoints: true,
+    });
+    journal.entries.push({
+      idx: 14,
+      version: last.version,
+      when: 1797514033000,
+      tag: "0014_user_status",
+      breakpoints: true,
+    });
+    journal.entries.push({
+      idx: 15,
+      version: last.version,
+      when: 1797514034000,
+      tag: "0015_local_account",
+      breakpoints: true,
+    });
+    await fs.writeFile(journalFile, JSON.stringify(journal, null, 2));
+    for (const folder of [overlay, path.join(templatesDir(), "rbac")])
+      await copyDir(path.join(folder, language), backend, path.basename(backend));
+    const manifest = path.join(backend, "package.json");
+    const base = JSON.parse(await fs.readFile(manifest, "utf8")) as PackageJson;
+    const command =
+      (language === "ts" ? "node --import tsx " : "node ") +
+      "src/auth/local-account-cli." +
+      language;
+    const pkg = mergePackageJson(
+      base,
+      {
+        scripts: {
+          "auth:recover-password": command + " password",
+          "auth:change-email": command + " email",
+        },
+      },
+      "rbac",
+    );
+    await fs.writeFile(manifest, JSON.stringify(pkg, null, 2) + "\n");
+    await compose("auth/local-account-cli", {
+      administrator: [
+        postgres
+          ? 'import { withPostgresAdministrator as withAdministrator } from "../db/bootstrap.js";'
+          : 'import { withSqliteAdministrator as withAdministrator } from "../db/local-admin.js";',
+        "process.exitCode = await runLocalAccountConsole(withAdministrator);",
+      ],
+    });
+    await compose("rbac/catalog", {
+      docs: options.apiDocs
+        ? [
+            '{ resource: "swagger", actions: [{ action: "read", description: "Consultar Swagger", principalOnly: false }] },',
+          ]
+        : [],
+    });
+  }
+
+  await compose("db/migrate", {
+    requireHistory: [
+      'if (!sqlFiles.includes("0011_rbac.sql") || !sqlFiles.includes("0012_role_created.sql") || !sqlFiles.includes("0013_role_governance.sql") || !sqlFiles.includes("0014_user_status.sql") || !sqlFiles.includes("0015_local_account.sql")) throw new Error("Falta la migración RBAC.");',
+    ],
+    beforeMigrate: [
+      'const {checkInstallation, synchronize} = await import("./rbac-migrate.js");',
+      (postgres ? "await " : "") + "checkInstallation(client);",
+    ],
+    afterMigrate: [
+      'try { await synchronize(client); } catch { throw new Error("Esquema migrado. Falló la sincronización RBAC."); }',
+    ],
+  });
+  if (!options.auth) return;
+  const fields = [
+    "roleId",
+    "targetRoleId",
+    "permissionId",
+    "targetUserId",
+    "previousValue",
+    "newValue",
+  ];
+  await compose("db/schema", {
+    tables: ['export * from "./rbac-schema.js";'],
+    auditFields: fields.map((key) => {
+      const column = key.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase());
+      const type = postgres && key.endsWith("Id") && key !== "permissionId" ? "uuid" : "text";
+      return key + ": " + type + '("' + column + '"),';
+    }),
+  });
+  await compose("auth/audit-events", {
+    events: [
+      ...[
+        "permission_added",
+        "permission_retired",
+        "permission_reactivated",
+        "permission_description_changed",
+        "role_permission_removed",
+        "scope_permission_removed",
+        "principal_role_created",
+        "principal_permission_added",
+        "role_created",
+        "role_renamed",
+        "role_deleted",
+        "role_assigned",
+        "role_revoked",
+        "role_permission_added",
+        "scope_created",
+        "scope_deleted",
+        "scope_permission_added",
+      ].map((name) => name + ': { category: "security", severity: "info" },'),
+      'user_reactivated: { category: "identity", severity: "info" },',
+      'user_password_recovered: { category: "security", severity: "warning" },',
+      'user_email_changed: { category: "identity", severity: "warning" },',
+    ],
+  });
+  const audit: Record<string, string[]> = {
+    details: fields.map((key) => key + ": input." + key + ","),
+  };
+  if (language === "ts") audit.context = fields.map((key) => key + "?: string;");
+  await compose("auth/system-audit", audit);
+  await compose(
+    "auth/http-runtime",
+    {
+      administration: ['const { createRoleService } = await import("../rbac/administration.js");'],
+      accounts: ["accounts: createRoleService(writer, denials, env),"],
+      docsImport: options.apiDocs
+        ? ['import { requirePermission } from "../rbac/require-permission.js";']
+        : [],
+      docsGuard: options.apiDocs
+        ? [
+            'businessAuth.docsGuard = express.Router().use(requireAuth(), requirePermission(database, "swagger.read"));',
+          ]
+        : [],
+    },
+    "src",
+    {
+      docsImport: ['import { isInitialAdministrator } from "./initial-administrator.js";'],
+      docsGuard: await readFragment(path.join(templatesDir(), "auth", language), "http.docs-guard"),
+    },
+  );
+  const http: Record<string, string[]> = {
+    proof: ["sessionToken: session.token,"],
+    imports: ['import { mountAccountStatus } from "./account-status-http.js";'],
+    accountRoutes: [
+      "if (services.accounts) mountAccountStatus(app, services.accounts, json, authenticated);",
+    ],
+  };
+  if (language === "ts") http.accounts = ["accounts?: Parameters<typeof mountAccountStatus>[1];"];
+  await compose("auth/http", http);
+  await compose("auth/bootstrap", {
+    imports: ['import { beginBootstrap, createPrincipal } from "../rbac/authority.js";'],
+    inspect: [
+      "if (existing) return database.transaction(async tx => Boolean(await beginBootstrap(tx)));",
+    ],
+    beforeIdentity: [
+      'if (await beginBootstrap(tx)) throw new BootstrapError("ALREADY_INITIALIZED");',
+    ],
+    afterIdentity: ["await createPrincipal(tx,userId,requestId);"],
+  });
+
+  // Las pruebas de Auth también se ejecutan con sus esquemas históricos.
+  const nullFields = fields.map((key) => key + ": null,");
+  await compose(
+    "admin-recovery-contract",
+    {
+      preparePrincipal: [
+        'const { applicationCatalog } = await import("../src/rbac/catalog.js");',
+        'const { permissions } = await import("../src/db/rbac-schema.js");',
+        "await owner.insert(permissions).values(applicationCatalog().map(({id, description, principalOnly}) => ({id, description, principalOnly, active: true})));",
+        'await owner.transaction(async tx => (await import("../src/rbac/authority.js")).createPrincipal(tx, userId, randomUUID()));',
+      ],
+    },
+    "tests",
+  );
+  await compose("system-audit-contract", { denialFields: nullFields }, "tests");
+  await compose(
+    "bootstrap-contract",
+    {
+      imports: ['import { eq } from "drizzle-orm";'],
+      authEvents: ['.where(eq(auditLogSystem.event, "bootstrap"))'],
+    },
+    "tests",
+  );
+  if (postgres) {
+    const writableTables = [
+      ", 'public.rbac_roles'::regclass, 'public.rbac_user_roles'::regclass, 'public.rbac_role_permissions'::regclass, 'public.rbac_admin_scopes'::regclass, 'public.rbac_scope_permissions'::regclass",
+    ];
+    await compose("db/check-auth-privileges", {
+      readPrivileges: ['await (await import("./rbac-startup.js")).checkRbacPrivileges();'],
+      writableTriggers: writableTables,
+      deleteTriggers: writableTables,
+      authorityRoots: [
+        "UNION SELECT oid, false, true FROM pg_class",
+        "WHERE relnamespace = 'public'::regnamespace AND relname IN",
+        "  ('rbac_roles','rbac_permissions','rbac_user_roles','rbac_role_permissions','rbac_admin_scopes','rbac_scope_permissions')",
+      ],
+      authorityRoutines: [
+        "OR EXISTS (SELECT FROM protected_views a WHERE a.authority AND (",
+        "  has_table_privilege(p.proowner, a.relid, 'DELETE,TRUNCATE,TRIGGER')",
+        "  OR has_any_column_privilege(p.proowner, a.relid, 'INSERT,UPDATE')))",
+      ],
+    });
+    await compose(
+      "session-postgres.test",
+      {
+        auditColumns: [
+          'await first.query("ALTER TABLE audit_log_system ADD role_id uuid, ADD target_role_id uuid, ADD permission_id text, ADD target_user_id uuid, ADD previous_value text, ADD new_value text");',
+        ],
+      },
+      "tests",
+    );
+  } else {
+    await compose(
+      "activation-http.test",
+      {
+        catalog: ['await (await import("../src/rbac/authority.js")).synchronizeCatalog(database);'],
+        principal: [
+          'await database.transaction(async tx => (await import("../src/rbac/authority.js")).createPrincipal(tx,adminId,randomUUID()));',
+        ],
+      },
+      "tests",
+    );
+    await compose(
+      "system-audit.test",
+      { logoutFields: nullFields, bootstrapFields: nullFields },
+      "tests",
+    );
+    await compose(
+      "admin-recovery.test",
+      { legacySeed: ['(await import("./historical-bootstrap.js")).historicalBootstrap(first),'] },
+      "tests",
+    );
+    for (const name of ["bootstrap", "login", "change-password", "logout", "auth-http-sqlite"]) {
+      const db = name === "login" ? "owner" : "database";
+      await compose(
+        name + ".test",
+        {
+          ...(name === "auth-http-sqlite"
+            ? {
+                docsCatalog: [
+                  'const { synchronizeCatalog, createPrincipal } = await import("../src/rbac/authority.js");',
+                  "await synchronizeCatalog(db);",
+                ],
+                docsPrincipal: [
+                  "await db.transaction(async tx => createPrincipal(tx,userId,randomUUID()));",
+                ],
+              }
+            : {}),
+          prepare: [
+            'await (await import("../src/rbac/authority.js")).synchronizeCatalog(' + db + ");",
+          ],
+        },
+        "tests",
+      );
+    }
+  }
+}
+
 async function composeBackendInsertionPoints(
   backendDir: string,
   options: UserOptions,
+  rbac: boolean,
 ): Promise<void> {
+  await composePersistence(backendDir, options, rbac);
   for (const basename of ["app", "index"] as const) {
     const file = path.join(backendDir, "src", `${basename}.${options.language}`);
     const content = await fs.readFile(file, "utf8");
@@ -1477,6 +1811,11 @@ async function composeBackendInsertionPoints(
         `await initializeAuthHttp(${JSON.stringify(options.authTransport ?? DEFAULT_AUTH_TRANSPORT)}, ${JSON.stringify(name)}, db, writer);`,
       ]);
     }
+    if (rbac && basename === "index")
+      add("startup", "rbac", [
+        'const { checkRbacStartup } = await import("./db/rbac-startup.js");',
+        "await checkRbacStartup();",
+      ]);
     const result = Object.keys(insertions).length
       ? resolveInsertionPoints(content, insertions)
       : cleaned;

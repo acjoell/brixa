@@ -16,6 +16,7 @@ it("cambia la contraseña de forma atómica en SQLite en archivo", async () => {
   try {
     const database = authDatabase(client);
     await migrateFixture(client, { migrationsFolder: "drizzle" });
+    // @@INSERT:prepare@@
     await checkPasswordChange(
       database,
       database,

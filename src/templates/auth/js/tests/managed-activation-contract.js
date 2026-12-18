@@ -1,8 +1,9 @@
+import { activationActors } from "./activation-actors.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 
-import { activationTokens, auditLogSystem, initialAdministrator, users } from "../src/db/schema.js";
+import { activationTokens, auditLogSystem, users } from "../src/db/schema.js";
 import { activationTokenDigest } from "../src/auth/activation-token.js";
 import { createManagedActivationService } from "../src/auth/managed-activation.js";
 
@@ -44,13 +45,12 @@ export async function managedActivationFixture(owner) {
       updatedAt: now,
     },
   ]);
-  await owner.insert(initialAdministrator).values({ singleton: "initial", userId: admin });
+  const actors = await activationActors(owner, admin, outsider);
   const tokenRows = (userId) =>
     owner.select().from(activationTokens).where(eq(activationTokens.userId, userId));
   const accounts = () => owner.select().from(users).orderBy(users.id);
   const allTokens = () =>
     owner.select().from(activationTokens).orderBy(activationTokens.tokenDigest);
-  const actor = (requestId, userId = admin) => ({ userId, requestId });
   const audit = async (requestId, expected, expectedActor = admin) => {
     const events = await owner
       .select()
@@ -64,7 +64,7 @@ export async function managedActivationFixture(owner) {
     outsider,
     disabled,
     initialTime,
-    actor,
+    ...actors,
     tokenRows,
     accounts,
     allTokens,
@@ -113,9 +113,9 @@ export async function checkManagedActivation(fixture, runtime, failAudit) {
   await audit("outsider", ["platform_admin_access_denied"], outsider);
   await rejectsWith(
     service.registerAccount(actor("unknown", randomUUID()), "unknown@example.test"),
-    "FORBIDDEN",
+    fixture.invalidActor,
   );
-  await audit("unknown", ["platform_admin_access_denied"], null);
+  await audit("unknown", fixture.invalidEvents, null);
 
   await failAudit("activation_token_issued", true);
   await rejectsWith(
@@ -213,7 +213,7 @@ export async function checkManagedActivation(fixture, runtime, failAudit) {
   assert.deepEqual(await accounts(), accountsBeforeDenial);
   assert.deepEqual(await tokenRows(created.userId), persisted);
 
-  await owner.update(initialAdministrator).set({ userId: outsider });
+  await fixture.promote(true);
   try {
     for (let index = 0; index < 3; index++)
       assert.equal(
@@ -226,7 +226,7 @@ export async function checkManagedActivation(fixture, runtime, failAudit) {
         false,
       );
   } finally {
-    await owner.update(initialAdministrator).set({ userId: fixture.admin });
+    await fixture.promote(false);
   }
 
   await failAudit("activation_token_issued", true);
@@ -325,12 +325,12 @@ export async function checkManagedActivationRace(fixture, race) {
   );
   assert(denied.status === "rejected");
   assert(denied.reason instanceof Error);
-  assert.equal(denied.reason.message, "FORBIDDEN");
+  assert.equal(denied.reason.message, fixture.invalidActor);
   assert.deepEqual(
     await accounts(),
     before.map((user) => (user.id === admin ? { ...user, status: "disabled" } : user)),
   );
-  await audit("race-disabled", ["platform_admin_access_denied"]);
+  await audit("race-disabled", fixture.invalidEvents);
 }
 
 // Mantiene abierta la transacción real después de ejecutar las escrituras.

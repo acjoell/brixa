@@ -56,9 +56,11 @@ it.each(["cookie", "bearer"] as const)(
           updatedAt: now,
         })),
       );
+      // @@INSERT:catalog@@
       await database
         .insert(schema.initialAdministrator)
         .values({ singleton: "initial", userId: adminId });
+      // @@INSERT:principal@@
       const sessions = createSessionService(database, env);
       const adminToken = (await sessions.createSession(adminId))!;
       const memberToken = (await sessions.createSession(memberId))!;

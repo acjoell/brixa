@@ -4,7 +4,13 @@ import { checkAuditTransactions } from "./system-audit-contract.js";
 import { randomUUID } from "node:crypto";
 import { openSqlite } from "../src/db/sqlite-files.js";
 import { authDatabase } from "../src/db/activation-write.js";
-import { migrateFixture, executeSql } from "./sqlite-fixture.js";
+import {
+  migrateFixture,
+  executeSql,
+  migrationCount,
+  historicalAudit,
+  seedHistoricalAudit,
+} from "./sqlite-fixture.js";
 import { expect, it } from "vitest";
 import * as schema from "../src/db/schema.js";
 import { recordSystemAudit } from "../src/auth/system-audit.js";
@@ -55,6 +61,7 @@ it("persiste solo los campos de auditoría permitidos y conserva la correlación
     const rows = await db.select().from(schema.auditLogSystem);
     expect(rows).toHaveLength(2);
     expect(rows).toContainEqual({
+      // @@INSERT:logoutFields@@
       event: "logout",
       actorId: id,
       requestId: input.requestId,
@@ -62,6 +69,7 @@ it("persiste solo los campos de auditoría permitidos y conserva la correlación
       createdAt: expect.any(Date),
     });
     expect(rows).toContainEqual({
+      // @@INSERT:bootstrapFields@@
       event: "bootstrap",
       actorId: null,
       requestId: "cli-1",
@@ -145,12 +153,12 @@ it.each([2, 4])(
         lastActivityAt: now,
         idleExpiresAt: new Date(now.getTime() + 60000),
       });
-      await recordSystemAudit(db, { event: "logout", actorId: id, requestId: "original" });
+      seedHistoricalAudit(client, "logout", id, "original");
       const readData = () =>
         Promise.all([
           db.select().from(schema.users),
           db.select().from(schema.sessions),
-          db.select().from(schema.auditLogSystem),
+          historicalAudit(client),
         ]);
       const before = await readData();
       const previousHistory = await migrationHistory(client);
@@ -198,7 +206,7 @@ it.each([2, 4])(
       await expect(
         executeSql(
           client,
-          "INSERT INTO audit_log_system VALUES ('invalid', 'unknown', NULL, 'new', 0)",
+          "INSERT INTO audit_log_system(id,event,actor_id,request_id,created_at) VALUES ('invalid', 'unknown', NULL, 'new', 0)",
         ),
       ).rejects.toThrow(/audit_system_event/);
       const events = () =>
@@ -243,12 +251,11 @@ it("revierte una reconstrucción interrumpida y permite reintentar la migración
   const dir = await mkdtemp(path.join(tmpdir(), "audit-rollback-"));
   const client = openSqlite({ url: "file:" + path.join(dir, "auth.db") });
   try {
-    const db = authDatabase(client);
     await migrateFixture(client, {
       migrationsFolder: await copyAuditMigrations(path.join(dir, "before"), 2),
     });
-    await recordSystemAudit(db, { event: "bootstrap", actorId: null, requestId: "original" });
-    const entries = () => db.select().from(schema.auditLogSystem);
+    seedHistoricalAudit(client, "bootstrap", null, "original");
+    const entries = () => historicalAudit(client);
     const auditSchema = async () =>
       (
         await executeSql(
@@ -310,12 +317,12 @@ it("preserva los datos desde 0002 y restringe la autoridad inicial a una cuenta 
       lastActivityAt: now,
       idleExpiresAt: now,
     });
-    await recordSystemAudit(db, { event: "logout", actorId: id, requestId: "before-0003" });
+    seedHistoricalAudit(client, "logout", id, "before-0003");
     const readData = () =>
       Promise.all([
         db.select().from(schema.users).orderBy(schema.users.id),
         db.select().from(schema.sessions),
-        db.select().from(schema.auditLogSystem),
+        historicalAudit(client),
       ]);
     const before = await readData();
     const history = await migrationHistory(client);
@@ -380,7 +387,7 @@ it.each(["vacía", "desde 0003", "desde 0009"])("tokens SQLite %s", async (scena
         db.select().from(schema.users),
         db.select().from(schema.sessions),
         db.select().from(schema.initialAdministrator),
-        db.select().from(schema.auditLogSystem),
+        historicalAudit(client),
       ]);
     if (scenario !== "vacía") {
       const count = scenario === "desde 0003" ? 4 : 10;
@@ -394,14 +401,14 @@ it.each(["vacía", "desde 0003", "desde 0009"])("tokens SQLite %s", async (scena
         idleExpiresAt: expiresAt,
       });
       await db.insert(schema.initialAdministrator).values({ singleton: "initial", userId });
-      await recordSystemAudit(db, { event: "bootstrap", actorId: userId, requestId: "existing" });
+      seedHistoricalAudit(client, "bootstrap", userId, "existing");
     }
     const before = scenario !== "vacía" ? await readData() : [[], [], [], []];
     const history = scenario !== "vacía" ? await migrationHistory(client) : [];
     await migrateFixture(client, { migrationsFolder: "drizzle" });
     const migrated = await migrationHistory(client);
     expect(migrated.slice(0, history.length)).toEqual(history);
-    expect(migrated).toHaveLength(11);
+    expect(migrated).toHaveLength(await migrationCount());
     expect(await readData()).toEqual(before);
     await migrateFixture(client, { migrationsFolder: "drizzle" });
     expect(await migrationHistory(client)).toEqual(migrated);

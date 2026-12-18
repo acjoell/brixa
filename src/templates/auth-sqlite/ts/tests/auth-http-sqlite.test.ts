@@ -28,6 +28,7 @@ it("completa el ciclo Auth con cookies y SQLite en archivo", async () => {
   const database = authDatabase(client);
   try {
     await migrateFixture(client, { migrationsFolder: "drizzle" });
+    // @@INSERT:prepare@@
     await checkAuthLifecycle(
       "cookie",
       database,
@@ -266,7 +267,9 @@ for (const mode of ["cookie", "bearer"] as const) {
           expect(await response.json()).toEqual({ error: "Forbidden" });
         }
 
+        // @@INSERT:docsCatalog@@
         await db.insert(schema.initialAdministrator).values({ singleton: "initial", userId });
+        // @@INSERT:docsPrincipal@@
         expect((await fetch(base + "/docs/", { headers: first })).status).toBe(403);
         for (const path of docsPaths) {
           const response = await get(path, first);

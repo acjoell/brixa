@@ -1,0 +1,24 @@
+businessAuth.docsGuard = express.Router().use(
+  (_req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  },
+  transport.protect,
+  async (req, res, next) => {
+    try {
+      const userId = await sessions.validateSession(transport.readToken(req));
+      if (!userId) {
+        res.status(401).json({ error: "Unauthorized" });
+        return;
+      }
+      if (!(await isInitialAdministrator(database, userId))) {
+        res.status(403).json({ error: "Forbidden" });
+        return;
+      }
+    } catch {
+      res.status(500).json({ error: "Internal Server Error" });
+      return;
+    }
+    next();
+  },
+);

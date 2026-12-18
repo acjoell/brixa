@@ -16,6 +16,7 @@ it("login SQLite en archivo: credenciales, auditoría, rollback y concurrencia",
   try {
     const owner = authDatabase(client);
     await migrateFixture(client, { migrationsFolder: "drizzle" });
+    // @@INSERT:prepare@@
     await checkLogin(
       owner,
       authDatabase(runtime),

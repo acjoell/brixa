@@ -21,9 +21,14 @@ export async function recordSystemAudit(database, input) {
   ) {
     throw new Error("Evento de auditoría no válido.");
   }
-  await database
-    .insert(auditLogSystem)
-    .values({ id: randomUUID(), event, actorId, requestId, createdAt: new Date() });
+  await database.insert(auditLogSystem).values({
+    // @@INSERT:details@@
+    id: randomUUID(),
+    event,
+    actorId,
+    requestId,
+    createdAt: new Date(),
+  });
 }
 
 export class SystemAuditDenied extends Error {

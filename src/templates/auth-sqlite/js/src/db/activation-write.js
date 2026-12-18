@@ -72,7 +72,11 @@ export async function withActivationWrite(openDatabase, operation) {
 export async function lockAccount(tx, userId) {
   const { users } = schema;
   const [user] = await tx
-    .select({ status: users.status, passwordHash: users.passwordHash })
+    .select({
+      status: users.status,
+      passwordHash: users.passwordHash,
+      canonicalIdentifier: users.canonicalIdentifier,
+    })
     .from(users)
     .where(eq(users.id, userId));
   return user;
