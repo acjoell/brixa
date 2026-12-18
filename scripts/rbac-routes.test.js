@@ -6,6 +6,30 @@ import { expect, it } from "vitest";
 import { generate, generateRbacFixture } from "../src/generator/generate.ts";
 
 // Inventario de registros Express de la composición generada, sin depender de OpenAPI.
+const roleOperations = new Map([
+  ["GET /rbac/permissions", "queries.listPermissions"],
+  ["GET /rbac/roles", "queries.listRoles"],
+  ["POST /rbac/roles", "roles.createRole"],
+  ["GET /rbac/roles/:roleId", "queries.getRole"],
+  ["PATCH /rbac/roles/:roleId", "roles.renameRole"],
+  ["DELETE /rbac/roles/:roleId", "roles.deleteRole"],
+  ["PUT /rbac/roles/:roleId/permissions/:permissionId", "roles.grantPermission"],
+  ["DELETE /rbac/roles/:roleId/permissions/:permissionId", "roles.revokePermission"],
+  ["GET /rbac/users/:userId/roles", "queries.userRoles"],
+  ["PUT /rbac/users/:userId/roles/:roleId", "roles.assignRole"],
+  ["DELETE /rbac/users/:userId/roles/:roleId", "roles.revokeRole"],
+  ["GET /rbac/roles/:roleId/delegation", "queries.delegation"],
+  ["PUT /rbac/roles/:roleId/delegation/:targetRoleId", "roles.createScope"],
+  ["DELETE /rbac/roles/:roleId/delegation/:targetRoleId", "roles.deleteScope"],
+  [
+    "PUT /rbac/roles/:roleId/delegation/:targetRoleId/permissions/:permissionId",
+    "roles.grantScopePermission",
+  ],
+  [
+    "DELETE /rbac/roles/:roleId/delegation/:targetRoleId/permissions/:permissionId",
+    "roles.revokeScopePermission",
+  ],
+]);
 const publicRoutes = [
   "GET /health",
   "POST /auth/login",
@@ -66,6 +90,7 @@ it.each(["ts", "js"])(
         const code = await readFile(join(src, file), "utf8");
         const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest);
         const status = file === join("auth", "account-status-http." + language);
+        const rbac = file === join("rbac", "http." + language);
         const auth = status || file === join("auth", "http." + language);
         function visit(node) {
           ts.forEachChild(node, visit);
@@ -80,7 +105,8 @@ it.each(["ts", "js"])(
           const [path, handler] = node.arguments;
           if (method === "use" && !ts.isStringLiteralLike(path)) return;
           expect(ts.isStringLiteralLike(path), file).toBe(true);
-          const key = method.toUpperCase() + " " + (auth ? "/auth" : "") + path.text;
+          const key =
+            method.toUpperCase() + " " + (auth ? "/auth" : rbac ? "/rbac" : "") + path.text;
           if (path.text === "/docs") {
             docs.push([key, ts.isArrowFunction(handler) ? "redirect" : handler.getText(source)]);
             return;
@@ -88,6 +114,23 @@ it.each(["ts", "js"])(
           routes.push(key);
           if (key === "USE /auth") expect(handler.getText(source)).toBe("authRoutes");
           const registration = node.getText(source);
+          if (key === "USE /rbac") expect(handler.getText(source)).toBe("rbacRoutes");
+          if (rbac) {
+            const wrapper = node.arguments[2];
+            expect(wrapper.expression.getText(source)).toBe("operation");
+            const calls = [];
+            function inspectCall(child) {
+              if (
+                ts.isCallExpression(child) &&
+                child.expression.getText(source) === roleOperations.get(key)
+              )
+                calls.push(child.arguments[0].getText(source));
+              ts.forEachChild(child, inspectCall);
+            }
+            inspectCall(wrapper);
+            expect(calls).toEqual(["actor"]);
+            expect(code).toMatch(/router\.use\([\s\S]*?authenticate,?\s*\)/);
+          }
           if (status) {
             expect(managed.has(key)).toBe(true);
             expect(registration).toContain("transition(accounts." + managed.get(key) + ")");
@@ -105,9 +148,30 @@ it.each(["ts", "js"])(
         }
         visit(source);
       }
+      expect(roleOperations.size).toBe(16);
       expect(routes.sort()).toEqual(
-        [...publicRoutes, ...personal, ...managed.keys(), "USE /auth"].sort(),
+        [
+          ...publicRoutes,
+          ...personal,
+          ...managed.keys(),
+          ...roleOperations.keys(),
+          "USE /rbac",
+          "USE /auth",
+        ].sort(),
       );
+      const inventory = async (dir) => {
+        const { paths } = JSON.parse(await readFile(join(dir, "src/docs/openapi.json"), "utf8"));
+        return Object.entries(paths)
+          .filter(([path]) => path.startsWith("/rbac"))
+          .flatMap(([path, methods]) =>
+            Object.keys(methods).map(
+              (method) => method.toUpperCase() + " " + path.replace(/\{(\w+)\}/g, ":$1"),
+            ),
+          )
+          .sort();
+      };
+      expect(await inventory(outputDir)).toEqual([...roleOperations.keys()].sort());
+      expect(await inventory(ordinary)).toEqual([]);
       const read = (name) => readFile(join(src, name + "." + language), "utf8");
       expect(await read("auth/http")).toContain("sessionToken: session.token");
       expect(await read("auth/http")).toContain(
@@ -133,6 +197,8 @@ it.each(["ts", "js"])(
 
       expect(await read("app")).toContain("setupApiDocs(app, protectApiDocs)");
       const runtime = await read("auth/http-runtime");
+      expect(runtime).toContain("authenticate: requireAuth()");
+      expect(runtime).toContain("createRoleQueries(database, writer, denials)");
       expect(runtime).toContain(
         'businessAuth.docsGuard = express.Router().use(requireAuth(), requirePermission(database, "swagger.read"))',
       );

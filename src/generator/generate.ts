@@ -806,7 +806,7 @@ async function copyAuthMigrations(source: string, destination: string): Promise<
   await fs.cp(source, destination, { recursive: true, force: false });
 }
 
-async function documentAuthRoutes(backendDir: string, options: UserOptions) {
+async function documentAuthRoutes(backendDir: string, options: UserOptions, rbac: boolean) {
   const file = path.join(backendDir, "src/docs/openapi.json");
   const spec = JSON.parse(await fs.readFile(file, "utf8")) as {
     paths: Record<string, unknown>;
@@ -1039,6 +1039,102 @@ async function documentAuthRoutes(backendDir: string, options: UserOptions) {
       },
     },
   });
+  if (rbac) {
+    const id = { type: "string", format: "uuid" };
+    const name = { type: "string", minLength: 1 };
+    const role = { type: "object", properties: { id, name, isPrincipal: { type: "boolean" } } };
+    const list = (items: unknown) => ({ type: "array", items });
+    const catalog = list({
+      type: "object",
+      properties: {
+        id: { type: "string" },
+        description: { type: "string" },
+        principalOnly: { type: "boolean" },
+        active: { type: "boolean" },
+      },
+    });
+    const detail = {
+      ...role,
+      properties: { ...role.properties, permissions: list({ type: "string" }) },
+    };
+    const operation = (method: string, permission: string, params: string[], schema?: unknown) => {
+      const edit = method === "post" || method === "patch";
+      const parameters = params.map((key) => ({
+        name: key,
+        in: "path",
+        required: true,
+        schema: key === "permissionId" ? { type: "string" } : id,
+      }));
+      return {
+        ...secured,
+        summary: permission,
+        parameters: [...parameters, ...(method === "get" ? [] : (csrf.parameters ?? []))],
+        ...(edit ? { requestBody: requestBody({ name }) } : {}),
+        responses: {
+          ...rejected,
+          403: { description: "Acceso denegado" },
+          ...(params.length ? { 404: { description: "Recurso inexistente" } } : {}),
+          ...(method !== "get" ? { 409: { description: "Conflicto" } } : {}),
+          429: { description: "Límite de denegaciones alcanzado", ...retry },
+          ...(schema
+            ? {
+                [method === "post" ? 201 : 200]: {
+                  description: "Operación completada",
+                  content: { "application/json": { schema } },
+                },
+              }
+            : { 204: noContent }),
+        },
+      };
+    };
+    const scope = ["roleId", "targetRoleId"];
+    const scopePermission = [...scope, "permissionId"];
+    const delegation = "roles.manage-delegation";
+    const assignment = ["userId", "roleId"];
+    const grant = ["roleId", "permissionId"];
+    const named = { type: "object", properties: { id, name } };
+    Object.assign(spec.paths, {
+      "/rbac/permissions": { get: operation("get", "permissions.read", [], catalog) },
+      "/rbac/roles": {
+        get: operation("get", "roles.read", [], list(role)),
+        post: operation("post", "roles.create", [], named),
+      },
+      "/rbac/roles/{roleId}": {
+        get: operation("get", "roles.read", ["roleId"], detail),
+        patch: operation("patch", "roles.rename", ["roleId"], named),
+        delete: operation("delete", "roles.delete", ["roleId"]),
+      },
+      "/rbac/roles/{roleId}/permissions/{permissionId}": {
+        put: operation("put", "roles.grant-permission", grant),
+        delete: operation("delete", "roles.revoke-permission", grant),
+      },
+      "/rbac/roles/{roleId}/delegation": {
+        get: operation(
+          "get",
+          delegation,
+          ["roleId"],
+          list({
+            type: "object",
+            required: ["targetRoleId", "permissions"],
+            properties: { targetRoleId: id, permissions: list({ type: "string" }) },
+          }),
+        ),
+      },
+      "/rbac/roles/{roleId}/delegation/{targetRoleId}": {
+        put: operation("put", delegation, scope),
+        delete: operation("delete", delegation, scope),
+      },
+      "/rbac/roles/{roleId}/delegation/{targetRoleId}/permissions/{permissionId}": {
+        put: operation("put", delegation, scopePermission),
+        delete: operation("delete", delegation, scopePermission),
+      },
+      "/rbac/users/{userId}/roles": { get: operation("get", "roles.read", ["userId"], list(role)) },
+      "/rbac/users/{userId}/roles/{roleId}": {
+        put: operation("put", "roles.assign", assignment),
+        delete: operation("delete", "roles.revoke", assignment),
+      },
+    });
+  }
   await fs.writeFile(file, JSON.stringify(spec, null, 2) + "\n", "utf8");
 }
 
@@ -1047,6 +1143,7 @@ async function applyAuthOverlay(
   language: Language,
   database: Database,
   options: UserOptions,
+  rbac: boolean,
   composeRoot?: string,
 ): Promise<void> {
   const overlay = path.join(templatesDir(), "auth", language);
@@ -1077,7 +1174,7 @@ async function applyAuthOverlay(
     policy.replace(/["']brixa-tpl["']/, () => JSON.stringify(path.basename(options.outputDir))),
     "utf8",
   );
-  if (options.apiDocs) await documentAuthRoutes(backendDir, options);
+  if (options.apiDocs) await documentAuthRoutes(backendDir, options, rbac);
   const origin =
     options.modality === "fullstack" ? "http://localhost:5173" : "http://localhost:3000";
   await appendEnvBlock(
@@ -1255,6 +1352,7 @@ async function generateProject(input: UserOptions, rbac: boolean): Promise<Gener
           language,
           database,
           options,
+          rbac,
           options.docker ? outputDir : undefined,
         );
       if (options.authAppMode) {
@@ -1322,6 +1420,7 @@ async function generateProject(input: UserOptions, rbac: boolean): Promise<Gener
           language,
           database,
           options,
+          rbac,
           options.docker ? outputDir : undefined,
         );
       await composeBackendInsertionPoints(outputDir, options, rbac);
@@ -1602,10 +1701,17 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
     "auth/http-runtime",
     {
       administration: ['const { createRoleService } = await import("../rbac/administration.js");'],
-      accounts: ["accounts: createRoleService(writer, denials, env),"],
-      docsImport: options.apiDocs
-        ? ['import { requirePermission } from "../rbac/require-permission.js";']
-        : [],
+      accounts: [
+        "accounts: createRoleService(writer, denials, env),",
+        "rbac: { router: rbacRoutes, queries: createRoleQueries(database, writer, denials), authenticate: requireAuth(), readToken: transport.readToken },",
+      ],
+      docsImport: [
+        'import { createRoleQueries } from "../rbac/queries.js";',
+        "export const rbacRoutes = express.Router();",
+        ...(options.apiDocs
+          ? ['import { requirePermission } from "../rbac/require-permission.js";']
+          : []),
+      ],
       docsGuard: options.apiDocs
         ? [
             'businessAuth.docsGuard = express.Router().use(requireAuth(), requirePermission(database, "swagger.read"));',
@@ -1620,12 +1726,20 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
   );
   const http: Record<string, string[]> = {
     proof: ["sessionToken: session.token,"],
-    imports: ['import { mountAccountStatus } from "./account-status-http.js";'],
+    imports: [
+      'import { mountRoleRoutes } from "../rbac/http.js";',
+      'import { mountAccountStatus } from "./account-status-http.js";',
+    ],
     accountRoutes: [
+      "if (services.rbac && services.accounts) mountRoleRoutes(services.rbac, services.accounts, json, noBody, handleError);",
       "if (services.accounts) mountAccountStatus(app, services.accounts, json, authenticated);",
     ],
   };
-  if (language === "ts") http.accounts = ["accounts?: Parameters<typeof mountAccountStatus>[1];"];
+  if (language === "ts")
+    http.accounts = [
+      "accounts?: Parameters<typeof mountRoleRoutes>[1];",
+      "rbac?: Parameters<typeof mountRoleRoutes>[0];",
+    ];
   await compose("auth/http", http);
   await compose("auth/bootstrap", {
     imports: ['import { beginBootstrap, createPrincipal } from "../rbac/authority.js";'],
@@ -1789,6 +1903,10 @@ async function composeBackendInsertionPoints(
           : 'import { authRoutes } from "./auth/http-runtime.js";',
       ]);
       add("beforeJson", "auth", ['app.use("/auth", authRoutes);']);
+      if (rbac) {
+        add("imports", "rbac", ['import { rbacRoutes } from "./auth/http-runtime.js";']);
+        add("beforeJson", "rbac", ['app.use("/rbac", rbacRoutes);']);
+      }
     }
     if (options.auth && basename === "index") {
       const name =

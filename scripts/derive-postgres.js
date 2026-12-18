@@ -168,6 +168,8 @@ const groups = {
       "src/auth/recover-admin.ts",
       "src/auth/local-account-cli.ts",
       "src/rbac/administration.ts",
+      "src/rbac/http.ts",
+      "src/rbac/queries.ts",
       "src/rbac/admin-actor.ts",
       "src/auth/account-status-http.ts",
       "src/auth/activation-authority.ts",

@@ -11,7 +11,7 @@ import { hashPassword } from "../src/auth/password-crypto.js";
 import { createSessionService, insertSession } from "../src/auth/sessions.js";
 import type { ActivationDatabase } from "../src/db/activation-write.js";
 import type { AuthDatabase } from "../src/db/session-write.js";
-import { users } from "../src/db/schema.js";
+import { auditLogSystem, users } from "../src/db/schema.js";
 import { permissions, rolePermissions } from "../src/db/rbac-schema.js";
 import { errorHandler } from "../src/errors.js";
 import { synchronizeCatalog } from "../src/rbac/authority.js";
@@ -69,7 +69,7 @@ export async function checkPermissionHttp(
       app.use("/failed", (await import("../src/app.js")).app);
     }
     vi.resetModules();
-    const { initializeAuthHttp, requireAuth, authRoutes } =
+    const { initializeAuthHttp, requireAuth, authRoutes, rbacRoutes } =
       await import("../src/auth/http-runtime.js");
     const { createAdminDenialBudget } = await import("../src/auth/admin-denial-budget.js");
     const { createRoleService } = await import("../src/rbac/administration.js");
@@ -94,6 +94,7 @@ export async function checkPermissionHttp(
     await roles.grantPermission(...principal, second.id, "permissions.read");
 
     app.use("/auth", authRoutes);
+    app.use("/rbac", rbacRoutes);
     app.use(express.json());
     let calls = 0;
     const handler: express.RequestHandler = (req, res) => {
@@ -377,6 +378,201 @@ export async function checkPermissionHttp(
       await roles.revokeRole(...principal, userId, role.id);
       await send(401, renewed);
       await send(403, await login());
+      const visitorId = randomUUID();
+      await owner.insert(users).values({
+        id: visitorId,
+        canonicalIdentifier: visitorId + "@example.test",
+        status: "active",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      const admin = headers(principal[1]);
+      const visitorProof = async () => headers(await sessions.createSession(visitorId));
+      const blocked = randomUUID();
+      const requestRole = async (
+        method: string,
+        path: string,
+        status: number,
+        proof = admin,
+        body?: unknown,
+        event?: string,
+        withCsrf = true,
+        expectedActor = proof === admin ? root.userId : visitorId,
+      ) => {
+        const response = await fetch(base + "/rbac" + path, {
+          method,
+          headers: {
+            ...proxy,
+            ...proof,
+            ...(withCsrf ? csrf : {}),
+            ...(body ? { "Content-Type": "application/json" } : {}),
+          },
+          body: JSON.stringify(body),
+        });
+        expect(response.status, method + " " + path).toBe(status);
+        const correlation = response.headers.get("x-request-id");
+        expect(correlation).toBeTruthy();
+        const audit = await owner
+          .select()
+          .from(auditLogSystem)
+          .where(eq(auditLogSystem.requestId, correlation!));
+        expect(audit.map((row) => row.event)).toEqual(event ? [event] : []);
+        if (event) expect(audit[0].actorId).toBe(expectedActor);
+        if (status === 204) expect(await response.text()).toBe("");
+        else if (status >= 400)
+          expect(await response.json()).toEqual({ error: response.statusText });
+        else return (await response.json()) as { id: string };
+      };
+      const denied = "platform_admin_access_denied";
+      const guest = await visitorProof();
+      await requestRole("GET", "/roles", 401, {});
+      await requestRole("POST", "/roles", 401, headers("invalid"), { name: "invalid" });
+      await requestRole("GET", "/roles/" + randomUUID(), 403, guest, undefined, denied);
+      await requestRole("GET", "/permissions", 403, guest, undefined, denied);
+      await requestRole("POST", "/roles", 403, guest, { name: "blocked" }, denied);
+      if (mode === "cookie")
+        await requestRole("POST", "/roles", 403, admin, { name: "blocked" }, undefined, false);
+      await requestRole("POST", "/roles", 400, admin, { name: "bad", isPrincipal: true });
+      await requestRole("POST", "/roles", 400, admin, { name: " " });
+      await requestRole("GET", "/roles/invalid", 400);
+      await requestRole("GET", "/roles/" + randomUUID(), 404);
+      await requestRole("GET", "/users/" + randomUUID() + "/roles", 404);
+      expect(await requestRole("GET", "/permissions", 200)).toContainEqual(
+        expect.objectContaining({ id: "roles.read", active: true }),
+      );
+      expect(await requestRole("GET", "/roles", 200)).not.toContainEqual(
+        expect.objectContaining({ name: "blocked" }),
+      );
+      const name = mode + "-http";
+      const created = await requestRole("POST", "/roles", 201, admin, { name }, "role_created");
+      const path = "/roles/" + created!.id;
+      const membership = "/users/" + visitorId + "/roles";
+      const link = membership + "/" + created!.id;
+      const grant = path + "/permissions/roles.read";
+      await requestRole("POST", "/roles", 409, admin, { name });
+      await requestRole("PATCH", "/roles/" + root.roleId, 403, admin, { name }, denied);
+      await requestRole("DELETE", "/roles/" + root.roleId, 403, admin, undefined, denied);
+      await requestRole(
+        "PUT",
+        "/users/" + root.userId + "/roles/" + created!.id,
+        403,
+        admin,
+        undefined,
+        denied,
+      );
+      await requestRole("PUT", membership + "/" + root.roleId, 403, admin, undefined, denied);
+      await requestRole("PUT", path + "/permissions/roles.create", 403, admin, undefined, denied);
+      await requestRole("PUT", path + "/permissions/roles.*", 400);
+      await requestRole("PUT", link, 400, admin, { isPrincipal: true });
+      expect(
+        await requestRole("PATCH", path, 200, admin, { name: name + "2" }, "role_renamed"),
+      ).toEqual({ id: created!.id, name: name + "2" });
+      await requestRole("PUT", grant, 204, admin, undefined, "role_permission_added");
+      await requestRole("PUT", link, 204, admin, undefined, "role_assigned");
+      await requestRole("GET", "/roles", 401, guest);
+      const reader = await visitorProof();
+      await requestRole("PUT", link, 204);
+      await requestRole("PUT", grant, 204);
+      await requestRole("DELETE", path, 409);
+      expect(await requestRole("GET", path, 200, reader)).toMatchObject({
+        permissions: ["roles.read"],
+      });
+      expect(await requestRole("GET", membership, 200, reader)).toEqual([
+        { id: created!.id, name: name + "2", isPrincipal: false },
+      ]);
+      await requestRole("DELETE", link, 403, reader, undefined, denied);
+      await requestRole("DELETE", grant, 204, admin, undefined, "role_permission_removed");
+      await requestRole("GET", membership, 401, reader);
+      const fresh = await visitorProof();
+      await requestRole("DELETE", grant, 204);
+      await requestRole("GET", membership, 403, fresh, undefined, denied);
+      await requestRole("DELETE", link, 204, admin, undefined, "role_revoked");
+      await requestRole("GET", membership, 401, fresh);
+      await requestRole("DELETE", link, 204);
+      expect(await requestRole("GET", membership, 200)).toEqual([]);
+      const source = await roles.createRole(...principal, mode + "-source");
+      await roles.grantPermission(...principal, source.id, "roles.assign");
+      const delegation = "/roles/" + source.id + "/delegation";
+      const scope = delegation + "/" + created!.id;
+      const coverage = scope + "/permissions/roles.read";
+      await owner.insert(users).values({
+        id: blocked,
+        canonicalIdentifier: blocked + "@example.test",
+        status: "active",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      await roles.assignRole(...principal, blocked, source.id);
+      const blockedProof = headers(await sessions.createSession(blocked));
+      expect(await requestRole("GET", delegation, 200)).toEqual([]);
+      await requestRole("GET", "/roles/" + randomUUID() + "/delegation", 404);
+      await requestRole("PUT", delegation + "/invalid", 400);
+      await requestRole("PUT", delegation + "/" + source.id, 400);
+      await requestRole("PUT", scope, 400, admin, { permissions: ["roles.read"] });
+      await requestRole("PUT", coverage, 404);
+      await requestRole("PUT", scope, 204, admin, undefined, "scope_created");
+      await requestRole("GET", delegation, 401, blockedProof);
+      const restricted = headers(await sessions.createSession(blocked));
+      await requestRole("PUT", scope, 204);
+      for (const [method, resource] of [
+        ["GET", delegation],
+        ["PUT", scope],
+        ["DELETE", scope],
+        ["PUT", coverage],
+        ["DELETE", coverage],
+      ] as const) {
+        await requestRole(method, resource, 401, {});
+        await requestRole(method, resource, 403, restricted, undefined, denied, true, blocked);
+      }
+      await requestRole("PUT", scope + "/permissions/roles.create", 403, admin, undefined, denied);
+      await requestRole("PUT", scope + "/permissions/users.disable", 403, admin, undefined, denied);
+      await requestRole("PUT", scope + "/permissions/future.read", 404);
+      await requestRole("DELETE", scope + "/permissions/roles.*", 400);
+      const emptyScope = [{ targetRoleId: created!.id, permissions: [] }];
+      expect(await requestRole("GET", delegation, 200)).toEqual(emptyScope);
+      await roles.assignRole(...principal, visitorId, source.id);
+      const delegate = await visitorProof();
+      const assignment = "/users/" + userId + "/roles/" + created!.id;
+      await requestRole("PUT", link, 403, delegate, undefined, denied);
+      await requestRole("PUT", assignment, 204, delegate, undefined, "role_assigned");
+      await requestRole("PUT", assignment, 204, delegate);
+      await requestRole("DELETE", assignment, 403, delegate, undefined, denied);
+      await requestRole("PUT", grant, 204, admin, undefined, "role_permission_added");
+      await requestRole("PUT", assignment, 401, delegate);
+      await requestRole("PUT", assignment, 403, await visitorProof(), undefined, denied);
+      const beforeGrant = await visitorProof();
+      await requestRole("PUT", coverage, 204, admin, undefined, "scope_permission_added");
+      await requestRole("PUT", assignment, 401, beforeGrant);
+      const covered = await visitorProof();
+      await requestRole("PUT", coverage, 204);
+      expect(await requestRole("GET", delegation, 200)).toEqual([
+        { targetRoleId: created!.id, permissions: ["roles.read"] },
+      ]);
+      await requestRole("PUT", assignment, 204, covered);
+      await requestRole("DELETE", coverage, 204, admin, undefined, "scope_permission_removed");
+      await requestRole("PUT", assignment, 401, covered);
+      const lost = await visitorProof();
+      await requestRole("DELETE", coverage, 204);
+      await requestRole("PUT", assignment, 403, lost, undefined, denied);
+      expect(await requestRole("GET", delegation, 200)).toEqual(emptyScope);
+      await requestRole("PUT", coverage, 204, admin, undefined, "scope_permission_added");
+      await requestRole("PUT", assignment, 204, await visitorProof());
+      await roles.grantPermission(...principal, created!.id, "users.disable");
+      await requestRole("PUT", assignment, 403, await visitorProof(), undefined, denied);
+      await roles.revokePermission(...principal, created!.id, "users.disable");
+      await requestRole("DELETE", coverage, 204, admin, undefined, "scope_permission_removed");
+      await roles.revokePermission(...principal, created!.id, "roles.read");
+      const beforeDelete = await visitorProof();
+      await requestRole("PUT", assignment, 204, beforeDelete);
+      await requestRole("DELETE", scope, 204, admin, undefined, "scope_deleted");
+      await requestRole("PUT", assignment, 401, beforeDelete);
+      const outside = await visitorProof();
+      await requestRole("DELETE", scope, 204);
+      await requestRole("PUT", assignment, 403, outside, undefined, denied);
+      expect(await requestRole("GET", delegation, 200)).toEqual([]);
+      await roles.revokeRole(...principal, userId, created!.id);
+      await requestRole("DELETE", path, 204, admin, undefined, "role_deleted");
+      await requestRole("GET", path, 404);
       await checkManagedHttp(
         owner,
         db,

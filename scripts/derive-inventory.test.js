@@ -24,7 +24,7 @@ it("restaura exactamente todos los pares y fragmentos desde sus fuentes y es ide
     ["database-sqlite/js", 7],
     ["api-docs/js", 7],
     ["auth/js", 50],
-    ["rbac/js", 20],
+    ["rbac/js", 22],
     ["rbac-postgres/js", 8],
     ["rbac-sqlite/js", 9],
     ["auth-postgres/js", 9],
