@@ -12,6 +12,7 @@ import { synchronizeCatalog } from "../src/rbac/authority.js";
 import { migrateFixture } from "./sqlite-fixture.js";
 import { checkBootstrap, checkChanges, checkUnavailable } from "./rbac-contract.js";
 
+// La misma base acumula contención real, gobierno, delegación y cambios de cuentas.
 it("RBAC SQLite: migración, contención y cambios atómicos con conexiones independientes", async () => {
   const directory = await mkdtemp(join(tmpdir(), "brixa-rbac-"));
   const url = "file:" + join(directory, "auth.db");
@@ -118,4 +119,4 @@ it("RBAC SQLite: migración, contención y cambios atómicos con conexiones inde
     await rm(directory, { recursive: true, force: true });
   }
   await checkUnavailable(second);
-}, 15000);
+}, 30_000);

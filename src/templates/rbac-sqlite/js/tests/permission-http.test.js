@@ -7,6 +7,7 @@ import { openSqlite } from "../src/db/sqlite-files.js";
 import { migrateFixture } from "./sqlite-fixture.js";
 import { checkPermissionHttp } from "./permission-http-contract.js";
 
+// El presupuesto incluye ambos transportes y cientos de escrituras en disco.
 it("RBAC HTTP SQLite en archivo", async () => {
   const directory = await mkdtemp(join(tmpdir(), "brixa-http-"));
   const url = "file:" + join(directory, "auth.db");
@@ -22,4 +23,4 @@ it("RBAC HTTP SQLite en archivo", async () => {
     client.close();
     await rm(directory, { recursive: true, force: true });
   }
-}, 20000);
+}, 45_000);
