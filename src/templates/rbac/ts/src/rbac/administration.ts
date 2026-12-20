@@ -1,4 +1,4 @@
-import { and, eq, or, inArray } from "drizzle-orm";
+import { and, eq, or, inArray, ne } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { AdminDenialRateLimitedError } from "../auth/admin-denial-budget.js";
 import type { createAdminDenialBudget } from "../auth/admin-denial-budget.js";
@@ -23,7 +23,12 @@ import {
 import { assignOrdinaryRole, insertOrdinaryRole } from "../db/rbac-write.js";
 import { applicationCatalog } from "./catalog.js";
 import { checkCatalog } from "./state.js";
-import { administrative, administrativeGrants, protectedRole } from "./admin-actor.js";
+import {
+  administrative,
+  administrativeGrants,
+  canIntervene,
+  protectedRole,
+} from "./admin-actor.js";
 
 type Code =
   | "INVALID_SESSION"
@@ -35,6 +40,7 @@ type Code =
   | "USER_INACTIVE"
   | "ROLE_NAME_CONFLICT"
   | "ADMINISTRATION_FAILED";
+type Reader = Pick<AuthDatabase, "select">;
 type Write = Pick<AuthDatabase, "select" | "insert" | "update" | "delete">;
 export class AdministrationError extends Error {
   constructor(readonly code: Code) {
@@ -91,12 +97,10 @@ async function holders(tx: Write, roleId: string, includeManagers = false) {
 
 type DelegatedTarget = { roleId: string } & ({ targetUserId: string } | { permissionId: string });
 
-async function covers(tx: Write, userId: string, operation: string, target: DelegatedTarget) {
-  const { roleId } = target;
-  if (!validId(roleId)) return false;
+async function coverage(tx: Reader, userId: string, operation: string, roleId: string) {
   // La unión efectiva ya acredita la operación activa. Recuperar solo los orígenes
   // asignados que la materializan y tienen ámbito explícito sobre este destino.
-  const rows = await tx
+  return tx
     .select({ source: adminScopes.adminRoleId, id: scopePermissions.permissionId })
     .from(userRoles)
     .innerJoin(rolePermissions, eq(rolePermissions.roleId, userRoles.roleId))
@@ -116,8 +120,18 @@ async function covers(tx: Write, userId: string, operation: string, target: Dele
         eq(adminScopes.targetRoleId, roleId),
       ),
     );
-  if ("permissionId" in target)
-    return rows.some((row) => row.id !== null && row.id === target.permissionId);
+}
+
+export async function covers(
+  tx: Reader,
+  userId: string,
+  operation: string,
+  target: DelegatedTarget,
+) {
+  const { roleId } = target;
+  if (!validId(roleId)) return false;
+  const rows = await coverage(tx, userId, operation, roleId);
+  if ("permissionId" in target) return rows.some((row) => row.id === target.permissionId);
   if (!rows.length) return false;
   // El LEFT JOIN conserva ámbitos vacíos. Nunca sumar coberturas de distintos orígenes.
   const bySource = new Map<string, Set<string>>();
@@ -133,12 +147,88 @@ async function covers(tx: Write, userId: string, operation: string, target: Dele
   return [...bySource.values()].some((ids) => required.every(({ id }) => ids.has(id)));
 }
 
-async function ownsRole(tx: Write, userId: string, roleId: string) {
+async function ownsRole(tx: Reader, userId: string, roleId: string) {
   const [own] = await tx
     .select()
     .from(userRoles)
     .where(and(eq(userRoles.userId, userId), eq(userRoles.roleId, roleId)));
   return !!own;
+}
+
+async function deletionBlockers(tx: Reader, roleId: string) {
+  const [holder] = await tx
+    .select({ id: userRoles.roleId })
+    .from(userRoles)
+    .where(eq(userRoles.roleId, roleId))
+    .limit(1);
+  const [reference] = await tx
+    .select()
+    .from(adminScopes)
+    .where(or(eq(adminScopes.adminRoleId, roleId), eq(adminScopes.targetRoleId, roleId)))
+    .limit(1);
+
+  return [...(holder ? ["assignments"] : []), ...(reference ? ["delegation"] : [])];
+}
+
+export async function canManageRole(db: Reader, roleId: string, manage: boolean) {
+  return manage || !(await protectedRole(db, roleId));
+}
+
+export async function roleActions(
+  db: Reader,
+  actorId: string,
+  grants: string[],
+  roleId: string,
+  principal: boolean,
+  assigned: string[],
+) {
+  const manage = principal && grants.includes("roles.manage-admin");
+  const allowed = await canManageRole(db, roleId, manage);
+  const own = await ownsRole(db, actorId, roleId);
+  const blockers =
+    principal && grants.includes("roles.delete") ? await deletionBlockers(db, roleId) : undefined;
+  const active = grants.includes("permissions.read")
+    ? await db
+        .select({ id: permissions.id })
+        .from(permissions)
+        .where(and(eq(permissions.active, true), eq(permissions.principalOnly, false)))
+    : [];
+  const ids = new Set(active.map((p) => p.id));
+  const catalog = applicationCatalog().filter((p) => !p.principalOnly && ids.has(p.id));
+  const current = new Set(assigned);
+  async function changes(operation: string, add: boolean) {
+    if (!allowed || own || !grants.includes(operation) || !catalog.length) return [];
+    const covered = principal
+      ? null
+      : new Set((await coverage(db, actorId, operation, roleId)).map((row) => row.id));
+    return catalog
+      .filter(
+        ({ id }) =>
+          current.has(id) !== add &&
+          (manage || !administrative.has(id)) &&
+          (!covered || covered.has(id)),
+      )
+      .map((p) => p.id);
+  }
+  return {
+    rename: allowed && principal && grants.includes("roles.rename"),
+    delete: allowed && blockers?.length === 0,
+    blockers,
+    grant: await changes("roles.grant-permission", true),
+    revoke: await changes("roles.revoke-permission", false),
+    ...(manage && !own && grants.includes("roles.manage-delegation")
+      ? {
+          delegationTargets: (
+            await db
+              .select({ id: roles.id })
+              .from(roles)
+              .where(and(eq(roles.isPrincipal, false), ne(roles.id, roleId)))
+              .orderBy(roles.id)
+          ).map((row) => row.id),
+          delegable: catalog.filter((p) => !administrative.has(p.id)).map((p) => p.id),
+        }
+      : {}),
+  };
 }
 
 export function createRoleService(
@@ -196,7 +286,7 @@ export function createRoleService(
                 ("roleId" in target
                   ? await covers(tx, userId, permission, target)
                   : validId(target.targetUserId) &&
-                    !(await protectedRole(tx, { userId: target.targetUserId }))),
+                    (await canIntervene(tx, userId, principalId, target.targetUserId))),
             );
           if (target && "targetUserId" in target)
             require(target.targetUserId !== userId && target.targetUserId !== principalId);
@@ -243,7 +333,7 @@ export function createRoleService(
   function renameRole(actor: ActorContext, token: unknown, roleId: string, name: unknown) {
     return write(actor, token, "roles.rename", async (tx, require, manage) => {
       const role = await ordinaryRole(tx, roleId, require);
-      require(manage || !(await protectedRole(tx, roleId)));
+      require(await canManageRole(tx, roleId, manage));
       validateName(name);
       const result = { id: roleId, name };
       if (role.name === name) return { result, changes: [] };
@@ -260,18 +350,8 @@ export function createRoleService(
   function deleteRole(actor: ActorContext, token: unknown, roleId: string) {
     return write(actor, token, "roles.delete", async (tx, require, manage) => {
       const role = await ordinaryRole(tx, roleId, require);
-      require(manage || !(await protectedRole(tx, roleId)));
-      const [holder] = await tx
-        .select()
-        .from(userRoles)
-        .where(eq(userRoles.roleId, roleId))
-        .limit(1);
-      const [reference] = await tx
-        .select()
-        .from(adminScopes)
-        .where(or(eq(adminScopes.adminRoleId, roleId), eq(adminScopes.targetRoleId, roleId)))
-        .limit(1);
-      if (holder || reference) throw new AdministrationError("ROLE_IN_USE");
+      require(await canManageRole(tx, roleId, manage));
+      if ((await deletionBlockers(tx, roleId)).length) throw new AdministrationError("ROLE_IN_USE");
       const removed = await tx
         .delete(rolePermissions)
         .where(eq(rolePermissions.roleId, roleId))
@@ -321,7 +401,7 @@ export function createRoleService(
         add ? "roles.assign" : "roles.revoke",
         async (tx, require, manage) => {
           await ordinaryRole(tx, roleId, require);
-          require(manage || !(await protectedRole(tx, roleId)));
+          require(await canManageRole(tx, roleId, manage));
           if (!validId(targetUserId)) throw new AdministrationError("INVALID_INPUT");
           const [user] = await tx
             .select({ status: users.status })
@@ -355,7 +435,8 @@ export function createRoleService(
           require(!(await ownsRole(tx, actorId, roleId)));
           await checkPermission(tx, permissionId, require);
           require(
-            manage || (!administrative.has(permissionId) && !(await protectedRole(tx, roleId))),
+            (manage || !administrative.has(permissionId)) &&
+              (await canManageRole(tx, roleId, manage)),
           );
           const link = and(
             eq(rolePermissions.roleId, roleId),

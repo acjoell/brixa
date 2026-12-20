@@ -7,6 +7,9 @@ import { generate } from "../src/generator/generate.ts";
 
 // Inventario de registros Express de la composición generada, sin depender de OpenAPI.
 const roleOperations = new Map([
+  ["GET /rbac/me/permissions", "queries.myPermissions"],
+  ["GET /rbac/users", "queries.listUsers"],
+  ["GET /rbac/users/:userId", "queries.getUser"],
   ["GET /rbac/permissions", "queries.listPermissions"],
   ["GET /rbac/roles", "queries.listRoles"],
   ["POST /rbac/roles", "roles.createRole"],
@@ -160,7 +163,7 @@ it.each(["ts", "js"])(
         }
         visit(source);
       }
-      expect(roleOperations.size).toBe(16);
+      expect(roleOperations.size).toBe(19);
       expect(routes.sort()).toEqual(
         [
           ...publicRoutes,

@@ -1,7 +1,7 @@
 import { parseSessionConfig } from "./session-config.js";
 import { tokenDigest } from "./sessions.js";
 import { lockInstitution } from "../db/rbac-lock.js";
-import { administrativeGrants, protectedRole } from "../rbac/admin-actor.js";
+import { administrativeGrants, canIntervene } from "../rbac/admin-actor.js";
 import { checkCatalog } from "../rbac/state.js";
 
 // El presupuesto se consulta solo al denegar, tras revalidar la autoridad actual.
@@ -26,11 +26,7 @@ export const activationAuthority = {
           ? "activation.regenerate"
           : "activation.revoke";
     if (!grants.includes(permission)) return false;
-    if (
-      targetUserId &&
-      actor.userId !== principalId &&
-      (targetUserId === principalId || (await protectedRole(tx, { userId: targetUserId })))
-    )
+    if (targetUserId && !(await canIntervene(tx, actor.userId, principalId, targetUserId)))
       return false;
     // El alta y los códigos no alteran las relaciones de autoridad.
     return Boolean(await checkCatalog(tx));

@@ -1,10 +1,10 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import type { createAdminDenialBudget } from "../auth/admin-denial-budget.js";
 import { confirmAdminDenial } from "../auth/managed-activation.js";
 import type { ActorContext } from "../auth/managed-activation.js";
 import type { ActivationDatabase } from "../db/activation-write.js";
 import type { AuthDatabase } from "../db/session-write.js";
-import { users } from "../db/schema.js";
+import { users, activationTokens, initialAdministrator } from "../db/schema.js";
 import {
   adminScopes,
   scopePermissions,
@@ -13,16 +13,18 @@ import {
   rolePermissions,
   userRoles,
 } from "../db/rbac-schema.js";
-import { AdministrationError } from "./administration.js";
-import { hasPermission } from "./effective-permissions.js";
+import { canIntervene } from "./admin-actor.js";
+import { AdministrationError, canManageRole, covers, roleActions } from "./administration.js";
+import { effectivePermissions } from "./effective-permissions.js";
 
 export function createRoleQueries(
   db: AuthDatabase,
   writer: ActivationDatabase,
   denials: ReturnType<typeof createAdminDenialBudget>,
 ) {
-  async function authorize(actor: ActorContext, permission: string) {
-    if (await hasPermission(db, actor, permission)) return;
+  async function authorize(actor: ActorContext, ...required: string[]) {
+    const grants = await effectivePermissions(db, actor);
+    if (required.every((id) => grants.includes(id))) return grants;
     const reservation = denials.reserve(actor.userId);
     try {
       await confirmAdminDenial(writer, reservation, {
@@ -35,7 +37,104 @@ export function createRoleQueries(
     }
   }
 
+  const basic = { id: users.id, email: users.canonicalIdentifier, status: users.status };
   return {
+    myPermissions(actor: ActorContext) {
+      return effectivePermissions(db, actor);
+    },
+    async listUsers(
+      actor: ActorContext,
+      {
+        q,
+        status,
+        roleId,
+        after,
+        limit,
+      }: {
+        q?: string;
+        status?: typeof users.$inferSelect.status;
+        roleId?: string;
+        after?: string;
+        limit: number;
+      },
+    ) {
+      await authorize(actor, "users.read", ...(roleId ? ["roles.read"] : []));
+      const rows = await db
+        .select(basic)
+        .from(users)
+        .where(
+          and(
+            status && eq(users.status, status),
+            after ? gt(users.id, after) : undefined,
+            roleId
+              ? inArray(
+                  users.id,
+                  db
+                    .select({ id: userRoles.userId })
+                    .from(userRoles)
+                    .where(eq(userRoles.roleId, roleId)),
+                )
+              : undefined,
+            q
+              ? sql`${users.canonicalIdentifier} LIKE ${"%" + q.replace(/[!%_]/g, "!$&") + "%"} ESCAPE '!'`
+              : undefined,
+          ),
+        )
+        .orderBy(users.id)
+        .limit(limit + 1);
+      const items = rows.slice(0, limit);
+      return { items, next: rows.length > limit ? items[limit - 1].id : null };
+    },
+    async getUser(actor: ActorContext, id: string, roleId?: string) {
+      const grants = await authorize(actor, "users.read", ...(roleId ? ["roles.read"] : []));
+      const [user] = await db.select(basic).from(users).where(eq(users.id, id));
+      if (!user) throw new AdministrationError("NOT_FOUND");
+      const [principal] = await db
+        .select({ id: initialAdministrator.userId })
+        .from(initialAdministrator);
+      const isPrincipal = principal?.id === actor.userId;
+      const other = id !== actor.userId && id !== principal?.id;
+      const allowed = other && (await canIntervene(db, actor.userId, principal?.id, id));
+      const actions: string[] = [];
+      let activation;
+      if (
+        allowed &&
+        user.status === "pending_activation" &&
+        (grants.includes("activation.regenerate") || grants.includes("activation.revoke"))
+      ) {
+        const [open] = await db
+          .select({ expiresAt: activationTokens.expiresAt })
+          .from(activationTokens)
+          .where(and(eq(activationTokens.userId, id), eq(activationTokens.status, "open")));
+        const valid = !!open && open.expiresAt.getTime() > Date.now();
+        activation = { valid, expiresAt: open?.expiresAt ?? null };
+        if (grants.includes("activation.regenerate")) actions.push("activation.regenerate");
+        if (valid && grants.includes("activation.revoke")) actions.push("activation.revoke");
+      }
+      if (allowed && user.status === "active" && grants.includes("users.disable"))
+        actions.push("users.disable");
+      if (allowed && user.status === "disabled" && grants.includes("users.reactivate"))
+        actions.push("users.reactivate");
+      if (roleId) {
+        const [role] = await db
+          .select({ isPrincipal: roles.isPrincipal, assigned: userRoles.userId })
+          .from(roles)
+          .leftJoin(userRoles, and(eq(userRoles.roleId, roles.id), eq(userRoles.userId, id)))
+          .where(eq(roles.id, roleId));
+        if (!role) throw new AdministrationError("NOT_FOUND");
+        const op = role.assigned ? "roles.revoke" : "roles.assign";
+        if (
+          other &&
+          !role.isPrincipal &&
+          (role.assigned || user.status === "active") &&
+          grants.includes(op) &&
+          (isPrincipal || (await covers(db, actor.userId, op, { roleId, targetUserId: id }))) &&
+          (await canManageRole(db, roleId, isPrincipal && grants.includes("roles.manage-admin")))
+        )
+          actions.push(op);
+      }
+      return { ...user, activation, actions };
+    },
     async listPermissions(actor: ActorContext) {
       await authorize(actor, "permissions.read");
       return db
@@ -44,12 +143,26 @@ export function createRoleQueries(
         .where(eq(permissions.active, true))
         .orderBy(permissions.id);
     },
-    async listRoles(actor: ActorContext) {
-      await authorize(actor, "roles.read");
+    async listRoles(actor: ActorContext, includePermissions = false) {
+      await authorize(actor, "roles.read", ...(includePermissions ? ["permissions.read"] : []));
+      if (includePermissions) {
+        const rows = await db
+          .select({ role: roles, id: rolePermissions.permissionId })
+          .from(roles)
+          .leftJoin(rolePermissions, eq(roles.id, rolePermissions.roleId))
+          .orderBy(roles.name, rolePermissions.permissionId);
+        const result = new Map<string, typeof roles.$inferSelect & { permissions: string[] }>();
+        for (const { role, id } of rows) {
+          const item = result.get(role.id) ?? { ...role, permissions: [] as string[] };
+          if (id) item.permissions.push(id);
+          result.set(role.id, item);
+        }
+        return [...result.values()];
+      }
       return db.select().from(roles).orderBy(roles.name);
     },
-    async getRole(actor: ActorContext, id: string) {
-      await authorize(actor, "roles.read");
+    async getRole(actor: ActorContext, id: string, context = false) {
+      const grants = await authorize(actor, "roles.read");
       const rows = await db
         .select({ role: roles, permissionId: rolePermissions.permissionId })
         .from(roles)
@@ -57,10 +170,16 @@ export function createRoleQueries(
         .where(eq(roles.id, id))
         .orderBy(rolePermissions.permissionId);
       if (!rows.length) throw new AdministrationError("NOT_FOUND");
-      return {
-        ...rows[0].role,
-        permissions: rows.flatMap((row) => (row.permissionId ? [row.permissionId] : [])),
-      };
+      const role = rows[0].role;
+      const assigned = rows.flatMap((row) => (row.permissionId ? [row.permissionId] : []));
+      if (!context) return { ...role, permissions: assigned };
+      const [principal] = await db
+        .select({ id: initialAdministrator.userId })
+        .from(initialAdministrator);
+      const actions = role.isPrincipal
+        ? { rename: false, delete: false, grant: [], revoke: [] }
+        : await roleActions(db, actor.userId, grants, id, principal?.id === actor.userId, assigned);
+      return { ...role, permissions: assigned, actions };
     },
     async delegation(actor: ActorContext, id: string) {
       await authorize(actor, "roles.manage-delegation");

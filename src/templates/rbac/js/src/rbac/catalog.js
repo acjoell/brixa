@@ -5,6 +5,7 @@ const administration = [
   {
     resource: "users",
     actions: [
+      { action: "read", description: "Consultar cuentas", principalOnly: false },
       { action: "register", description: "Registrar cuentas", principalOnly: false },
       { action: "disable", description: "Deshabilitar cuentas", principalOnly: false },
       { action: "reactivate", description: "Reactivar cuentas", principalOnly: false },

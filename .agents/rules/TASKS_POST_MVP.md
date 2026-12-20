@@ -68,7 +68,7 @@ Una tarea aprobada en alcance conserva detalles propuestos o pendientes de evide
 | T-029 | COMPLETADA | T-017a-ui y T-023 (completadas); D-112 |
 | T-014a-ui | COMPLETADA (2026-12-05) | T-014a, T-017a-ui y T-029 |
 | T-014b1 | COMPLETADA (①–⑦ aceptados) | T-014a, T-014-0 (diseño completado), T-018, T-023 (composición backend disponible vía D-069; D-105 y D-106 consolidadas) |
-| T-014b2 | HABILITADA | T-014b1, T-014a-ui |
+| T-014b2 | EN CURSO | T-014b1, T-014a-ui |
 | T-014c | BLOQUEADA | T-014a, T-014-0 (diseño completado), T-018; decisiones de arquitectura RLS consolidadas en D-094 a D-097 y D-104 (comprobación de sintaxis Drizzle Kit pendiente en implementación) |
 | T-014d | BLOQUEADA | T-014b1, T-014c |
 
@@ -916,13 +916,17 @@ Se generaron y validaron cuatro muestras aisladas sin instalar dependencias: ful
 
 ### T-014b2 — Panel de administración
 
-**Estado:** HABILITADA. Dependencias cumplidas, implementación sin iniciar.
+**Estado:** EN CURSO. Contratos de lectura ① en revisión. Vistas pendientes.
 **Aprobación:** Aprobado (alcance).
 **Dependencias:** T-014b1, T-014a-ui.
 
-**Alcance:** panel React solo en aplicación completa: usuarios, roles, matriz de permisos a partir del catálogo y asignaciones. Modular, accesible, sencillo y personalizable.
+**Alcance:** panel React solo en aplicación completa: usuarios, roles, matriz de permisos a partir del catálogo, asignaciones y configuración de la delegación existente. Modular, accesible, sencillo y personalizable.
 
-**Áreas afectadas:** plantillas de frontend y composición de T-017a-ui. Rutas nuevas: por determinar.
+**Áreas afectadas:** contratos RBAC y OpenAPI del backend, después plantillas de frontend y composición de T-017a-ui.
+
+**① Contratos administrativos (B2-01 a B2-07):** directorio y detalle, permisos propios, autoridad contextual, metadatos de activación, titulares e impedimentos de eliminación, proyección conjunta de roles y permisos. Véanse D-126 y ARCHITECTURE.md §7.
+
+**Evidencia local focalizada de ①:** 60 pruebas del inventario, catálogo y persistencia. Contratos `permission-http` (cookies y Bearer) y `rbac` en PostgreSQL 17.4 y SQLite persistente con JS y TS. Se comprobó la sincronización ante un permiso previamente inactivo, la revocación del principal, la visibilidad restringida, la paginación y las acciones contextuales sin consumir la cuota por acciones no disponibles. Sin acreditación integral adicional ni pruebas de vistas.
 
 **Criterios de aceptación:** JavaScript y TypeScript; accesible (tablas, formularios y diálogos); usa el motor de T-014b1; ningún control depende solo de ocultar elementos en la interfaz.
 **Pruebas positivas:** crear un rol y asignarle permisos del catálogo; asignarlo a un usuario.

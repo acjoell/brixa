@@ -164,10 +164,12 @@ El CLI ofrece RBAC desactivado por defecto con Auth y persistencia (D-127). Sin 
 
 Exigir integridad referencial y unicidad de relaciones en BD además de validación de aplicación. Para eliminar físicamente un rol ordinario retirar antes las relaciones correspondientes, sin asignaciones de usuarios ni referencias administrativas impeditivas. Preservar trazabilidad en auditoría. Sin tabla independiente de administradores, tablas por acción, políticas JSON arbitrarias ni persistencia organizacional. La relación de D-085 identifica al titular permanente del rol principal.
 
-**API administrativa de D-126.** Las 16 operaciones reutilizan Express 5, Zod, OpenAPI y los contratos de Auth.
+**API administrativa de D-126.** Las 19 operaciones reutilizan Express 5, Zod, OpenAPI y los contratos de Auth.
 
 | Función | Operaciones HTTP |
 |---|---|
+| Actor autenticado | `GET /rbac/me/permissions` |
+| Directorio y cuenta | `GET /rbac/users`, `GET /rbac/users/:userId` |
 | Catálogo | `GET /rbac/permissions` |
 | Roles | `GET` y `POST /rbac/roles`, `GET`, `PATCH` y `DELETE /rbac/roles/:roleId` |
 | Permiso individual | `PUT` y `DELETE /rbac/roles/:roleId/permissions/:permissionId` |
@@ -176,6 +178,13 @@ Exigir integridad referencial y unicidad de relaciones en BD además de validaci
 | Cobertura de la delegación | `PUT` y `DELETE /rbac/roles/:roleId/delegation/:targetRoleId/permissions/:permissionId` |
 
 El catálogo de `src/rbac/catalog.ts` del backend define las consultas y mutaciones. El gobierno reservado comprende `roles.create`, `roles.rename`, `roles.delete`, `roles.manage-delegation` y `roles.manage-admin`. El principal necesita sus permisos materializados. Para delegar se exige una concesión completa por rol de origen (D-123). La API no admite permisos directos por usuario.
+
+**Lecturas de T-014b2 ①.** La consulta propia devuelve los identificadores efectivos del actor de Auth. No acepta una identidad alternativa. La API RBAC responde con `Cache-Control: no-store`.
+
+- `users.read` habilita el directorio y el detalle básicos (`id`, `email`, `status`), también para cuentas protegidas. El directorio admite `q` (fragmento literal de correo canonicalizado), `status`, `roleId`, `limit` (1–100, por defecto 25) y `after` (UUID exclusivo). Devuelve `items` por UUID ascendente y `next` (último UUID o null al terminar). Evitar registrar la búsqueda en proxies.
+- `roleId` exige además `roles.read`. Filtra titulares en el directorio y contextualiza asignar o retirar ese rol en el detalle. La consulta de asignaciones por UUID conserva `roles.read`. El detalle indica en `actions` las transiciones disponibles. Solo en cuentas pendientes y con autoridad de activación sobre el destino incluye `activation` con vigencia y vencimiento, nunca enlaces ni material de autenticación.
+- `GET /rbac/roles?include=permissions` exige `roles.read` y `permissions.read`. Un LEFT JOIN incorpora los identificadores de permisos sin perder roles vacíos. El detalle de rol conserva `roles.read`. Con `context=true`, `actions` indica renombrado, eliminación y, para quien pueda gestionar el borrado, impedimentos por asignaciones o referencias de delegación. Las listas de permisos que se pueden añadir o retirar requieren lectura del catálogo. El gobierno autorizado recibe los destinos y permisos admisibles para configurar ámbitos. La consulta de delegación existente aporta las relaciones vigentes.
+- Los indicadores son informativos. La operación vuelve a resolver los permisos, la procedencia de la cobertura y la protección bajo los bloqueos de D-124.
 
 ## 8. Configuración y variables de entorno
 

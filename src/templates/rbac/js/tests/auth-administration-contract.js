@@ -87,6 +87,7 @@ export async function checkManagedHttp(
   await post("register", registration, rejected, 403);
   await roles.grantPermission(...principal, roleId, "users.register");
   await post("register", registration, rejected, 401);
+  await roles.grantPermission(...principal, roleId, "users.read");
   const registrar = await proof();
   if (mode === "cookie") await post("register", registration, registrar, 403, false);
   await post("register", { email: "bad" }, registrar, 400);
@@ -96,6 +97,22 @@ export async function checkManagedHttp(
   const token = (link) => new URLSearchParams(new URL(link).hash.slice(1)).get("token");
   const original = token(registrationResult.body.activationUrl);
   expect(original).toHaveLength(43);
+  const detail = async (id, auth) => {
+    const response = await fetch(base + "/rbac/users/" + id, {
+      headers: { "X-Forwarded-Proto": "https", ...auth },
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(await events(response.headers.get("x-request-id"))).toEqual([]);
+    return response.json();
+  };
+  const basic = { id: userId, email, status: "pending_activation" };
+  expect(await detail(userId, registrar)).toEqual({ ...basic, actions: [] });
+  expect(await detail(userId, root)).toEqual({
+    ...basic,
+    activation: { valid: true, expiresAt: expect.any(String) },
+    actions: ["activation.regenerate", "activation.revoke"],
+  });
   expect(await events(registrationResult.requestId)).toEqual(
     expect.arrayContaining(
       ["user_created", "activation_token_issued"].map((event) =>
@@ -122,6 +139,11 @@ export async function checkManagedHttp(
   await roles.grantPermission(...principal, roleId, "activation.revoke");
   const both = await proof();
   const closed = await post(revoke, target, both, 204);
+  expect(await detail(userId, both)).toEqual({
+    ...basic,
+    activation: { valid: false, expiresAt: null },
+    actions: ["activation.regenerate"],
+  });
   expect(await events(closed.requestId)).toEqual([
     expect.objectContaining({
       event: "activation_token_revoked",
@@ -181,6 +203,12 @@ export async function checkManagedHttp(
   const pending = await post("register", { email: "pending-" + mode + "@example.test" }, root, 201);
   const protectedUser = { userId: pending.body.userId };
   await owner.insert(userRoles).values({ ...protectedUser, roleId, isPrincipal: false });
+  expect(await detail(protectedUser.userId, both)).toEqual({
+    id: protectedUser.userId,
+    email: "pending-" + mode + "@example.test",
+    status: "pending_activation",
+    actions: [],
+  });
   await post(regenerate, protectedUser, both, 403);
   await post(revoke, protectedUser, both, 403);
   await post(regenerate, protectedUser, root, 200);

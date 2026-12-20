@@ -200,12 +200,12 @@ export async function checkChanges(
   for (const id of [roleId, adminRoleId])
     await db.insert(roles).values({ id, name: id, isPrincipal: false });
   // Simular el catálogo anterior a la actualización con roles ordinarios ya presentes.
-  for (const id of ["users.disable", "users.reactivate"]) {
+  for (const id of ["users.disable", "users.reactivate", "users.read"]) {
     await db.delete(rolePermissions).where(eq(rolePermissions.permissionId, id));
     await db.update(permissions).set({ active: false }).where(eq(permissions.id, id));
   }
   await synchronizeCatalog(db);
-  for (const id of ["users.disable", "users.reactivate"]) {
+  for (const id of ["users.disable", "users.reactivate", "users.read"]) {
     expect(applicationCatalog().find((p) => p.id === id)?.principalOnly).toBe(false);
     expect(
       await db.select().from(rolePermissions).where(eq(rolePermissions.permissionId, id)),

@@ -61,6 +61,18 @@ export async function protectedRole(
   return !!scope;
 }
 
+export async function canIntervene(
+  db: Reader,
+  actorId: string,
+  principalId: string | undefined,
+  targetId: string,
+) {
+  return (
+    actorId === principalId ||
+    (targetId !== principalId && !(await protectedRole(db, { userId: targetId })))
+  );
+}
+
 // El llamador ya posee el bloqueo institucional.
 export async function administrativeGrants(
   tx: Reader,

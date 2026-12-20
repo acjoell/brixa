@@ -8,6 +8,28 @@ import { AdministrationError } from "./administration.js";
 const nameBody = z.strictObject({ name: z.string() });
 const uuid = z.uuid().toLowerCase();
 const permission = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z0-9]+(?:-[a-z0-9]+)*$/);
+const directory = z.strictObject({
+  q: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(1)
+    .max(254)
+    .refine((value) => !value.includes("\0"))
+    .optional(),
+  status: z.enum(["pending_activation", "active", "disabled"]).optional(),
+  roleId: uuid.optional(),
+  after: uuid.optional(),
+  limit: z
+    .string()
+    .regex(/^[1-9][0-9]{0,2}$/)
+    .transform(Number)
+    .pipe(z.int().max(100))
+    .default(25),
+});
+const roleFilter = z.strictObject({ roleId: uuid.optional() });
+const projection = z.strictObject({ include: z.literal("permissions").optional() });
+const context = z.strictObject({ context: z.literal("true").optional() });
 const roleId = (req) => parseInput(uuid, req.params.roleId);
 const targetRoleId = (req) => parseInput(uuid, req.params.targetRoleId);
 const userId = (req) => parseInput(uuid, req.params.userId);
@@ -21,6 +43,7 @@ export function mountRoleRoutes(
   handleError,
 ) {
   router.use((_req, res, next) => {
+    res.set("Cache-Control", "no-store");
     res.set("X-Request-Id", randomUUID());
     next();
   }, authenticate);
@@ -35,6 +58,27 @@ export function mountRoleRoutes(
     };
   }
   router.get(
+    "/me/permissions",
+    noBody,
+    operation(async (_req, res, actor) => {
+      res.json(await queries.myPermissions(actor));
+    }),
+  );
+  router.get(
+    "/users",
+    noBody,
+    operation(async (req, res, actor) => {
+      res.json(await queries.listUsers(actor, parseInput(directory, req.query)));
+    }),
+  );
+  router.get(
+    "/users/:userId",
+    noBody,
+    operation(async (req, res, actor) => {
+      res.json(await queries.getUser(actor, userId(req), parseInput(roleFilter, req.query).roleId));
+    }),
+  );
+  router.get(
     "/permissions",
     noBody,
     operation(async (_req, res, actor) => {
@@ -44,8 +88,8 @@ export function mountRoleRoutes(
   router.get(
     "/roles",
     noBody,
-    operation(async (_req, res, actor) => {
-      res.json(await queries.listRoles(actor));
+    operation(async (req, res, actor) => {
+      res.json(await queries.listRoles(actor, !!parseInput(projection, req.query).include));
     }),
   );
   router.post(
@@ -61,7 +105,7 @@ export function mountRoleRoutes(
     "/roles/:roleId",
     noBody,
     operation(async (req, res, actor) => {
-      res.json(await queries.getRole(actor, roleId(req)));
+      res.json(await queries.getRole(actor, roleId(req), !!parseInput(context, req.query).context));
     }),
   );
   router.patch(

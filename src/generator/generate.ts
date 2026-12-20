@@ -1053,11 +1053,63 @@ async function documentAuthRoutes(backendDir: string, options: UserOptions, rbac
         active: { type: "boolean" },
       },
     });
+    const strings = list({ type: "string" });
+    const flag = { type: "boolean" };
+    const status = { type: "string", enum: ["active", "disabled", "pending_activation"] };
+    const basic = { id, email: { type: "string", format: "email" }, status };
+    const user = {
+      type: "object",
+      properties: {
+        ...basic,
+        actions: strings,
+        activation: {
+          type: "object",
+          properties: {
+            valid: flag,
+            expiresAt: { type: "string", format: "date-time", nullable: true },
+          },
+        },
+      },
+    };
+    const directory = {
+      type: "object",
+      properties: {
+        items: list({ type: "object", properties: basic }),
+        next: { ...id, nullable: true },
+      },
+    };
+    const projection = { ...role, properties: { ...role.properties, permissions: strings } };
     const detail = {
       ...role,
-      properties: { ...role.properties, permissions: list({ type: "string" }) },
+      properties: {
+        ...projection.properties,
+        actions: {
+          type: "object",
+          properties: {
+            rename: flag,
+            delete: flag,
+            blockers: strings,
+            grant: strings,
+            revoke: strings,
+            delegable: strings,
+            delegationTargets: list(id),
+          },
+        },
+      },
     };
-    const operation = (method: string, permission: string, params: string[], schema?: unknown) => {
+    const query = (name: string, schema: unknown, description: string) => ({
+      name,
+      in: "query",
+      schema,
+      description,
+    });
+    const operation = (
+      method: string,
+      permission: string,
+      params: string[],
+      schema?: unknown,
+      filters: ReturnType<typeof query>[] = [],
+    ) => {
       const edit = method === "post" || method === "patch";
       const parameters = params.map((key) => ({
         name: key,
@@ -1068,7 +1120,7 @@ async function documentAuthRoutes(backendDir: string, options: UserOptions, rbac
       return {
         ...secured,
         summary: permission,
-        parameters: [...parameters, ...(method === "get" ? [] : (csrf.parameters ?? []))],
+        parameters: [...parameters, ...(method === "get" ? filters : (csrf.parameters ?? []))],
         ...(edit ? { requestBody: requestBody({ name }) } : {}),
         responses: {
           ...rejected,
@@ -1094,13 +1146,50 @@ async function documentAuthRoutes(backendDir: string, options: UserOptions, rbac
     const grant = ["roleId", "permissionId"];
     const named = { type: "object", properties: { id, name } };
     Object.assign(spec.paths, {
+      "/rbac/me/permissions": {
+        get: operation("get", "Permisos efectivos de la sesión autenticada", [], strings),
+      },
+      "/rbac/users": {
+        get: operation("get", "users.read", [], directory, [
+          query("q", { type: "string", maxLength: 254 }, "Fragmento literal de correo"),
+          query("status", status, "Estado de cuenta"),
+          query("roleId", id, "Titulares del rol. Requiere también roles.read"),
+          query("after", id, "Cursor next de la página anterior"),
+          query(
+            "limit",
+            { type: "integer", minimum: 1, maximum: 100, default: 25 },
+            "Tamaño de página",
+          ),
+        ]),
+      },
+      "/rbac/users/{userId}": {
+        get: operation("get", "users.read", ["userId"], user, [
+          query(
+            "roleId",
+            id,
+            "Incluir acciones de asignación para este rol. Requiere también roles.read",
+          ),
+        ]),
+      },
       "/rbac/permissions": { get: operation("get", "permissions.read", [], catalog) },
       "/rbac/roles": {
-        get: operation("get", "roles.read", [], list(role)),
+        get: operation("get", "roles.read", [], list(projection), [
+          query(
+            "include",
+            { type: "string", enum: ["permissions"] },
+            "Incluir permisos. Requiere también permissions.read",
+          ),
+        ]),
         post: operation("post", "roles.create", [], named),
       },
       "/rbac/roles/{roleId}": {
-        get: operation("get", "roles.read", ["roleId"], detail),
+        get: operation("get", "roles.read", ["roleId"], detail, [
+          query(
+            "context",
+            { type: "boolean", enum: [true] },
+            "Acciones informativas y bloqueos de eliminación según autoridad",
+          ),
+        ]),
         patch: operation("patch", "roles.rename", ["roleId"], named),
         delete: operation("delete", "roles.delete", ["roleId"]),
       },

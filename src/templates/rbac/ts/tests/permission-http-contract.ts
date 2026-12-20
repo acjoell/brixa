@@ -33,6 +33,19 @@ export async function checkPermissionHttp(
   if (!root) throw new Error("Falta principal");
   const sessions = createSessionService(db);
   expect(await sessions.createSession(randomUUID())).toBeNull();
+  // Actualización desde el catálogo sin users.read. Solo cambia la autoridad del principal.
+  const previous = await sessions.createSession(root.userId);
+  await owner.delete(rolePermissions).where(eq(rolePermissions.permissionId, "users.read"));
+  expect(await sessions.validateSession(previous)).toBeTruthy();
+  await owner.update(permissions).set({ active: false }).where(eq(permissions.id, "users.read"));
+  await synchronizeCatalog(owner);
+  expect(await sessions.validateSession(previous)).toBeNull();
+  expect(
+    await owner
+      .select()
+      .from(rolePermissions)
+      .where(eq(rolePermissions.permissionId, "users.read")),
+  ).toEqual([{ roleId: root.roleId, permissionId: "users.read" }]);
   const principal = [
     { userId: root.userId, requestId: randomUUID() },
     await sessions.createSession(root.userId),
@@ -419,10 +432,46 @@ export async function checkPermissionHttp(
         if (status === 204) expect(await response.text()).toBe("");
         else if (status >= 400)
           expect(await response.json()).toEqual({ error: response.statusText });
-        else return (await response.json()) as { id: string };
+        else return response.json();
       };
       const denied = "platform_admin_access_denied";
       const guest = await visitorProof();
+      for (const route of ["/users", "/users/" + visitorId, "/me/permissions"])
+        await requestRole("GET", route, 401, {});
+      expect(await requestRole("GET", "/me/permissions", 200, guest)).toEqual([]);
+      expect(await requestRole("GET", "/me/permissions", 200)).toContain("users.read");
+      for (const query of [
+        "limit=0",
+        "limit=101",
+        "after=x",
+        "status=other",
+        "q=a&q=b",
+        "unknown=1",
+      ])
+        await requestRole("GET", "/users?" + query, 400);
+      await requestRole("GET", "/users/" + randomUUID(), 404);
+      const visitor = { id: visitorId, email: visitorId + "@example.test", status: "active" };
+      expect(
+        await requestRole("GET", "/users?q=" + visitorId.toUpperCase() + "&status=active", 200),
+      ).toEqual({ items: [visitor], next: null });
+      expect(await requestRole("GET", "/users?q=%25", 200)).toEqual({ items: [], next: null });
+      const page = (await requestRole("GET", "/users?limit=1", 200)) as {
+        items: { id: string }[];
+        next: string;
+      };
+      expect(page.items).toHaveLength(1);
+      expect(page.next).toBe(page.items[0].id);
+      const rest = (await requestRole("GET", "/users?after=" + page.next, 200)) as {
+        items: { id: string }[];
+      };
+      expect(rest.items.length).toBeGreaterThan(0);
+      expect(rest.items.every((row) => row.id > page.next)).toBe(true);
+      expect(await requestRole("GET", "/users/" + root.userId, 200)).toEqual({
+        id: root.userId,
+        email: "principal@example.test",
+        status: "active",
+        actions: [],
+      });
       await requestRole("GET", "/roles", 401, {});
       await requestRole("POST", "/roles", 401, headers("invalid"), { name: "invalid" });
       await requestRole("GET", "/roles/" + randomUUID(), 403, guest, undefined, denied);
@@ -442,17 +491,24 @@ export async function checkPermissionHttp(
         expect.objectContaining({ name: "blocked" }),
       );
       const name = mode + "-http";
-      const created = await requestRole("POST", "/roles", 201, admin, { name }, "role_created");
-      const path = "/roles/" + created!.id;
+      const created = (await requestRole(
+        "POST",
+        "/roles",
+        201,
+        admin,
+        { name },
+        "role_created",
+      )) as { id: string };
+      const path = "/roles/" + created.id;
       const membership = "/users/" + visitorId + "/roles";
-      const link = membership + "/" + created!.id;
+      const link = membership + "/" + created.id;
       const grant = path + "/permissions/roles.read";
       await requestRole("POST", "/roles", 409, admin, { name });
       await requestRole("PATCH", "/roles/" + root.roleId, 403, admin, { name }, denied);
       await requestRole("DELETE", "/roles/" + root.roleId, 403, admin, undefined, denied);
       await requestRole(
         "PUT",
-        "/users/" + root.userId + "/roles/" + created!.id,
+        "/users/" + root.userId + "/roles/" + created.id,
         403,
         admin,
         undefined,
@@ -464,7 +520,7 @@ export async function checkPermissionHttp(
       await requestRole("PUT", link, 400, admin, { isPrincipal: true });
       expect(
         await requestRole("PATCH", path, 200, admin, { name: name + "2" }, "role_renamed"),
-      ).toEqual({ id: created!.id, name: name + "2" });
+      ).toEqual({ id: created.id, name: name + "2" });
       await requestRole("PUT", grant, 204, admin, undefined, "role_permission_added");
       await requestRole("PUT", link, 204, admin, undefined, "role_assigned");
       await requestRole("GET", "/roles", 401, guest);
@@ -472,11 +528,33 @@ export async function checkPermissionHttp(
       await requestRole("PUT", link, 204);
       await requestRole("PUT", grant, 204);
       await requestRole("DELETE", path, 409);
+      expect(await requestRole("GET", "/me/permissions", 200, reader)).toEqual(["roles.read"]);
+      expect(await requestRole("GET", "/users?roleId=" + created.id, 200)).toEqual({
+        items: [visitor],
+        next: null,
+      });
+      expect(await requestRole("GET", "/roles?include=permissions", 200)).toContainEqual(
+        expect.objectContaining({ id: created.id, permissions: ["roles.read"] }),
+      );
+      expect(await requestRole("GET", path + "?context=true", 200)).toMatchObject({
+        actions: {
+          delete: false,
+          blockers: ["assignments"],
+          revoke: ["roles.read"],
+          grant: expect.arrayContaining(["users.read"]),
+        },
+      });
+      expect(await requestRole("GET", path + "?context=true", 200, reader)).toMatchObject({
+        actions: { delete: false, grant: [], revoke: [] },
+      });
+      expect(
+        await requestRole("GET", "/roles/" + root.roleId + "?context=true", 200),
+      ).toMatchObject({ actions: { rename: false, delete: false, grant: [], revoke: [] } });
       expect(await requestRole("GET", path, 200, reader)).toMatchObject({
         permissions: ["roles.read"],
       });
       expect(await requestRole("GET", membership, 200, reader)).toEqual([
-        { id: created!.id, name: name + "2", isPrincipal: false },
+        { id: created.id, name: name + "2", isPrincipal: false },
       ]);
       await requestRole("DELETE", link, 403, reader, undefined, denied);
       await requestRole("DELETE", grant, 204, admin, undefined, "role_permission_removed");
@@ -491,7 +569,7 @@ export async function checkPermissionHttp(
       const source = await roles.createRole(...principal, mode + "-source");
       await roles.grantPermission(...principal, source.id, "roles.assign");
       const delegation = "/roles/" + source.id + "/delegation";
-      const scope = delegation + "/" + created!.id;
+      const scope = delegation + "/" + created.id;
       const coverage = scope + "/permissions/roles.read";
       await owner.insert(users).values({
         id: blocked,
@@ -526,11 +604,47 @@ export async function checkPermissionHttp(
       await requestRole("PUT", scope + "/permissions/users.disable", 403, admin, undefined, denied);
       await requestRole("PUT", scope + "/permissions/future.read", 404);
       await requestRole("DELETE", scope + "/permissions/roles.*", 400);
-      const emptyScope = [{ targetRoleId: created!.id, permissions: [] }];
+      const emptyScope = [{ targetRoleId: created.id, permissions: [] }];
       expect(await requestRole("GET", delegation, 200)).toEqual(emptyScope);
+      await roles.grantPermission(...principal, source.id, "users.read");
+      const basicReader = headers(await sessions.createSession(blocked));
+      for (const resource of [
+        "/users?roleId=" + source.id,
+        "/users/" + visitorId + "?roleId=" + source.id,
+      ])
+        await requestRole("GET", resource, 403, basicReader, undefined, denied, true, blocked);
+      await roles.grantPermission(...principal, source.id, "roles.read");
+      await roles.grantPermission(...principal, source.id, "users.disable");
+      await roles.grantPermission(...principal, source.id, "roles.revoke-permission");
       await roles.assignRole(...principal, visitorId, source.id);
       const delegate = await visitorProof();
-      const assignment = "/users/" + userId + "/roles/" + created!.id;
+      const candidate = "/users/" + userId + "?roleId=" + created.id;
+      expect(await requestRole("GET", candidate, 200, delegate)).toMatchObject({
+        actions: expect.arrayContaining(["roles.assign"]),
+      });
+      expect(await requestRole("GET", "/users/" + blocked, 200, delegate)).toEqual({
+        id: blocked,
+        email: blocked + "@example.test",
+        status: "active",
+        actions: [],
+      });
+      expect(await requestRole("GET", "/users/" + visitorId, 200, delegate)).toEqual({
+        ...visitor,
+        actions: [],
+      });
+      expect(await requestRole("GET", path + "?context=true", 200)).toMatchObject({
+        actions: { blockers: ["delegation"] },
+      });
+      const context = (await requestRole("GET", "/roles/" + source.id + "?context=true", 200)) as {
+        actions: { delegable: string[]; grant: string[]; delegationTargets: string[] };
+      };
+      expect(context.actions.delegable).toContain("users.read");
+      expect(context.actions.delegable).not.toContain("users.disable");
+      expect(context.actions.grant).not.toContain("roles.create");
+      expect(context.actions.delegationTargets).toContain(created.id);
+      expect(context.actions.delegationTargets).not.toContain(root.roleId);
+      expect(context.actions.delegationTargets).not.toContain(source.id);
+      const assignment = "/users/" + userId + "/roles/" + created.id;
       await requestRole("PUT", link, 403, delegate, undefined, denied);
       await requestRole("PUT", assignment, 204, delegate, undefined, "role_assigned");
       await requestRole("PUT", assignment, 204, delegate);
@@ -538,28 +652,41 @@ export async function checkPermissionHttp(
       await requestRole("PUT", grant, 204, admin, undefined, "role_permission_added");
       await requestRole("PUT", assignment, 401, delegate);
       await requestRole("PUT", assignment, 403, await visitorProof(), undefined, denied);
+      await roles.grantPermission(...principal, source.id, "permissions.read");
       const beforeGrant = await visitorProof();
+      expect(await requestRole("GET", path + "?context=true", 200, beforeGrant)).toMatchObject({
+        actions: { revoke: [] },
+      });
       await requestRole("PUT", coverage, 204, admin, undefined, "scope_permission_added");
       await requestRole("PUT", assignment, 401, beforeGrant);
       const covered = await visitorProof();
+      expect(await requestRole("GET", path + "?context=true", 200, covered)).toMatchObject({
+        actions: { revoke: ["roles.read"], grant: [] },
+      });
+      expect(
+        await requestRole("GET", "/roles/" + source.id + "?context=true", 200, covered),
+      ).toMatchObject({ actions: { revoke: [], grant: [] } });
       await requestRole("PUT", coverage, 204);
       expect(await requestRole("GET", delegation, 200)).toEqual([
-        { targetRoleId: created!.id, permissions: ["roles.read"] },
+        { targetRoleId: created.id, permissions: ["roles.read"] },
       ]);
       await requestRole("PUT", assignment, 204, covered);
       await requestRole("DELETE", coverage, 204, admin, undefined, "scope_permission_removed");
       await requestRole("PUT", assignment, 401, covered);
       const lost = await visitorProof();
+      expect(await requestRole("GET", path + "?context=true", 200, lost)).toMatchObject({
+        actions: { revoke: [] },
+      });
       await requestRole("DELETE", coverage, 204);
       await requestRole("PUT", assignment, 403, lost, undefined, denied);
       expect(await requestRole("GET", delegation, 200)).toEqual(emptyScope);
       await requestRole("PUT", coverage, 204, admin, undefined, "scope_permission_added");
       await requestRole("PUT", assignment, 204, await visitorProof());
-      await roles.grantPermission(...principal, created!.id, "users.disable");
+      await roles.grantPermission(...principal, created.id, "users.disable");
       await requestRole("PUT", assignment, 403, await visitorProof(), undefined, denied);
-      await roles.revokePermission(...principal, created!.id, "users.disable");
+      await roles.revokePermission(...principal, created.id, "users.disable");
       await requestRole("DELETE", coverage, 204, admin, undefined, "scope_permission_removed");
-      await roles.revokePermission(...principal, created!.id, "roles.read");
+      await roles.revokePermission(...principal, created.id, "roles.read");
       const beforeDelete = await visitorProof();
       await requestRole("PUT", assignment, 204, beforeDelete);
       await requestRole("DELETE", scope, 204, admin, undefined, "scope_deleted");
@@ -568,7 +695,32 @@ export async function checkPermissionHttp(
       await requestRole("DELETE", scope, 204);
       await requestRole("PUT", assignment, 403, outside, undefined, denied);
       expect(await requestRole("GET", delegation, 200)).toEqual([]);
-      await roles.revokeRole(...principal, userId, created!.id);
+      const outsider = randomUUID();
+      await owner.insert(users).values({
+        id: outsider,
+        canonicalIdentifier: outsider + "@example.test",
+        status: "active",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      const deniedProof = headers(await sessions.createSession(outsider));
+      for (const resource of ["/users", "/users/" + root.userId, "/users/" + randomUUID()])
+        await requestRole("GET", resource, 403, deniedProof, undefined, denied, true, outsider);
+      await roles.grantPermission(...principal, created.id, "roles.read");
+      await roles.assignRole(...principal, outsider, created.id);
+      await requestRole(
+        "GET",
+        "/roles?include=permissions",
+        403,
+        headers(await sessions.createSession(outsider)),
+        undefined,
+        denied,
+        true,
+        outsider,
+      );
+      await roles.revokeRole(...principal, outsider, created.id);
+      await roles.revokePermission(...principal, created.id, "roles.read");
+      await roles.revokeRole(...principal, userId, created.id);
       await requestRole("DELETE", path, 204, admin, undefined, "role_deleted");
       await requestRole("GET", path, 404);
       await checkManagedHttp(
