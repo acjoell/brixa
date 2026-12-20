@@ -53,9 +53,7 @@
       "indexes": {
         "sessions_user_id_idx": {
           "name": "sessions_user_id_idx",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         }
       },
@@ -64,12 +62,8 @@
           "name": "sessions_user_id_users_id_fk",
           "tableFrom": "sessions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -133,9 +127,7 @@
       "indexes": {
         "users_canonical_identifier_unique": {
           "name": "users_canonical_identifier_unique",
-          "columns": [
-            "canonical_identifier"
-          ],
+          "columns": ["canonical_identifier"],
           "isUnique": true
         }
       },

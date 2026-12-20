@@ -118,7 +118,11 @@ export async function createLoginService(
         { event: "login_succeeded", actorId: userId, requestId },
         async (tx) => {
           const current = await lockAccount(tx, userId);
-          if (current?.status !== "active" || current.passwordHash !== phc || current.canonicalIdentifier !== identifier.data)
+          if (
+            current?.status !== "active" ||
+            current.passwordHash !== phc ||
+            current.canonicalIdentifier !== identifier.data
+          )
             throw new SystemAuditDenied("login_failed", null);
 
           const now = clock();

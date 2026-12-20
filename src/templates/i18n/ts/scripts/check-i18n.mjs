@@ -1,16 +1,16 @@
 #!/usr/bin/env node
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const localesDir = path.resolve(__dirname, '..', 'src', 'locales');
+const localesDir = path.resolve(__dirname, "..", "src", "locales");
 
-function flattenKeys(obj, prefix = '') {
+function flattenKeys(obj, prefix = "") {
   const result = {};
   for (const [key, value] of Object.entries(obj)) {
     const fullKey = prefix ? `${prefix}.${key}` : key;
-    if (value && typeof value === 'object' && !Array.isArray(value)) {
+    if (value && typeof value === "object" && !Array.isArray(value)) {
       Object.assign(result, flattenKeys(value, fullKey));
     } else {
       result[fullKey] = String(value);
@@ -30,24 +30,22 @@ if (!fs.existsSync(localesDir)) {
   process.exit(1);
 }
 
-const files = fs.readdirSync(localesDir).filter((file) => file.endsWith('.json'));
-if (!files.includes('en.json')) {
-  console.error('Error: base language file en.json not found');
+const files = fs.readdirSync(localesDir).filter((file) => file.endsWith(".json"));
+if (!files.includes("en.json")) {
+  console.error("Error: base language file en.json not found");
   process.exit(1);
 }
 
-const baseContent = JSON.parse(
-  fs.readFileSync(path.join(localesDir, 'en.json'), 'utf-8'),
-);
+const baseContent = JSON.parse(fs.readFileSync(path.join(localesDir, "en.json"), "utf-8"));
 const baseFlat = flattenKeys(baseContent);
 const baseKeys = Object.keys(baseFlat).sort();
 
 let hasError = false;
 
 for (const file of files) {
-  if (file === 'en.json') continue;
+  if (file === "en.json") continue;
   const filePath = path.join(localesDir, file);
-  const content = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+  const content = JSON.parse(fs.readFileSync(filePath, "utf-8"));
   const flat = flattenKeys(content);
   const keys = Object.keys(flat).sort();
 
@@ -72,9 +70,9 @@ for (const file of files) {
     if (key in flat) {
       const baseMarkers = extractMarkers(baseFlat[key]);
       const fileMarkers = extractMarkers(flat[key]);
-      if (baseMarkers.join(',') !== fileMarkers.join(',')) {
+      if (baseMarkers.join(",") !== fileMarkers.join(",")) {
         console.error(
-          `Error [${file}]: marcadores difieren en clave "${key}". Esperado: [${baseMarkers.join(', ')}], recibido: [${fileMarkers.join(', ')}]`,
+          `Error [${file}]: marcadores difieren en clave "${key}". Esperado: [${baseMarkers.join(", ")}], recibido: [${fileMarkers.join(", ")}]`,
         );
         hasError = true;
       }
@@ -86,4 +84,4 @@ if (hasError) {
   process.exit(1);
 }
 
-console.log('✓ Todas las claves y marcadores i18n son consistentes.');
+console.log("✓ Todas las claves y marcadores i18n son consistentes.");

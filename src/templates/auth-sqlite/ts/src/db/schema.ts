@@ -160,5 +160,4 @@ export const loginIdentifierReservations = sqliteTable(
     index("login_reservation_expiry_idx").on(table.expiresAtMs, table.id),
   ],
 );
-
 // @@INSERT:tables@@

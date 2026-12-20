@@ -17,7 +17,6 @@ import { ManagedActivationError } from "./managed-activation.js";
 import { isPasswordWithinLimits } from "./password-limits.js";
 import { parsePasswordPolicy, PasswordPolicyError } from "./password-policy.js";
 import { tokenDigest } from "./sessions.js";
-
 // @@INSERT:imports@@
 
 const password = z.string().min(1).refine(isPasswordWithinLimits);
@@ -209,7 +208,6 @@ export function createAuthHttpApp(
   }
 
   // @@INSERT:accountRoutes@@
-
   app.post("/register", json, async (req, res) => {
     const session = await authenticated(req, res);
     if (!session) return;

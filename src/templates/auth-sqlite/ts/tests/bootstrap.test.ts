@@ -17,7 +17,7 @@ it.each(["transacción y rollback", "carrera de conexiones independientes"] as c
     try {
       const database = authDatabase(first);
       await migrateFixture(first, { migrationsFolder: "drizzle" });
-    // @@INSERT:prepare@@
+      // @@INSERT:prepare@@
       if (scenario === "transacción y rollback") {
         await checkBootstrap(database, (enabled) =>
           executeSql(

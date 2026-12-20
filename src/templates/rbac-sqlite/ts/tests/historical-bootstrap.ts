@@ -10,16 +10,14 @@ export function historicalBootstrap(client: ReturnType<typeof openSqlite>) {
   return async (db: AuthDatabase, { email, password }: { email: string; password: string }) => {
     const userId = randomUUID();
     const now = new Date();
-    await db
-      .insert(users)
-      .values({
-        id: userId,
-        status: "active",
-        canonicalIdentifier: email,
-        passwordHash: await hashPassword(password),
-        createdAt: now,
-        updatedAt: now,
-      });
+    await db.insert(users).values({
+      id: userId,
+      status: "active",
+      canonicalIdentifier: email,
+      passwordHash: await hashPassword(password),
+      createdAt: now,
+      updatedAt: now,
+    });
     await db.insert(initialAdministrator).values({ singleton: "initial", userId });
     seedHistoricalAudit(client, "bootstrap", null, randomUUID());
     return { userId };

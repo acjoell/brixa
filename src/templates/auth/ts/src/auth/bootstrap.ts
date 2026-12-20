@@ -5,7 +5,6 @@ import { emailSchema } from "./email.js";
 import { hashPassword } from "./password-crypto.js";
 import { acceptsNewPassword, parsePasswordPolicy } from "./password-policy.js";
 import { withSystemAudit } from "./system-audit.js";
-
 // @@INSERT:imports@@
 
 type BootstrapCode =

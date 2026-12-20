@@ -69,12 +69,8 @@
           "name": "activation_tokens_user_id_users_id_fk",
           "tableFrom": "activation_tokens",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -170,12 +166,8 @@
           "name": "audit_log_system_actor_id_users_id_fk",
           "tableFrom": "audit_log_system",
           "tableTo": "users",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -218,12 +210,8 @@
           "name": "initial_administrator_user_id_users_id_fk",
           "tableFrom": "initial_administrator",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -302,12 +290,8 @@
           "name": "sessions_user_id_users_id_fk",
           "tableFrom": "sessions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -372,9 +356,7 @@
         "users_canonical_identifier_unique": {
           "name": "users_canonical_identifier_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "canonical_identifier"
-          ]
+          "columns": ["canonical_identifier"]
         }
       },
       "policies": {},

@@ -54,9 +54,7 @@
       "indexes": {
         "activation_tokens_open_user_idx": {
           "name": "activation_tokens_open_user_idx",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": true,
           "where": "status = 'open'"
         }
@@ -66,12 +64,8 @@
           "name": "activation_tokens_user_id_users_id_fk",
           "tableFrom": "activation_tokens",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -135,16 +129,12 @@
       "indexes": {
         "audit_system_request_idx": {
           "name": "audit_system_request_idx",
-          "columns": [
-            "request_id"
-          ],
+          "columns": ["request_id"],
           "isUnique": false
         },
         "audit_system_time_idx": {
           "name": "audit_system_time_idx",
-          "columns": [
-            "created_at"
-          ],
+          "columns": ["created_at"],
           "isUnique": false
         }
       },
@@ -153,12 +143,8 @@
           "name": "audit_log_system_actor_id_users_id_fk",
           "tableFrom": "audit_log_system",
           "tableTo": "users",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -200,12 +186,8 @@
           "name": "initial_administrator_user_id_users_id_fk",
           "tableFrom": "initial_administrator",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -268,9 +250,7 @@
       "indexes": {
         "sessions_user_id_idx": {
           "name": "sessions_user_id_idx",
-          "columns": [
-            "user_id"
-          ],
+          "columns": ["user_id"],
           "isUnique": false
         }
       },
@@ -279,12 +259,8 @@
           "name": "sessions_user_id_users_id_fk",
           "tableFrom": "sessions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -348,9 +324,7 @@
       "indexes": {
         "users_canonical_identifier_unique": {
           "name": "users_canonical_identifier_unique",
-          "columns": [
-            "canonical_identifier"
-          ],
+          "columns": ["canonical_identifier"],
           "isUnique": true
         }
       },

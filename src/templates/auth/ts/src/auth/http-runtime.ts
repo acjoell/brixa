@@ -137,7 +137,10 @@ export async function initializeAuthHttp(
   authRoutes.use(
     createAuthHttpApp(
       {
-        login, sessions, changePassword, activation,
+        login,
+        sessions,
+        changePassword,
+        activation,
         // @@INSERT:accounts@@
       },
       transport,

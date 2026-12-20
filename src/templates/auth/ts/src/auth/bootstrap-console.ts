@@ -37,7 +37,10 @@ function mark(code: string, symbol: string, fallback: string, stream: WriteStrea
 
 const indent = "    ";
 
-export async function readConsoleCredentials(policy?: ReturnType<typeof parsePasswordPolicy>, prompts = ["Contraseña", "Confirma la contraseña"]) {
+export async function readConsoleCredentials(
+  policy?: ReturnType<typeof parsePasswordPolicy>,
+  prompts = ["Contraseña", "Confirma la contraseña"],
+) {
   const { stdin, stdout } = process;
   const rawBefore = stdin.isRaw;
   const answers: string[] = [];

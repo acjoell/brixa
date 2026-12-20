@@ -69,12 +69,8 @@
           "name": "activation_tokens_user_id_users_id_fk",
           "tableFrom": "activation_tokens",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -206,12 +202,8 @@
           "name": "audit_log_system_actor_id_users_id_fk",
           "tableFrom": "audit_log_system",
           "tableTo": "users",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -254,12 +246,8 @@
           "name": "initial_administrator_user_id_users_id_fk",
           "tableFrom": "initial_administrator",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -483,12 +471,8 @@
           "name": "sessions_user_id_users_id_fk",
           "tableFrom": "sessions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -553,9 +537,7 @@
         "users_canonical_identifier_unique": {
           "name": "users_canonical_identifier_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "canonical_identifier"
-          ]
+          "columns": ["canonical_identifier"]
         }
       },
       "policies": {},
@@ -610,12 +592,8 @@
           "name": "rbac_admin_scopes_admin_role_id_rbac_roles_id_fk",
           "tableFrom": "rbac_admin_scopes",
           "tableTo": "rbac_roles",
-          "columnsFrom": [
-            "admin_role_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["admin_role_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -623,12 +601,8 @@
           "name": "rbac_admin_scopes_target_role_id_rbac_roles_id_fk",
           "tableFrom": "rbac_admin_scopes",
           "tableTo": "rbac_roles",
-          "columnsFrom": [
-            "target_role_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["target_role_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -636,10 +610,7 @@
       "compositePrimaryKeys": {
         "rbac_admin_scopes_admin_role_id_target_role_id_pk": {
           "name": "rbac_admin_scopes_admin_role_id_target_role_id_pk",
-          "columns": [
-            "admin_role_id",
-            "target_role_id"
-          ]
+          "columns": ["admin_role_id", "target_role_id"]
         }
       },
       "uniqueConstraints": {},
@@ -743,12 +714,8 @@
           "name": "rbac_role_permissions_role_id_rbac_roles_id_fk",
           "tableFrom": "rbac_role_permissions",
           "tableTo": "rbac_roles",
-          "columnsFrom": [
-            "role_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["role_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -756,12 +723,8 @@
           "name": "rbac_role_permissions_permission_id_rbac_permissions_id_fk",
           "tableFrom": "rbac_role_permissions",
           "tableTo": "rbac_permissions",
-          "columnsFrom": [
-            "permission_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["permission_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -769,10 +732,7 @@
       "compositePrimaryKeys": {
         "rbac_role_permissions_role_id_permission_id_pk": {
           "name": "rbac_role_permissions_role_id_permission_id_pk",
-          "columns": [
-            "role_id",
-            "permission_id"
-          ]
+          "columns": ["role_id", "permission_id"]
         }
       },
       "uniqueConstraints": {},
@@ -927,12 +887,8 @@
           "name": "rbac_scope_permissions_permission_id_rbac_permissions_id_fk",
           "tableFrom": "rbac_scope_permissions",
           "tableTo": "rbac_permissions",
-          "columnsFrom": [
-            "permission_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["permission_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -940,14 +896,8 @@
           "name": "rbac_scope_fk",
           "tableFrom": "rbac_scope_permissions",
           "tableTo": "rbac_admin_scopes",
-          "columnsFrom": [
-            "admin_role_id",
-            "target_role_id"
-          ],
-          "columnsTo": [
-            "admin_role_id",
-            "target_role_id"
-          ],
+          "columnsFrom": ["admin_role_id", "target_role_id"],
+          "columnsTo": ["admin_role_id", "target_role_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -955,11 +905,7 @@
       "compositePrimaryKeys": {
         "rbac_scope_permissions_admin_role_id_target_role_id_permission_id_pk": {
           "name": "rbac_scope_permissions_admin_role_id_target_role_id_permission_id_pk",
-          "columns": [
-            "admin_role_id",
-            "target_role_id",
-            "permission_id"
-          ]
+          "columns": ["admin_role_id", "target_role_id", "permission_id"]
         }
       },
       "uniqueConstraints": {},
@@ -1034,12 +980,8 @@
           "name": "rbac_user_roles_user_id_users_id_fk",
           "tableFrom": "rbac_user_roles",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1047,14 +989,8 @@
           "name": "rbac_user_role_kind_fk",
           "tableFrom": "rbac_user_roles",
           "tableTo": "rbac_roles",
-          "columnsFrom": [
-            "role_id",
-            "is_principal"
-          ],
-          "columnsTo": [
-            "id",
-            "is_principal"
-          ],
+          "columnsFrom": ["role_id", "is_principal"],
+          "columnsTo": ["id", "is_principal"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1062,10 +998,7 @@
       "compositePrimaryKeys": {
         "rbac_user_roles_user_id_role_id_pk": {
           "name": "rbac_user_roles_user_id_role_id_pk",
-          "columns": [
-            "user_id",
-            "role_id"
-          ]
+          "columns": ["user_id", "role_id"]
         }
       },
       "uniqueConstraints": {},

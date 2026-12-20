@@ -302,15 +302,13 @@ export async function checkPermissionHttp(
         // Un lector distinto permite verificar una denegación administrativa sin
         // consumir el presupuesto del usuario de las pruebas de altas.
         const visitor = randomUUID();
-        await owner
-          .insert(users)
-          .values({
-            id: visitor,
-            canonicalIdentifier: visitor + "@example.test",
-            status: "active",
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          });
+        await owner.insert(users).values({
+          id: visitor,
+          canonicalIdentifier: visitor + "@example.test",
+          status: "active",
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
         await roles.assignRole(...principal, visitor, second.id);
         const proof = headers(await sessions.createSession(visitor));
         await request(init, 200, proof);

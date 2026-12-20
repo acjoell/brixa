@@ -17,6 +17,7 @@ function snapshot(database: AuthDatabase) {
     database
       .select()
       .from(auditLogSystem)
+      // El filtro opcional limita la comparación al evento de bootstrap.
       // @@INSERT:authEvents@@
       .orderBy(auditLogSystem.id),
     database.select().from(sessions),

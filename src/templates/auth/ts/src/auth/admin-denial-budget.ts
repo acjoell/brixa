@@ -2,7 +2,11 @@ import { performance } from "node:perf_hooks";
 import { z } from "zod";
 
 const positiveInteger = (max: number) =>
-  z.string().regex(/^[1-9][0-9]*$/).transform(Number).pipe(z.int().min(1).max(max));
+  z
+    .string()
+    .regex(/^[1-9][0-9]*$/)
+    .transform(Number)
+    .pipe(z.int().min(1).max(max));
 
 const config = z.object({
   AUTH_ADMIN_DENIAL_LIMIT: positiveInteger(1000).default(20),

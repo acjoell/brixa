@@ -1135,7 +1135,11 @@ async function documentAuthRoutes(backendDir: string, options: UserOptions, rbac
       },
     });
   }
-  await fs.writeFile(file, JSON.stringify(spec, null, 2) + "\n", "utf8");
+  // Prettier conserva en línea las listas cortas de escalares de estos esquemas.
+  const json = JSON.stringify(spec, null, 2).replace(/"(?:required|enum)": \[\n[^\]]+\]/g, (list) =>
+    list.replace(/,\n +/g, ", ").replace(/\n +/g, ""),
+  );
+  await fs.writeFile(file, json + "\n", "utf8");
 }
 
 async function applyAuthOverlay(
@@ -1600,7 +1604,7 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
       tag: "0015_local_account",
       breakpoints: true,
     });
-    await fs.writeFile(journalFile, JSON.stringify(journal, null, 2));
+    await fs.writeFile(journalFile, JSON.stringify(journal, null, 2) + "\n");
     for (const folder of [overlay, path.join(templatesDir(), "rbac")])
       await copyDir(path.join(folder, language), backend, path.basename(backend));
     const manifest = path.join(backend, "package.json");
@@ -1631,7 +1635,10 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
     await compose("rbac/catalog", {
       docs: options.apiDocs
         ? [
-            '{ resource: "swagger", actions: [{ action: "read", description: "Consultar Swagger", principalOnly: false }] },',
+            "{",
+            '  resource: "swagger",',
+            '  actions: [{ action: "read", description: "Consultar Swagger", principalOnly: false }],',
+            "},",
           ]
         : [],
     });
@@ -1639,14 +1646,25 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
 
   await compose("db/migrate", {
     requireHistory: [
-      'if (!sqlFiles.includes("0011_rbac.sql") || !sqlFiles.includes("0012_role_created.sql") || !sqlFiles.includes("0013_role_governance.sql") || !sqlFiles.includes("0014_user_status.sql") || !sqlFiles.includes("0015_local_account.sql")) throw new Error("Falta la migración RBAC.");',
+      "if (",
+      '  !sqlFiles.includes("0011_rbac.sql") ||',
+      '  !sqlFiles.includes("0012_role_created.sql") ||',
+      '  !sqlFiles.includes("0013_role_governance.sql") ||',
+      '  !sqlFiles.includes("0014_user_status.sql") ||',
+      '  !sqlFiles.includes("0015_local_account.sql")',
+      ")",
+      '  throw new Error("Falta la migración RBAC.");',
     ],
     beforeMigrate: [
-      'const {checkInstallation, synchronize} = await import("./rbac-migrate.js");',
+      'const { checkInstallation, synchronize } = await import("./rbac-migrate.js");',
       (postgres ? "await " : "") + "checkInstallation(client);",
     ],
     afterMigrate: [
-      'try { await synchronize(client); } catch { throw new Error("Esquema migrado. Falló la sincronización RBAC."); }',
+      "try {",
+      "  await synchronize(client);",
+      "} catch {",
+      '  throw new Error("Esquema migrado. Falló la sincronización RBAC.");',
+      "}",
     ],
   });
   if (!options.auth) return;
@@ -1703,7 +1721,12 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
       administration: ['const { createRoleService } = await import("../rbac/administration.js");'],
       accounts: [
         "accounts: createRoleService(writer, denials, env),",
-        "rbac: { router: rbacRoutes, queries: createRoleQueries(database, writer, denials), authenticate: requireAuth(), readToken: transport.readToken },",
+        "rbac: {",
+        "  router: rbacRoutes,",
+        "  queries: createRoleQueries(database, writer, denials),",
+        "  authenticate: requireAuth(),",
+        "  readToken: transport.readToken,",
+        "},",
       ],
       docsImport: [
         'import { createRoleQueries } from "../rbac/queries.js";',
@@ -1714,7 +1737,9 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
       ],
       docsGuard: options.apiDocs
         ? [
-            'businessAuth.docsGuard = express.Router().use(requireAuth(), requirePermission(database, "swagger.read"));',
+            "businessAuth.docsGuard = express",
+            "  .Router()",
+            '  .use(requireAuth(), requirePermission(database, "swagger.read"));',
           ]
         : [],
     },
@@ -1731,7 +1756,8 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
       'import { mountAccountStatus } from "./account-status-http.js";',
     ],
     accountRoutes: [
-      "if (services.rbac && services.accounts) mountRoleRoutes(services.rbac, services.accounts, json, noBody, handleError);",
+      "if (services.rbac && services.accounts)",
+      "  mountRoleRoutes(services.rbac, services.accounts, json, noBody, handleError);",
       "if (services.accounts) mountAccountStatus(app, services.accounts, json, authenticated);",
     ],
   };
@@ -1744,12 +1770,12 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
   await compose("auth/bootstrap", {
     imports: ['import { beginBootstrap, createPrincipal } from "../rbac/authority.js";'],
     inspect: [
-      "if (existing) return database.transaction(async tx => Boolean(await beginBootstrap(tx)));",
+      "if (existing) return database.transaction(async (tx) => Boolean(await beginBootstrap(tx)));",
     ],
     beforeIdentity: [
       'if (await beginBootstrap(tx)) throw new BootstrapError("ALREADY_INITIALIZED");',
     ],
-    afterIdentity: ["await createPrincipal(tx,userId,requestId);"],
+    afterIdentity: ["await createPrincipal(tx, userId, requestId);"],
   });
 
   // Las pruebas de Auth también se ejecutan con sus esquemas históricos.
@@ -1760,8 +1786,17 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
       preparePrincipal: [
         'const { applicationCatalog } = await import("../src/rbac/catalog.js");',
         'const { permissions } = await import("../src/db/rbac-schema.js");',
-        "await owner.insert(permissions).values(applicationCatalog().map(({id, description, principalOnly}) => ({id, description, principalOnly, active: true})));",
-        'await owner.transaction(async tx => (await import("../src/rbac/authority.js")).createPrincipal(tx, userId, randomUUID()));',
+        "await owner.insert(permissions).values(",
+        "  applicationCatalog().map(({ id, description, principalOnly }) => ({",
+        "    id,",
+        "    description,",
+        "    principalOnly,",
+        "    active: true,",
+        "  })),",
+        ");",
+        "await owner.transaction(async (tx) =>",
+        '  (await import("../src/rbac/authority.js")).createPrincipal(tx, userId, randomUUID()),',
+        ");",
       ],
     },
     "tests",
@@ -1798,7 +1833,9 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
       "session-postgres.test",
       {
         auditColumns: [
-          'await first.query("ALTER TABLE audit_log_system ADD role_id uuid, ADD target_role_id uuid, ADD permission_id text, ADD target_user_id uuid, ADD previous_value text, ADD new_value text");',
+          "await first.query(",
+          '  "ALTER TABLE audit_log_system ADD role_id uuid, ADD target_role_id uuid, ADD permission_id text, ADD target_user_id uuid, ADD previous_value text, ADD new_value text",',
+          ");",
         ],
       },
       "tests",
@@ -1809,7 +1846,9 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
       {
         catalog: ['await (await import("../src/rbac/authority.js")).synchronizeCatalog(database);'],
         principal: [
-          'await database.transaction(async tx => (await import("../src/rbac/authority.js")).createPrincipal(tx,adminId,randomUUID()));',
+          "await database.transaction(async (tx) =>",
+          '  (await import("../src/rbac/authority.js")).createPrincipal(tx, adminId, randomUUID()),',
+          ");",
         ],
       },
       "tests",
@@ -1836,7 +1875,7 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
                   "await synchronizeCatalog(db);",
                 ],
                 docsPrincipal: [
-                  "await db.transaction(async tx => createPrincipal(tx,userId,randomUUID()));",
+                  "await db.transaction(async (tx) => createPrincipal(tx, userId, randomUUID()));",
                 ],
               }
             : {}),

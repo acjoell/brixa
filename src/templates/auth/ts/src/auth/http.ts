@@ -20,9 +20,7 @@ import { ManagedActivationError } from "./managed-activation.js";
 import type { createManagedActivationService } from "./managed-activation.js";
 import { isPasswordWithinLimits } from "./password-limits.js";
 import { parsePasswordPolicy, PasswordPolicyError } from "./password-policy.js";
-import { tokenDigest } from "./sessions.js";
-import type { createSessionService } from "./sessions.js";
-
+import { tokenDigest, type createSessionService } from "./sessions.js";
 // @@INSERT:imports@@
 
 type Services = {
@@ -246,15 +244,11 @@ export function createAuthHttpApp(
   }
 
   // @@INSERT:accountRoutes@@
-
   app.post("/register", json, async (req, res) => {
     const session = await authenticated(req, res);
     if (!session) return;
     const { email } = parseInput(registration, req.body);
-    const result = await activation.managed.registerAccount(
-      managedActor(session, res),
-      email,
-    );
+    const result = await activation.managed.registerAccount(managedActor(session, res), email);
     if (!result.created) {
       res.json({ created: false, userId: result.userId });
       return;
@@ -271,10 +265,7 @@ export function createAuthHttpApp(
     const session = await authenticated(req, res);
     if (!session) return;
     const { userId } = parseInput(activationTarget, req.body);
-    await activation.managed.revokeActivationToken(
-      managedActor(session, res),
-      userId,
-    );
+    await activation.managed.revokeActivationToken(managedActor(session, res), userId);
     res.status(204).end();
   });
 
