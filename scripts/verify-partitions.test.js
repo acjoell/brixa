@@ -1,35 +1,70 @@
 import { describe, it, expect } from "vitest";
 import {
+  RBAC_CANDIDATES,
   PORTABLE_PARTITIONS,
   getPortableVariants,
   validatePortablePartitions,
   getVariantLabel,
 } from "./verify-generated.js";
 
+import { isVerified, isSecurityVerified, variantLabel } from "../src/verified-variants.ts";
+import { validateOptions } from "../src/validation/options.ts";
+import { verificationReport } from "./verification-report.js";
+it("acredita solo las variantes RBAC exactas y separa su evidencia de Auth", () => {
+  expect(RBAC_CANDIDATES.map(getVariantLabel)).toEqual([
+    "backend+ts+postgres+docker+docs+auth+bearer+rbac",
+    "fullstack+ts+postgres+docs+auth+cookie+private+rbac",
+    "fullstack+js+sqlite+docs+auth+cookie+private+rbac",
+    "backend+js+postgres+docs+auth+bearer+rbac",
+    "backend+ts+sqlite+docs+auth+cookie+rbac",
+  ]);
+  for (const variant of RBAC_CANDIDATES) {
+    expect(validateOptions(variant)).toMatchObject({ ok: true, value: variant });
+    expect(variantLabel(variant)).toBe(getVariantLabel(variant));
+    expect(isVerified(variant)).toBe(true);
+    expect(isSecurityVerified(variant)).toBe(true);
+    for (const other of [
+      { ...variant, apiDocs: false },
+      { ...variant, docker: !variant.docker },
+      { ...variant, authTransport: variant.authTransport === "cookie" ? "bearer" : "cookie" },
+      ...(variant.modality === "fullstack" ? [{ ...variant, authAppMode: "public" }] : []),
+    ]) {
+      expect(isVerified(other)).toBe(false);
+      expect(isSecurityVerified(other)).toBe(false);
+    }
+    const auth = { ...variant, rbac: false };
+    const report = verificationReport(
+      [auth, variant],
+      [auth],
+      [{ variant: auth, status: "PASSED" }],
+    );
+    expect(report.coverage.rbac).toMatchObject([{ selected: false, status: "NOT_RUN" }]);
+  }
+});
 describe("Partición portable del arnés de verificación", () => {
   it("las particiones configuradas superan la validación automatizada", () => {
     const portableVariants = getPortableVariants();
     expect(() => validatePortablePartitions(portableVariants)).not.toThrow();
   });
 
-  it("existen exactamente 15 variantes portables en total", () => {
+  it("existen exactamente 17 variantes portables en total", () => {
     const portableVariants = getPortableVariants();
-    expect(portableVariants.length).toBe(15);
+    expect(portableVariants.length).toBe(17);
   });
 
-  it("el Grupo A contiene exactamente 8 variantes", () => {
-    expect(PORTABLE_PARTITIONS.A.length).toBe(8);
+  it("el Grupo A contiene exactamente 9 variantes", () => {
+    expect(PORTABLE_PARTITIONS.A.length).toBe(9);
   });
 
-  it("el Grupo B contiene exactamente 7 variantes", () => {
-    expect(PORTABLE_PARTITIONS.B.length).toBe(7);
+  it("el Grupo B contiene exactamente 8 variantes", () => {
+    expect(PORTABLE_PARTITIONS.B.length).toBe(8);
   });
 
   it("la unión de ambos grupos coincide exactamente con el conjunto de variantes portables", () => {
     const portableLabels = new Set(getPortableVariants().map(getVariantLabel));
     const union = new Set([...PORTABLE_PARTITIONS.A, ...PORTABLE_PARTITIONS.B]);
 
-    expect(union.size).toBe(15);
+    expect(union.size).toBe(17);
     expect(union).toEqual(portableLabels);
   });
 
@@ -49,6 +84,7 @@ describe("Partición portable del arnés de verificación", () => {
       "backend+ts+docs",
       "backend+js+docs",
       "fullstack+js+sqlite+docs",
+      "backend+ts+sqlite+docs+auth+cookie+rbac",
     ]);
 
     expect(PORTABLE_PARTITIONS.B).toEqual([
@@ -59,6 +95,7 @@ describe("Partición portable del arnés de verificación", () => {
       "fullstack+ts+sqlite",
       "frontend+ts+i18n",
       "fullstack+js+sqlite+i18n",
+      "fullstack+js+sqlite+docs+auth+cookie+private+rbac",
     ]);
   });
 

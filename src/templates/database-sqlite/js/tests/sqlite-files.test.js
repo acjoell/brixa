@@ -223,20 +223,27 @@ it("db:migrate exige persistencia antes de abrir y conserva el historial en arch
     stderr: expect.stringContaining("file:./data/app.db"),
   });
   expect(readdirSync(root)).toEqual([]);
-  mkdirSync(path.join(root, "drizzle", "meta"), { recursive: true });
-  writeFileSync(
-    path.join(root, "drizzle", "meta", "_journal.json"),
-    JSON.stringify({ entries: [{ idx: 0, when: 1, tag: "0000_prueba", breakpoints: true }] }),
-  );
-  writeFileSync(path.join(root, "drizzle", "0000_prueba.sql"), "CREATE TABLE prueba (id INTEGER)");
   const url = pathToFileURL(path.join(root, "app.db")).href;
+  const folder = path.join(root, "drizzle");
+  const journal = path.join(folder, "meta", "_journal.json");
+  mkdirSync(path.dirname(journal), { recursive: true });
+  const entries = [];
+  // @@INSERT:history@@
+  entries.push({
+    idx: entries.length,
+    when: (entries.at(-1)?.when ?? 0) + 1,
+    tag: "0000_prueba",
+    breakpoints: true,
+  });
+  writeFileSync(journal, JSON.stringify({ entries }));
+  writeFileSync(path.join(folder, "0000_prueba.sql"), "CREATE TABLE prueba (id INTEGER)");
   await migrate(url);
   await migrate(url);
   const client = openSqlite({ url });
   try {
     expect(client.prepare("SELECT * FROM prueba").all()).toEqual([]);
     expect(client.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get()).toEqual({
-      n: 1,
+      n: entries.length,
     });
   } finally {
     client.close();

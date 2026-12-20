@@ -1,7 +1,7 @@
 /**
  * Brixa — combinaciones verificadas por el arnés de integración.
  *
- * La lista base coincide con VARIANTS de scripts/verify-generated.js.
+ * El arnés contrasta VARIANTS con la base y las cinco variantes RBAC de D-127.
  * Las combinaciones Auth disponen de evidencia especializada (D-053).
  */
 
@@ -25,12 +25,12 @@ export function variantLabel(opts: VerifiedVariant): string {
     parts.push("auth", opts.authTransport ?? DEFAULT_AUTH_TRANSPORT);
     if (opts.authAppMode) parts.push(opts.authAppMode);
   }
+  if (opts.rbac) parts.push("rbac");
   return parts.join("+");
 }
 
 /**
- * Lista de las 32 combinaciones verificadas por el arnés.
- * Debe coincidir con la lista VARIANTS de scripts/verify-generated.js.
+ * Lista de las 32 combinaciones base verificadas por el arnés.
  */
 export const VERIFIED_VARIANTS: readonly VerifiedVariant[] = [
   { modality: "frontend", language: "ts" },
@@ -68,6 +68,39 @@ export const VERIFIED_VARIANTS: readonly VerifiedVariant[] = [
 ] as const;
 
 const _verifiedSet = new Set(VERIFIED_VARIANTS.map(variantLabel));
+
+/** Acreditación conjunta de generación y seguridad de T-014b1 (D-053 y D-127). */
+const rbac = { auth: true, rbac: true, apiDocs: true, i18n: false, docker: false } as const;
+export const VERIFIED_RBAC_VARIANTS: readonly VerifiedVariant[] = [
+  {
+    ...rbac,
+    modality: "backend",
+    language: "ts",
+    database: "postgres",
+    authTransport: "bearer",
+    docker: true,
+  },
+  {
+    ...rbac,
+    modality: "fullstack",
+    language: "ts",
+    database: "postgres",
+    authTransport: "cookie",
+    authAppMode: "private",
+  },
+  {
+    ...rbac,
+    modality: "fullstack",
+    language: "js",
+    database: "sqlite",
+    authTransport: "cookie",
+    authAppMode: "private",
+  },
+  { ...rbac, modality: "backend", language: "js", database: "postgres", authTransport: "bearer" },
+  { ...rbac, modality: "backend", language: "ts", database: "sqlite", authTransport: "cookie" },
+];
+
+const verifiedRbacSet = new Set(VERIFIED_RBAC_VARIANTS.map(variantLabel));
 
 /** Contratos del servidor Auth y controles generales focalizados acreditados (T-014a). */
 export const VERIFIED_AUTH_VARIANTS: readonly VerifiedVariant[] = (
@@ -110,11 +143,12 @@ const verifiedAuthUiSet = new Set(VERIFIED_AUTH_UI_VARIANTS.map(variantLabel));
  */
 export function isVerified(opts: VerifiedVariant): boolean {
   if (opts.auth && opts.modality === "fullstack") {
-    return verifiedAuthUiSet.has(
+    return (opts.rbac ? verifiedRbacSet : verifiedAuthUiSet).has(
       variantLabel({ ...opts, authAppMode: opts.authAppMode ?? DEFAULT_AUTH_APP_MODE }),
     );
   }
   const label = variantLabel(opts);
+  if (opts.rbac) return verifiedRbacSet.has(label);
   return opts.auth ? verifiedAuthSet.has(label) : _verifiedSet.has(label);
 }
 
@@ -135,6 +169,7 @@ const _verifiedSecuritySet = new Set(VERIFIED_SECURITY_VARIANTS.map(variantLabel
  * evidencia histórica se consulta sin authAppMode y se limita al servidor.
  */
 export function isSecurityVerified(opts: VerifiedVariant): boolean {
+  if (opts.rbac) return isVerified(opts);
   const label = variantLabel(opts);
   return opts.auth ? verifiedAuthSet.has(label) : _verifiedSecuritySet.has(label);
 }

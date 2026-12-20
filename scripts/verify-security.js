@@ -18,6 +18,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
 import {
+  RBAC_CANDIDATES,
   generateProject,
   getVariantLabel,
   getPortableVariants,
@@ -33,6 +34,7 @@ import {
   parseVitestReport,
   validateBaseline,
 } from "./mutation-engine.js";
+import { verifyRbacVariant } from "./verify-rbac.js";
 import { PILOT_SECURITY_MUTATIONS } from "./security-mutations.js";
 
 const suiteStartTime = performance.now();
@@ -55,7 +57,7 @@ export const PILOT_VARIANTS = [
   { modality: "fullstack", language: "ts" },
 ];
 
-// §6.3: remove only capabilities that do not exist yet (Auth, RBAC, tenancy).
+// Conservamos las proyecciones base de §6.3 sin Auth como controles de regresión.
 export const SECURITY_PROJECTIONS = [
   { modality: "backend", language: "ts", database: "postgres", docker: true },
   { modality: "backend", language: "js", database: "postgres" },
@@ -65,7 +67,7 @@ export const SECURITY_PROJECTIONS = [
   { modality: "fullstack", language: "ts", database: "postgres" },
   { modality: "fullstack", language: "js", database: "sqlite" },
 ];
-export const SECURITY_VARIANTS = [...PILOT_VARIANTS, ...SECURITY_PROJECTIONS];
+export const SECURITY_VARIANTS = [...PILOT_VARIANTS, ...SECURITY_PROJECTIONS, ...RBAC_CANDIDATES];
 
 export function securityVariantsForScope(scope) {
   if (scope === "full") return SECURITY_VARIANTS;
@@ -101,6 +103,10 @@ async function verifySecurityVariant(variant, step, total, pgContext) {
     `\n========================================================\n[${step}/${total}] Verificando seguridad en variante: ${label}\n======================================================== [T+${getElapsedSuite()}]`,
   );
   const variantStart = performance.now();
+  if (variant.rbac) {
+    const mutations = await verifyRbacVariant(variant, "security");
+    return { variant: label, mutations, durationMs: performance.now() - variantStart };
+  }
 
   const tmpRoot = fs.realpathSync.native(os.tmpdir());
   const tmpBase = fs.mkdtempSync(

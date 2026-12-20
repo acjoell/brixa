@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { generate } from "../src/generator/generate.ts";
+
 import { executeCommand } from "./mutation-engine.js";
 import {
   getVariantLabel,
@@ -89,7 +89,11 @@ async function checkStartup(variant, backendDir, frontendDir, env) {
     const health = await request(base + "/health");
     assert.equal(health.status, 200);
     assert.equal((await health.json()).status, "ok");
-    for (const route of ["/auth/session", "/docs/swagger-ui-init.js"]) {
+    for (const route of [
+      "/auth/session",
+      "/docs/swagger-ui-init.js",
+      ...(variant.rbac ? ["/rbac/roles"] : []),
+    ]) {
       const response = await request(base + route);
       assert.equal(response.status, 401, route);
       await response.body?.cancel();
@@ -145,12 +149,18 @@ export async function verifyVariant(
   { checkInstall, checkBackend, installOnly } = {},
 ) {
   signal?.throwIfAborted();
-  const label = getVariantLabel(variant) + "+" + variant.authTransport;
+  const label = getVariantLabel(variant) + (variant.rbac ? "" : "+" + variant.authTransport);
   const workspace = await mkdtemp(path.join(tmpdir(), "brixa-verify-auth-"));
   let postgres;
   try {
     console.log(`\n=== ${label} ===`);
-    const projectDir = path.join(workspace, "auth-fixture");
+    const projectDir = path.join(
+      workspace,
+      variant.docker ? path.basename(workspace).toLowerCase() : "auth-fixture",
+    );
+    const { generate } = variant.rbac
+      ? await import("../dist/generator/generate.js")
+      : await import("../src/generator/generate.ts");
     const result = await generate({ ...variant, outputDir: projectDir });
     if (!result.ok) throw new Error("Falló la generación Auth: " + JSON.stringify(result.error));
     const fullstack = variant.modality === "fullstack";

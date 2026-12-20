@@ -98,6 +98,8 @@ export async function runPrompts(): Promise<RawOptions | null> {
           })
         : undefined;
 
+    const rbac =
+      auth && (await confirm({ message: "¿Control de acceso por roles (RBAC)?", default: false }));
     const outputDir = await input({
       message: "¿En qué directorio quieres generar el proyecto?",
       default: DEFAULT_OUTPUT_DIR,
@@ -111,6 +113,7 @@ export async function runPrompts(): Promise<RawOptions | null> {
       apiDocs,
       i18n,
       auth,
+      ...(rbac ? { rbac: true } : {}),
       authTransport,
       authAppMode,
       outputDir,

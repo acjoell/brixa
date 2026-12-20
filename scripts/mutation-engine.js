@@ -450,6 +450,7 @@ export async function runMutationCheck({
   expectedTest,
   expectedFailurePattern,
   allowedRelatedTests = [],
+  env,
   timeoutMs = 60_000,
 }) {
   const targetFullPath = path.join(projectDir, targetRelPath);
@@ -470,7 +471,7 @@ export async function runMutationCheck({
       "--reporter=json",
       `--outputFile=${path.basename(reportPath)}`,
     ];
-    const execResult = await executeCommand("npm", args, projectDir, { timeoutMs });
+    const execResult = await executeCommand("npm", args, projectDir, { timeoutMs, env });
 
     const report = parseVitestReport(reportPath);
     const classification = classifyMutationResult({

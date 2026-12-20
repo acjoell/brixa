@@ -7,12 +7,23 @@ const domains = {
   i18n: [false, true],
 };
 
-function normalize(variant) {
+function baseOptions(variant) {
   return Object.fromEntries(
     Object.entries(domains).map(([key, values]) => [key, variant[key] ?? values[0]]),
   );
 }
 
+function normalize(variant) {
+  const base = baseOptions(variant);
+  if (!variant.auth) return base;
+  return {
+    ...base,
+    auth: true,
+    authTransport: variant.authTransport ?? "cookie",
+    ...(variant.modality === "fullstack" ? { authAppMode: variant.authAppMode ?? "private" } : {}),
+    rbac: variant.rbac ?? false,
+  };
+}
 export function variantKey(variant) {
   return JSON.stringify(normalize(variant));
 }
@@ -20,7 +31,7 @@ export function variantKey(variant) {
 function pairs(variants) {
   const result = new Set();
   for (const variant of variants) {
-    const entries = Object.entries(normalize(variant));
+    const entries = Object.entries(baseOptions(variant));
     for (let i = 0; i < entries.length; i++) {
       for (let j = i + 1; j < entries.length; j++) {
         result.add(JSON.stringify([entries[i], entries[j]]));
@@ -78,6 +89,8 @@ export function verificationReport(declared, selected, outcomes, mode = "all") {
     variants,
     languagePairs,
     coverage: {
+      baseDimensions: Object.keys(domains),
+      rbac: variants.filter((row) => row.variant.rbac),
       validCombinations: valid.length,
       declaredVariants: declared.length,
       executedVariants: executed.length,

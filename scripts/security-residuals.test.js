@@ -124,7 +124,7 @@ it("proyecta exactamente SV-1 a SV-7 y filtra portable sin añadir capacidades",
     different: true,
     failed: false,
   });
-  expect(securityVariantsForScope("portable")).toHaveLength(5);
+  expect(securityVariantsForScope("portable")).toHaveLength(7);
   expect(
     securityVariantsForScope("portable").every((v) => !v.docker && v.database !== "postgres"),
   ).toBe(true);

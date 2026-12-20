@@ -13,6 +13,7 @@ import {
 
 /** Razones de validación fallida. */
 export type AuthOptionsError =
+  | { kind: "rbac_requires_auth" }
   | { kind: "auth_requires_backend_database" }
   | { kind: "invalid_auth_transport" }
   | { kind: "invalid_auth_app_mode" };
@@ -38,9 +39,17 @@ export function canEnableAuth(modality: Modality, database: Database = "none"): 
 }
 
 export function validateAuthOptions(
-  options: Pick<UserOptions, "modality" | "database" | "auth" | "authTransport" | "authAppMode">,
+  options: Pick<
+    UserOptions,
+    "modality" | "database" | "rbac" | "auth" | "authTransport" | "authAppMode"
+  >,
 ): Result<UserOptions["authAppMode"], AuthOptionsError> {
   const { modality, database, auth, authTransport, authAppMode } = options;
+  if (
+    options.rbac !== undefined &&
+    (typeof options.rbac !== "boolean" || (options.rbac && auth !== true))
+  )
+    return { ok: false, error: { kind: "rbac_requires_auth" } };
   if (auth && !canEnableAuth(modality, database)) {
     return { ok: false, error: { kind: "auth_requires_backend_database" } };
   }
@@ -61,6 +70,8 @@ export function validateAuthOptions(
 
 export function formatAuthOptionsError(error: AuthOptionsError): string {
   switch (error.kind) {
+    case "rbac_requires_auth":
+      return "RBAC requiere Auth.";
     case "auth_requires_backend_database":
       return "Auth requiere un backend con base de datos.";
     case "invalid_auth_transport":
@@ -120,6 +131,7 @@ export function validateOptions(
       docker,
       apiDocs,
       i18n,
+      ...(raw.rbac ? { rbac: true } : {}),
       auth: raw.auth,
       authTransport: raw.authTransport,
       authAppMode: authOptions.value,
@@ -182,6 +194,7 @@ export function formatValidationError(error: ValidationError): string {
   switch (error.kind) {
     case "auth_requires_backend_database":
     case "invalid_auth_transport":
+    case "rbac_requires_auth":
     case "invalid_auth_app_mode":
       return formatAuthOptionsError(error);
     case "invalid_modality":

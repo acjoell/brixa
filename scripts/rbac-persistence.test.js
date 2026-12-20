@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vitest";
-import { generate, generateRbacFixture } from "../src/generator/generate.ts";
+import { generate } from "../src/generator/generate.ts";
 
 it.each(["postgres", "sqlite"])(
   "compone únicamente el historial RBAC interno de %s",
@@ -17,14 +17,15 @@ it.each(["postgres", "sqlite"])(
       expect(await generate({ ...options, language: "ts", outputDir })).toEqual({ ok: true });
       const files = await readdir(outputDir, { recursive: true });
       expect(files.filter((name) => name.includes("rbac"))).toEqual([]);
-      for (const name of files.filter((f) => f.endsWith(".ts")))
+      for (const name of files.filter((f) => /\.(ts|mjs|sql|json)$/.test(f)))
         expect(await file("ordinary", name)).not.toMatch(/rbac|@@INSERT:/i);
       const journal = "drizzle/meta/_journal.json";
       const previous = JSON.parse(await file("ordinary", journal));
       for (const language of ["ts", "js"]) {
         const apiDocs = language === "ts";
         expect(
-          await generateRbacFixture({
+          await generate({
+            rbac: true,
             ...options,
             language,
             apiDocs,

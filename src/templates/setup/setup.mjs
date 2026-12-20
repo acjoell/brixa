@@ -429,7 +429,8 @@ function summarize(plan, complete, docker) {
       view.warn("Swagger UI: revisa ENABLE_API_DOCS (true o false).");
       complete = false;
     }
-    if (project.auth) view.detail("El acceso requiere el administrador inicial.");
+    if (project.auth)
+      view.detail(project.docsAccess ?? "El acceso requiere el administrador inicial.");
   }
   view.rule();
   const next = [];

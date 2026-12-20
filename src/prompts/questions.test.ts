@@ -128,7 +128,16 @@ describe("runPrompts", () => {
         .mockResolvedValueOnce(true);
       inputMock.mockResolvedValue("./my-app");
 
-      await expect(runPrompts()).resolves.toMatchObject({ auth: true, authTransport: mode });
+      confirmMock.mockResolvedValueOnce(true);
+      await expect(runPrompts()).resolves.toMatchObject({
+        auth: true,
+        authTransport: mode,
+        rbac: true,
+      });
+      expect(confirmMock).toHaveBeenLastCalledWith({
+        message: expect.stringContaining("RBAC"),
+        default: false,
+      });
       expect(selectMock).toHaveBeenCalledTimes(4);
       expect(selectMock).toHaveBeenLastCalledWith(
         expect.objectContaining({

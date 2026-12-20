@@ -97,6 +97,8 @@ function verificationEnv(extra = {}) {
     "POSTGRES_PASSWORD",
     "PGPASSWORD",
     "PGPASSFILE",
+    "COMPOSE_PROJECT_NAME",
+    "COMPOSE_FILE",
     "VERIFY_DATABASE_URL",
     "VERIFY_MIGRATION_DATABASE_URL",
   ];
@@ -882,11 +884,11 @@ try {
 }
 `;
 
-function checkComposePostgresRuntime(projectDir) {
+function checkComposePostgresRuntime(projectDir, input = verifyPostgresRuntime) {
   execFileSync("docker", ["compose", "exec", "-T", "backend", "node", "--input-type=module"], {
     cwd: projectDir,
     env: verificationEnv(),
-    input: verifyPostgresRuntime,
+    input,
     stdio: ["pipe", "inherit", "inherit"],
     timeout: 30_000,
   });
@@ -901,6 +903,7 @@ export async function verifyDockerVariant(
   variantLabel,
   apiDocs = false,
   backendPrepared = false,
+  rbac = false,
 ) {
   console.log(`\nIniciando verificación Docker para ${variantLabel}...`);
 
@@ -1165,13 +1168,21 @@ export const testItems = sqliteTable("test_items", {
         "POSTGRES_PASSWORD=" + randomBytes(24).toString("hex"),
         "POSTGRES_DB=brixa_db",
         pendingRuntimeUrl,
+        ...(rbac
+          ? [
+              "AUTH_PUBLIC_ORIGIN=https://app.example.test",
+              "ACTIVATION_PAGE_URL=https://app.example.test/activate",
+              "LOGIN_ABUSE_HMAC_KEY=" + randomBytes(32).toString("hex"),
+              "ENABLE_API_DOCS=true",
+            ]
+          : []),
       ].join("\n") + "\n";
     fs.writeFileSync(envFile, envContent, "utf-8");
   }
 
   if (!backendPrepared) prepareDependencies(projectDir, verificationMode);
 
-  if (database === "postgres") {
+  if (database === "postgres" && !rbac) {
     const schemaFile = path.join(
       projectDir,
       "src",
@@ -1250,6 +1261,33 @@ export const testItems = sqliteTable("test_items", {
     console.log("✔ GET /health respondió 200 con status: ok");
 
     if (postgres) {
+      if (rbac) {
+        // Usar las comprobaciones reales del proyecto, sin crear test_items.
+        const entry = language === "ts" ? "dist" : "src";
+        checkComposePostgresRuntime(
+          projectDir,
+          `
+          import assert from "node:assert/strict";
+          import { pool } from "./${entry}/db/client.js";
+          import { checkAuthPrivileges } from "./${entry}/db/check-auth-privileges.js";
+          import { checkRbacStartup } from "./${entry}/db/rbac-startup.js";
+          try {
+            assert(!process.env.POSTGRES_PASSWORD && !process.env.MIGRATION_DATABASE_URL);
+            await checkAuthPrivileges();
+            await checkRbacStartup();
+          } finally {
+            await pool.end();
+          }
+        `,
+        );
+        const response = await fetch("http://localhost:3000/rbac/roles", {
+          signal: timeoutSignal(5000),
+        });
+        if (response.status !== 403)
+          throw new Error("El transporte de Auth debe rechazar HTTP sin TLS");
+        await response.body?.cancel();
+        return;
+      }
       checkComposePostgresRuntime(projectDir);
 
       const checkSql =
@@ -1324,10 +1362,19 @@ export function getVariantLabel(variant) {
   if (docker) labelParts.push("docker");
   if (apiDocs) labelParts.push("docs");
   if (i18n) labelParts.push("i18n");
+  if (variant.rbac) {
+    labelParts.push("auth", variant.authTransport);
+    if (variant.authAppMode) labelParts.push(variant.authAppMode);
+    labelParts.push("rbac");
+  }
   return labelParts.join("+");
 }
 
 async function verifyVariant(variant, step, total, pgContext) {
+  if (variant.rbac) {
+    const { verifyRbacVariant } = await import("./verify-rbac.js");
+    return verifyRbacVariant(variant, verificationMode);
+  }
   const {
     modality,
     language,
@@ -1726,6 +1773,40 @@ client.close();
 // Script principal
 // ---------------------------------------------------------------------------
 
+// El inventario acreditado se mantiene por separado en src/verified-variants.ts.
+export const RBAC_CANDIDATES = [
+  {
+    modality: "backend",
+    language: "ts",
+    database: "postgres",
+    authTransport: "bearer",
+    docker: true,
+  },
+  {
+    modality: "fullstack",
+    language: "ts",
+    database: "postgres",
+    authTransport: "cookie",
+    authAppMode: "private",
+  },
+  {
+    modality: "fullstack",
+    language: "js",
+    database: "sqlite",
+    authTransport: "cookie",
+    authAppMode: "private",
+  },
+  { modality: "backend", language: "js", database: "postgres", authTransport: "bearer" },
+  { modality: "backend", language: "ts", database: "sqlite", authTransport: "cookie" },
+].map((v) => ({
+  ...v,
+  docker: v.docker ?? false,
+  i18n: false,
+  apiDocs: true,
+  auth: true,
+  rbac: true,
+}));
+
 export const VARIANTS = [
   { modality: "frontend", language: "ts", database: "none" },
   { modality: "frontend", language: "js", database: "none" },
@@ -1759,6 +1840,7 @@ export const VARIANTS = [
   { modality: "fullstack", language: "js", database: "sqlite", docker: false, apiDocs: true },
   { modality: "frontend", language: "ts", database: "none", i18n: true },
   { modality: "fullstack", language: "js", database: "sqlite", docker: false, i18n: true },
+  ...RBAC_CANDIDATES,
 ];
 
 export function getPortableVariants(variants = VARIANTS) {
@@ -1775,6 +1857,7 @@ export const PORTABLE_PARTITIONS = Object.freeze({
     "backend+ts+docs",
     "backend+js+docs",
     "fullstack+js+sqlite+docs",
+    "backend+ts+sqlite+docs+auth+cookie+rbac",
   ]),
   B: Object.freeze([
     "backend+ts",
@@ -1784,6 +1867,7 @@ export const PORTABLE_PARTITIONS = Object.freeze({
     "fullstack+ts+sqlite",
     "frontend+ts+i18n",
     "fullstack+js+sqlite+i18n",
+    "fullstack+js+sqlite+docs+auth+cookie+private+rbac",
   ]),
 });
 
@@ -1931,14 +2015,13 @@ async function main() {
   console.log(`=== 1/${total}  npm run build === [T+${getElapsedSuite()}]`);
   run("npm", ["run", "build"], root);
 
-  // Comprobar que VERIFIED_VARIANTS de dist/ coincide exactamente con VARIANTS del arnés.
-  // Si no coinciden, alguien modificó uno sin actualizar el otro.
-  // D-053: La comprobación se hace contra la lista COMPLETA de VARIANTS antes de filtrar por VERIFY_SCOPE.
+  // D-053: comparar toda la base acreditada antes de filtrar por alcance.
   {
     const distVerified = await import(
       pathToFileURL(path.join(root, "dist", "verified-variants.js")).href
     );
-    const distLabels = new Set(distVerified.VERIFIED_VARIANTS.map(distVerified.variantLabel));
+    const accredited = [...distVerified.VERIFIED_VARIANTS, ...distVerified.VERIFIED_RBAC_VARIANTS];
+    const distLabels = new Set(accredited.map(distVerified.variantLabel));
     const arnésLabels = VARIANTS.map(getVariantLabel);
     const missingInDist = arnésLabels.filter((l) => !distLabels.has(l));
     const extraInDist = [...distLabels].filter((l) => !arnésLabels.includes(l));
@@ -1949,15 +2032,13 @@ async function main() {
         console.error(`✖ VERIFIED_VARIANTS tiene de más en dist: ${extraInDist.join(", ")}`);
       process.exit(1);
     }
-    console.log(
-      `✔ VERIFIED_VARIANTS coincide exactamente con VARIANTS del arnés (${VARIANTS.length} entradas).`,
-    );
+    console.log(`✔ El inventario coincide con el arnés (${arnésLabels.length} entradas).`);
   }
 
   // El contenedor de PostgreSQL solo se arranca si alguna variante seleccionada lo necesita.
   const needsPostgres =
     verificationMode !== "audit" &&
-    variantsToRun.some((v) => v.database === "postgres" && !v.docker);
+    variantsToRun.some((v) => v.database === "postgres" && !v.docker && !v.rbac);
   const pgContext = needsPostgres
     ? await setupPostgres()
     : { databaseUrl: null, stop: async () => {}, available: true };

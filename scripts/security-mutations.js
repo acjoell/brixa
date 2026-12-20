@@ -54,3 +54,46 @@ export const PILOT_SECURITY_MUTATIONS = [
     allowedRelatedTests: [],
   },
 ];
+
+// El mismo contrato se ejecuta con las dos implementaciones de persistencia.
+export function rbacMutations(database) {
+  const pg = database === "postgres";
+  const http = pg ? "RBAC HTTP PostgreSQL con app_exec" : "RBAC HTTP SQLite en archivo";
+  const core = pg
+    ? "RBAC PostgreSQL: bloqueo real, relectura y rollback"
+    : "RBAC SQLite: migración, contención y cambios atómicos con conexiones independientes";
+  return [
+    {
+      id: "rbac-request",
+      name: "Exigir permiso efectivo en cada petición",
+      targetRelPath: (lang) => "src/rbac/require-permission." + lang,
+      searchPattern: "if (!(await hasPermission(database, actor, permissionId)))",
+      replacement: "if (false)",
+      testFile: (lang) => "tests/permission-http.test." + lang,
+      expectedTest: http,
+      expectedFailurePattern: /AssertionError: expected 200 to be 403/,
+    },
+    {
+      id: "rbac-origin",
+      name: "No sumar ámbitos parciales de roles diferentes",
+      targetRelPath: (lang) => "src/rbac/administration." + lang,
+      searchPattern:
+        "return [...bySource.values()].some((ids) => required.every(({ id }) => ids.has(id)));",
+      replacement: "return required.every(({ id }) => rows.some(row => row.id === id));",
+      testFile: (lang) => "tests/rbac.test." + lang,
+      expectedTest: core,
+      expectedFailurePattern: /Error: promise resolved "true" instead of rejecting/,
+    },
+    {
+      id: "rbac-revocation",
+      name: "Revocar sesiones al asignar autoridad",
+      targetRelPath: (lang) => "src/rbac/administration." + lang,
+      searchPattern: "for (const id of ids) await revokeUserSessions(tx, id, now);",
+      replacement:
+        'if (permission !== "roles.assign") for (const id of ids) await revokeUserSessions(tx, id, now);',
+      testFile: (lang) => "tests/permission-http.test." + lang,
+      expectedTest: http,
+      expectedFailurePattern: /AssertionError: GET .roles: expected 200 to be 401/,
+    },
+  ];
+}

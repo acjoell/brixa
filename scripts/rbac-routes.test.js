@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ts from "typescript";
 import { expect, it } from "vitest";
-import { generate, generateRbacFixture } from "../src/generator/generate.ts";
+import { generate } from "../src/generator/generate.ts";
 
 // Inventario de registros Express de la composición generada, sin depender de OpenAPI.
 const roleOperations = new Map([
@@ -67,10 +67,22 @@ it.each(["ts", "js"])(
           /rbac|require-permission|permission-http|account-status-http/.test(file),
         ),
       ).toEqual([]);
-      expect(await generateRbacFixture({ ...options, outputDir })).toEqual({ ok: true });
+      expect(await generate({ rbac: true, ...options, outputDir })).toEqual({ ok: true });
+      const manifest = async (dir) => JSON.parse(await readFile(join(dir, "package.json"), "utf8"));
+      const generated = await manifest(outputDir);
+      const legacyManifest = await manifest(ordinary);
+      expect(generated.dependencies).toEqual(legacyManifest.dependencies);
+      expect(generated.devDependencies).toEqual(legacyManifest.devDependencies);
+      const setup = async (dir) =>
+        JSON.parse(await readFile(join(dir, "scripts/setup.config.json"), "utf8"));
+      expect(await setup(ordinary)).not.toHaveProperty("rbac");
+      expect(await setup(outputDir)).toMatchObject({
+        rbac: true,
+        docsAccess: expect.stringContaining("swagger.read"),
+      });
       const withoutDocs = join(dir, "without-docs");
       expect(
-        await generateRbacFixture({ ...options, apiDocs: false, outputDir: withoutDocs }),
+        await generate({ rbac: true, ...options, apiDocs: false, outputDir: withoutDocs }),
       ).toEqual({ ok: true });
       const absent = await readdir(withoutDocs, { recursive: true });
       expect(
@@ -200,7 +212,7 @@ it.each(["ts", "js"])(
       expect(runtime).toContain("authenticate: requireAuth()");
       expect(runtime).toContain("createRoleQueries(database, writer, denials)");
       expect(runtime).toContain(
-        'businessAuth.docsGuard = express.Router().use(requireAuth(), requirePermission(database, "swagger.read"))',
+        'businessAuth.docsGuard = express\n    .Router()\n    .use(requireAuth(), requirePermission(database, "swagger.read"))',
       );
       expect(runtime).not.toContain("isInitialAdministrator");
       expect(await readFile(join(ordinary, "src/auth/http-runtime." + language), "utf8")).toContain(

@@ -45,6 +45,7 @@ export async function main(): Promise<number> {
     auth,
     authTransport,
     authAppMode,
+    rbac,
     outputDir,
   } = result.value;
 
@@ -67,6 +68,7 @@ export async function main(): Promise<number> {
       auth,
       authTransport,
       authAppMode,
+      rbac,
     ),
   );
   return 0;

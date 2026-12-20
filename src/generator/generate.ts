@@ -1242,6 +1242,9 @@ async function applySetup(options: UserOptions): Promise<void> {
         auth,
         apiDocs,
         i18n: options.i18n ?? false,
+        ...(options.rbac
+          ? { rbac: true, ...(apiDocs ? { docsAccess: "El acceso requiere swagger.read." } : {}) }
+          : {}),
         cookie: auth && (options.authTransport ?? DEFAULT_AUTH_TRANSPORT) === "cookie",
       },
       null,
@@ -1258,18 +1261,8 @@ async function applySetup(options: UserOptions): Promise<void> {
 // Setup exige que los directorios del proyecto que alojan .env no permitan escritura de terceros.
 const SETUP_DIRECTORY_MODE = 0o755;
 
-export function generate(input: UserOptions): Promise<GenerateResult> {
-  return generateProject(input, false);
-}
-
-// Composición interna para probar el overlay antes de ofrecerlo en el CLI.
-export function generateRbacFixture(input: UserOptions): Promise<GenerateResult> {
-  if (!input.auth || input.modality === "frontend" || !input.database || input.database === "none")
-    throw new Error("RBAC requiere backend con Auth y persistencia.");
-  return generateProject(input, true);
-}
-
-async function generateProject(input: UserOptions, rbac: boolean): Promise<GenerateResult> {
+export async function generate(input: UserOptions): Promise<GenerateResult> {
+  const rbac = input.rbac === true;
   const authOptions = validateAuthOptions(input);
   if (!authOptions.ok) return authOptions;
 
@@ -1667,6 +1660,23 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
       "}",
     ],
   });
+  if (!postgres)
+    await compose(
+      "sqlite-files.test",
+      {
+        history: [
+          "await expect(migrate(url)).rejects.toMatchObject({",
+          "  code: 1,",
+          '  stderr: expect.stringContaining("Falta la migración RBAC."),',
+          "});",
+          'expect(readdirSync(root)).toEqual(["drizzle"]);',
+          'const { cpSync } = await import("node:fs");',
+          'cpSync(new URL("../drizzle/", import.meta.url), folder, { recursive: true });',
+          'entries.push(...JSON.parse(readFileSync(journal, "utf8")).entries);',
+        ],
+      },
+      "tests",
+    );
   if (!options.auth) return;
   const fields = [
     "roleId",
@@ -2048,6 +2058,7 @@ async function composeFrontendInsertionPoints(
 
 export function formatGenerateError(error: GenerateError): string {
   switch (error.kind) {
+    case "rbac_requires_auth":
     case "auth_requires_backend_database":
     case "invalid_auth_transport":
     case "invalid_auth_app_mode":
@@ -2083,6 +2094,7 @@ export function nextStepsMessage(
   auth?: boolean,
   authTransport?: UserOptions["authTransport"],
   authAppMode?: UserOptions["authAppMode"],
+  rbac?: boolean,
 ): string {
   const name = path.basename(outputDir);
 
@@ -2097,6 +2109,7 @@ export function nextStepsMessage(
           i18n,
           auth,
           authTransport,
+          rbac,
           authAppMode:
             auth && modality === "fullstack" ? (authAppMode ?? DEFAULT_AUTH_APP_MODE) : undefined,
         }

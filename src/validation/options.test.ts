@@ -101,6 +101,22 @@ describe("validateOptions", () => {
   });
 
   it.each([
+    [{ modality: "backend", database: "postgres", rbac: true }, "rbac_requires_auth"],
+    [{ modality: "frontend", auth: true, rbac: true }, "auth_requires_backend_database"],
+    [
+      { modality: "backend", database: "none", auth: true, rbac: true },
+      "auth_requires_backend_database",
+    ],
+    [
+      {
+        modality: "fullstack",
+        database: "sqlite",
+        auth: true,
+        rbac: true,
+        authTransport: "bearer",
+      },
+      "invalid_auth_transport",
+    ],
     [{ modality: "frontend", database: "sqlite", auth: true }, "auth_requires_backend_database"],
     [{ modality: "backend", auth: true }, "auth_requires_backend_database"],
     [{ modality: "fullstack", database: "none", auth: true }, "auth_requires_backend_database"],

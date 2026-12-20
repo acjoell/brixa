@@ -45,6 +45,7 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
       back && "Express",
       postgres && "PostgreSQL y Drizzle",
       sqlite && "SQLite y Drizzle",
+      options.rbac && "RBAC",
       auth && "Auth por " + (cookie ? "cookies" : "Bearer"),
       docker && "Docker Compose",
       i18n && "i18next",
@@ -300,7 +301,10 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
           code(api + "/docs/") +
           ". " +
           (auth
-            ? "La página y sus recursos requieren una sesión válida del administrador inicial. El acceso a estos recursos no genera eventos individuales de auditoría. " +
+            ? (options.rbac
+                ? "La página y sus recursos requieren una sesión con swagger.read. "
+                : "La página y sus recursos requieren una sesión válida del administrador inicial. ") +
+              "El acceso a estos recursos no genera eventos individuales de auditoría. " +
               (cookie
                 ? "Inicia sesión en el mismo origen."
                 : "Con Bearer, la navegación convencional del navegador no adjunta Authorization a la página ni a sus recursos. Utiliza un cliente HTTP que envíe esa cabecera en cada petición.")
@@ -386,6 +390,22 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
             code("table_owner") +
             ", separada de Express."
           : ""),
+    ...(options.rbac
+      ? [
+          "## Roles y permisos",
+          "El principal administra roles en " +
+            code(api + "/rbac/roles") +
+            " y consulta el catálogo en " +
+            code(api + "/rbac/permissions") +
+            ". Declara permisos en src/rbac/catalog y ejecuta " +
+            code("npm run db:migrate") +
+            " antes del arranque. Protege rutas con requireAuth() y requirePermission(database, id). La recuperación local de una cuenta activa usa " +
+            code("npm run auth:recover-password") +
+            " o " +
+            code("npm run auth:change-email") +
+            " en una terminal privilegiada del backend.",
+        ]
+      : []),
     "## Alta y activación",
     "El administrador autenticado envía " +
       code("{email}") +
@@ -426,9 +446,13 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
       code("Retry-After") +
       " cuando la API responda 429 y cuando lo incluya en un 503. Consulta la [configuración de Auth](deployment.md#variables-de-auth).",
     "## Autoridad administrativa y auditoría",
-    "Las operaciones de alta, revocación y regeneración requieren el administrador inicial. Se rechazan con 403 cuando falta esa autoridad. El presupuesto por proceso y usuario comparte las tres operaciones y registra las denegaciones admitidas y el agotamiento. La cuota persistente de cambio de contraseña opera antes de Argon2id. Consulta [límites y variables](deployment.md#variables-de-auth).",
+    options.rbac
+      ? "El alta, revocación y regeneración requieren users.register, activation.revoke y activation.regenerate respectivamente. Para deshabilitar o reactivar cuentas se requieren users.disable o users.reactivate. Solo el principal puede intervenir en cuentas administrativas. Las denegaciones comparten el presupuesto de la API RBAC."
+      : "Las operaciones de alta, revocación y regeneración requieren el administrador inicial. Se rechazan con 403 cuando falta esa autoridad. El presupuesto por proceso y usuario comparte las tres operaciones y registra las denegaciones admitidas y el agotamiento. La cuota persistente de cambio de contraseña opera antes de Argon2id. Consulta [límites y variables](deployment.md#variables-de-auth).",
     apiDocs
-      ? "Swagger y sus recursos también exigen la sesión del administrador inicial, sin generar un evento por cada acceso. Consulta [OpenAPI](development.md#openapi)."
+      ? options.rbac
+        ? "Swagger requiere swagger.read. Cada operación conserva su propia autorización."
+        : "Swagger y sus recursos también exigen la sesión del administrador inicial, sin generar un evento por cada acceso. Consulta [OpenAPI](development.md#openapi)."
       : "",
     "Los eventos de seguridad se correlacionan mediante el identificador de petición. Cambios como la sustitución de una contraseña, la revocación de sesiones asociada y su evento de éxito se confirman en la misma transacción. La auditoría global es de solo anexado.",
     postgres

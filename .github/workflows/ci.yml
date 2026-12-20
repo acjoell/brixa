@@ -159,7 +159,11 @@ jobs:
         env:
           VERIFY_PARTITION: ${{ matrix.partition }}
 
-      - name: Verify security harness (pilot)
+      - name: Prepare PostgreSQL for security fixtures
+        if: steps.filter.outputs.run_verify == 'true' && matrix.os == 'ubuntu-latest' && matrix.node-version == 24 && matrix.partition == ''
+        run: docker pull postgres:17.4-alpine
+
+      - name: Verify security harness
         if: steps.filter.outputs.run_verify == 'true' && matrix.os == 'ubuntu-latest' && matrix.node-version == 24 && matrix.partition == ''
         run: npm run verify:security
 
@@ -180,6 +184,8 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - run: docker pull postgres:17.4-alpine
 
       - name: Verify generated functionality (full)
         run: VERIFY_SCOPE=full npm run verify:generated:functional

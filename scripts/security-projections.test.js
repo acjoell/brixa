@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import * as generated from "./verify-generated.js";
+import * as rbac from "./verify-rbac.js";
 import * as engine from "./mutation-engine.js";
 import { runSecurityVerification, SECURITY_VARIANTS } from "./verify-security.js";
 
@@ -17,6 +18,7 @@ it.each([false, true])(
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.spyOn(console, "table").mockImplementation(() => {});
+    const candidate = vi.spyOn(rbac, "verifyRbacVariant").mockResolvedValue([]);
     const stop = vi.fn(async () => {});
     const pgContext = { available: true, databaseUrl: "postgresql://localhost/test", stop };
     vi.spyOn(generated, "setupPostgres").mockResolvedValue(pgContext);
@@ -56,7 +58,14 @@ it.each([false, true])(
           database,
           docker,
         })),
-      ).toEqual(SECURITY_VARIANTS.map((v) => ({ database: "none", docker: false, ...v })));
+      ).toEqual(
+        SECURITY_VARIANTS.filter((v) => !v.rbac).map((v) => ({
+          database: "none",
+          docker: false,
+          ...v,
+        })),
+      );
+      expect(candidate.mock.calls).toEqual(generated.RBAC_CANDIDATES.map((v) => [v, "security"]));
       expect(postgres).toHaveBeenCalledTimes(4);
       expect(sqlite).toHaveBeenCalledTimes(3);
       expect(docker).toHaveBeenCalledTimes(3);
