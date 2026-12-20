@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { realpathSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import https from "node:https";
 import { tmpdir } from "node:os";
@@ -319,7 +320,7 @@ async function verifyBrowser(page, { origin, ca, csp, variant, admin, messages, 
 
 async function verifyVariant(variant, signal) {
   await using cleanup = new globalThis.AsyncDisposableStack();
-  const workspace = await mkdtemp(path.join(tmpdir(), "brixa-auth-ui-"));
+  const workspace = await mkdtemp(path.join(realpathSync.native(tmpdir()), "brixa-auth-ui-"));
   cleanup.defer(() =>
     rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }),
   );

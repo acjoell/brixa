@@ -1,11 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { existsSync, realpathSync } from "node:fs";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { generate } from "../src/generator/generate.ts";
 import { executeCommand } from "./mutation-engine.js";
-import { AUTH_VARIANTS, runAuthVerification } from "./verify-auth.js";
+import { AUTH_VARIANTS, runAuthVerification, verifyVariant } from "./verify-auth.js";
 import {
   startBackendServer,
   startPostgresContainer,
@@ -81,6 +82,24 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+it("entrega a Vite la ruta real aunque el directorio temporal sea un alias", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "brixa-path-"));
+  try {
+    const target = path.join(root, "temporary directory");
+    const alias = path.join(root, "alias");
+    await mkdir(target);
+    await symlink(target, alias, "junction");
+    vi.stubEnv(process.platform === "win32" ? "TEMP" : "TMPDIR", alias);
+    await verifyVariant(AUTH_VARIANTS[2]);
+    expect(path.dirname(workspaces[0])).toBe(realpathSync.native(target));
+    expect(startViteServer.mock.calls[0][0]).toBe(
+      path.join(workspaces[0], "auth-fixture", "frontend"),
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 it("verifica las cuatro combinaciones, sin solapar recursos ni entregar el propietario al backend", async () => {
   vi.stubEnv("MIGRATION_DATABASE_URL", "owner-from-host");
   vi.stubEnv("POSTGRES_PASSWORD", "password-from-host");
@@ -99,6 +118,8 @@ it("verifica las cuatro combinaciones, sin solapar recursos ni entregar el propi
     ["fullstack", "js", "postgres", "cookie"],
   ]);
   expect(new Set(workspaces).size).toBe(4);
+  // En Windows, TEMP puede ser una ruta corta 8.3 (D-055).
+  for (const dir of workspaces) expect(path.dirname(dir)).toBe(realpathSync.native(tmpdir()));
   expect(workspaces.every((dir) => !existsSync(dir))).toBe(true);
   expect(startPostgresContainer).toHaveBeenCalledTimes(2);
   for (const container of containers) expect(container.stop).toHaveBeenCalledOnce();

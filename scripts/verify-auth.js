@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { realpathSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -150,7 +151,7 @@ export async function verifyVariant(
 ) {
   signal?.throwIfAborted();
   const label = getVariantLabel(variant) + (variant.rbac ? "" : "+" + variant.authTransport);
-  const workspace = await mkdtemp(path.join(tmpdir(), "brixa-verify-auth-"));
+  const workspace = await mkdtemp(path.join(realpathSync.native(tmpdir()), "brixa-verify-auth-"));
   let postgres;
   try {
     console.log(`\n=== ${label} ===`);
