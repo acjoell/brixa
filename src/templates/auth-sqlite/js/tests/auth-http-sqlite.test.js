@@ -277,6 +277,9 @@ for (const mode of ["cookie", "bearer"]) {
             const body = await response.text();
             expect(body).toContain('"openapi"');
             expect(body).toContain('"validatorUrl": null');
+          } else {
+            // Una descarga pendiente del bundle puede impedir que server.close() termine.
+            await response.arrayBuffer();
           }
         }
         const credential = (first.Cookie ?? first.Authorization).slice(-64);
