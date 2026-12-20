@@ -36,6 +36,9 @@
   "engines": {
     "node": "^24.0.0 || >=26.0.0"
   },
+  "allowScripts": {
+    "esbuild": false
+  },
   "scripts": {
     "dev": "tsx src/cli.ts",
     "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc --project tsconfig.build.json && node -e \"require('fs').cpSync('src/templates','dist/templates',{recursive:true})\"",
