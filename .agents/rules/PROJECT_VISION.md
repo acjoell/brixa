@@ -87,7 +87,7 @@ Esta lista define la dirección prevista del producto, no significa que todas la
 
 Next.js, otros frameworks backend y bases de datos adicionales se evaluarán en versiones posteriores.
 
-Las capacidades de autenticación, RBAC y multitenancy se incorporarán después de validar el proceso de generación base.
+Auth y RBAC ya se ofrecen como opciones tras validar la generación base. Multitenancy sigue pendiente.
 
 ## 5.1 Modalidades de generación
 

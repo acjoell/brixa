@@ -130,11 +130,11 @@ La elección de un ORM no garantiza que todas las bases de datos sean intercambi
 
 Las particularidades de las bases de datos, sus migraciones, consultas y transacciones deben tenerse en cuenta.
 
-### Capacidades futuras
+### Capacidades opcionales
 
-Auth ya dispone de variantes acreditadas en T-014a. RBAC y multitenancy siguen pendientes de implementación.
+Auth y RBAC cuentan con variantes acreditadas según D-053. Multitenancy sigue pendiente.
 
-Docker y Docker Compose serán opcionales.
+Docker y Docker Compose son opcionales.
 
 Las capacidades futuras no deben introducir dependencias ni archivos innecesarios en los proyectos que no las seleccionen.
 
@@ -148,13 +148,13 @@ Los contratos compartidos deben limitarse a los tipos, funciones o interfaces qu
 
 No se deben crear directorios de código compartido que terminen convirtiéndose en un depósito de utilidades sin cohesión.
 
-### RBAC de aplicación (T-014b1, diseño aprobado pendiente de implementación)
+### RBAC de aplicación (T-014b1, implementada y aceptada)
 
-D-121 a D-127 de [DECISIONS.md](DECISIONS.md) delimitan la composición opcional sobre Auth. La composición registrará las declaraciones de módulos y la preparación sincronizará el catálogo. El arranque comprobará compatibilidad sin escribir (D-122). Auth aportará la identidad y el evaluador común resolverá la autoridad desde la BD con `ActorContext` explícito. Las mutaciones compartirán transacción con revocación y auditoría global (D-124 a D-126).
+El CLI ofrece RBAC desactivado por defecto con Auth y persistencia (D-127). Sin selección, el generador omite los overlays, tablas, rutas y permisos RBAC. Con RBAC, `npm run db:migrate` sincroniza el catálogo incluso sin cambios de esquema. El arranque solo comprueba compatibilidad. Auth acredita la identidad y propaga `ActorContext`. El evaluador resuelve por petición la unión de permisos activos de los roles asignados. Las mutaciones revalidan la autoridad tras bloquear y confirman revocaciones y auditoría en la misma transacción (D-124 a D-126).
 
-**Modelo lógico de D-123.** Siete elementos, sin definir todavía el esquema físico.
+**Persistencia de D-123.** Las migraciones 0011–0015 reutilizan `users`, `initial_administrator` y `audit_log_system`. Añaden `rbac_roles`, `rbac_permissions`, `rbac_user_roles`, `rbac_role_permissions`, `rbac_admin_scopes` y `rbac_scope_permissions`.
 
-1. Usuarios de Auth con su UUID y estados. Una cuenta inactiva carecerá de autoridad efectiva. Deshabilitar conservará asignaciones y una reactivación ordinaria autorizada solo habilitará las aún vigentes.
+1. Usuarios de Auth con su UUID y estados. Una cuenta inactiva carece de autoridad efectiva. Deshabilitar conserva asignaciones y reactivar solo habilita las aún vigentes.
 2. Roles con identidad estable y nombre único en aplicación. Solo el principal podrá renombrar los ordinarios. Sin estados adicionales, archivado ni suspensión.
 3. Permisos del catálogo activo o inactivo de D-122.
 4. Usuario–Rol, con cero o más roles por usuario y roles compartidos.
@@ -162,19 +162,20 @@ D-121 a D-127 de [DECISIONS.md](DECISIONS.md) delimitan la composición opcional
 6. Ámbito administrativo que vincula un rol administrador a un rol administrado concreto.
 7. Permisos delegables concretos de cada ámbito, conservando origen y destino.
 
-Exigir integridad referencial y unicidad de relaciones en BD además de validación de aplicación. Para eliminar físicamente un rol ordinario retirar antes las relaciones correspondientes, sin asignaciones de usuarios ni referencias administrativas impeditivas. Preservar trazabilidad en auditoría. Sin tabla independiente de administradores, tablas por acción, políticas JSON arbitrarias ni persistencia organizacional. La relación inicial de Auth (D-085) requiere revisión técnica conforme a D-121.
+Exigir integridad referencial y unicidad de relaciones en BD además de validación de aplicación. Para eliminar físicamente un rol ordinario retirar antes las relaciones correspondientes, sin asignaciones de usuarios ni referencias administrativas impeditivas. Preservar trazabilidad en auditoría. Sin tabla independiente de administradores, tablas por acción, políticas JSON arbitrarias ni persistencia organizacional. La relación de D-085 identifica al titular permanente del rol principal.
 
-**Superficie orientativa de D-126.** Reutilizar Express 5, Zod, OpenAPI, respuestas, errores, seguridad y API de usuarios de Auth. Los ejemplos no fijan prefijo, rutas ni nombres de permisos.
+**API administrativa de D-126.** Las 16 operaciones reutilizan Express 5, Zod, OpenAPI y los contratos de Auth.
 
-| Función | Ejemplo de operación |
+| Función | Operaciones HTTP |
 |---|---|
 | Catálogo | `GET /rbac/permissions` |
 | Roles | `GET` y `POST /rbac/roles`, `GET`, `PATCH` y `DELETE /rbac/roles/:roleId` |
 | Permiso individual | `PUT` y `DELETE /rbac/roles/:roleId/permissions/:permissionId` |
 | Asignación | `GET /rbac/users/:userId/roles`, `PUT` y `DELETE /rbac/users/:userId/roles/:roleId` |
 | Delegación | `GET /rbac/roles/:roleId/delegation`, `PUT` y `DELETE /rbac/roles/:roleId/delegation/:targetRoleId` |
+| Cobertura de la delegación | `PUT` y `DELETE /rbac/roles/:roleId/delegation/:targetRoleId/permissions/:permissionId` |
 
-Ejemplos sujetos a concreción con las convenciones de Auth: `permissions.read`, `roles.read`, `roles.create`, `roles.update`, `roles.rename`, `roles.delete`, `roles.assign`, `roles.revoke`, `roles.manage-delegation`, `roles.manage-admin` y `swagger.read`. D-123 distingue operaciones delegables y reservadas. Ningún permiso ni combinación de permisos permitirá transmitir el gobierno reservado del principal. Sin permisos directos a usuarios ni panel. Si encaja en el contrato de consulta de identidad, podrá informar de permisos efectivos al futuro frontend sin sustituir controles del servidor.
+El catálogo de `src/rbac/catalog.ts` del backend define las consultas y mutaciones. El gobierno reservado comprende `roles.create`, `roles.rename`, `roles.delete`, `roles.manage-delegation` y `roles.manage-admin`. El principal necesita sus permisos materializados. Para delegar se exige una concesión completa por rol de origen (D-123). La API no admite permisos directos por usuario.
 
 ## 8. Configuración y variables de entorno
 

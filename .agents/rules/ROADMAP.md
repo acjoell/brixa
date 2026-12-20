@@ -150,7 +150,7 @@ Estas capacidades no deben tratarse como simples fragmentos de código. Cada una
 
 **Vistas Auth.** T-014a-ui está completada. Reutiliza la base modernizada y añade al CLI de fullstack con Auth la elección entre aplicación privada (predeterminada) y landing pública con aplicación protegida (D-113). Cada despliegue público valida su topología TLS y su URL de activación.
 
-**Siguiente hito · Implementación de T-014b1.** El diseño A–G del motor RBAC de aplicación, API administrativa y auditoría mínima está cerrado y aprobado (D-121 a D-127). RBAC sigue sin implementar ni acreditar. Los criterios y las concreciones pendientes figuran en [TASKS_POST_MVP.md](TASKS_POST_MVP.md).
+**T-014b1 completada.** El responsable aceptó los incrementos ①–⑦ del motor RBAC, la API administrativa y la auditoría (D-121 a D-127). Véanse la matriz y la evidencia en [TASKS_POST_MVP.md](TASKS_POST_MVP.md#t-014b1--motor-rbac-api-administrativa-y-auditoría-mínima). El siguiente hito habilitado es T-014b2, panel de administración React.
 
 **Evolución de Auth después de T-014a:** D-111 establece la dirección de las extensiones [T-024 a T-028](TASKS_POST_MVP.md#extensiones-futuras-de-auth-d-111). El alcance y estado de cada tarea se mantienen en ese registro.
 

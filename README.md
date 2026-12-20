@@ -81,9 +81,11 @@ Elige JavaScript o TypeScript y añade las capacidades compatibles con la modali
 | **Arquitectura modular.** Plantillas base con módulos que se incorporan según la composición.                                                                                 | **Persistencia.** Drizzle ORM y Drizzle Kit para migraciones con SQLite local en archivo mediante `better-sqlite3` o PostgreSQL. Disponible en Backend y Fullstack. |
 | **Configuración validada.** Zod valida el entorno del backend, que incluye `/health` y respuestas de error uniformes.                                                         | **Autenticación.** Disponible en Backend y Fullstack con persistencia. Incluye administrador inicial, alta por invitación, activación y gestión de sesiones.        |
 | **Interfaz y calidad.** React, Tailwind CSS v4 y temas Sistema, Claro y Oscuro. Las plantillas incluyen herramientas de desarrollo y el backend incorpora pruebas con Vitest. | **Docker y HTTPS local.** Dockerfiles y Compose para Backend y Fullstack. En Fullstack, Nginx sirve el frontend y el backend queda en la red interna.               |
-| **Internacionalización.** Inglés y español como opción en Frontend y Fullstack, con selector accesible, preferencia persistente y `check:i18n`.                               | **OpenAPI.** Opción para Backend y Fullstack. Swagger UI está desactivada por defecto y, si se habilita con Auth, exige la sesión del administrador inicial.        |
+| **Internacionalización.** Inglés y español como opción en Frontend y Fullstack, con selector accesible, preferencia persistente y `check:i18n`.                               | **OpenAPI.** Opción para Backend y Fullstack. Swagger UI está desactivada por defecto. Con Auth exige al administrador inicial o, con RBAC, el permiso `swagger.read`.        |
 
 Con Auth, Fullstack permite elegir **aplicación privada** o **landing pública con aplicación protegida**. Ambas incluyen inicio de sesión, activación y un área autenticada. El alta sigue siendo por invitación del administrador.
+
+**RBAC opcional.** Tras activar Auth con PostgreSQL o SQLite puedes elegir control de acceso por roles. Backend admite cookies o Bearer y Fullstack utiliza cookies. El asistente deja RBAC desactivado por defecto. Si lo seleccionas, el backend incluye la API administrativa de 16 operaciones y la guía de autenticación explica cómo sincronizar permisos mediante `npm run db:migrate`.
 
 ## De cero a un entorno funcional
 
@@ -146,12 +148,14 @@ La [CI general](.github/workflows/ci.yml) ejecuta pruebas del generador, formato
 - **A** · TypeScript, PostgreSQL, aplicación privada, Docker, HTTPS local con Nginx, API Docs e i18n.
 - **B** · JavaScript, SQLite y landing pública con aplicación protegida. Docker, API Docs e i18n quedan desactivados. El arnés aporta un proxy HTTPS local.
 
+**RBAC acreditado.** Las [cinco configuraciones exactas](.agents/rules/TASKS_POST_MVP.md#t-014b1--motor-rbac-api-administrativa-y-auditoría-mínima) incluyen Auth y API Docs, sin i18n ni multitenancy. Las dos Fullstack usan aplicación privada. La evidencia es local y la CI remota de estos cambios sigue pendiente.
+
 El CLI identifica como **experimentales** las combinaciones que carecen de acreditación. Auth de backend tiene sus propios recorridos. Consulta las [variantes verificadas](src/verified-variants.ts) y el [alcance de la acreditación](.agents/rules/DECISIONS.md#d-053--combinaciones-no-verificadas-marcadas-como-experimentales).
 
 ## Roadmap
 
-- **Implementado** · Generador interactivo, Frontend, Backend y Fullstack, persistencia y migraciones, Docker y preparación asistida, Auth de backend y vistas de Auth.
-- **Planificado** · Motor RBAC con API administrativa y auditoría mínima, panel de roles y permisos, y multitenancy en PostgreSQL.
+- **Implementado** · Generador interactivo, Frontend, Backend y Fullstack, persistencia y migraciones, Docker y preparación asistida, Auth de backend, vistas de Auth y API de roles, permisos y delegación.
+- **Planificado** · Panel de roles y permisos, y multitenancy en PostgreSQL.
 
 Consulta el [roadmap](.agents/rules/ROADMAP.md) y el [seguimiento posterior al MVP](.agents/rules/TASKS_POST_MVP.md).
 
@@ -177,6 +181,7 @@ npm run build
 
 - `npm run check:sqlite-template -- ts` comprueba una muestra SQLite con Auth.
 - `npm run verify:generated:functional` verifica los recorridos funcionales y `npm run verify:generated:audit` audita las dependencias de los proyectos generados. El alcance completo requiere Docker disponible para PostgreSQL y las variantes Docker.
+- Para las comprobaciones integrales usa Node 24 y `npm ci`. Con `VERIFY_SCOPE=portable` se incluyen las dos variantes RBAC de SQLite. Con `VERIFY_SCOPE=full` se añaden las tres de PostgreSQL. El alcance completo requiere Linux, Docker con Compose v2, los puertos 3000 y 8080 libres y `docker pull postgres:17.4-alpine` antes de ejecutar los arneses. Ambos alcances requieren acceso al registro npm y su auditoría.
 - `npm run verify:security` ejecuta el arnés de mutaciones de seguridad. `npm run verify:all` combina la verificación de proyectos generados y ese arnés.
 - `npm run verify:auth` comprueba los contratos de backend y requiere Docker para sus recorridos con PostgreSQL.
 - `npm run verify:auth-ui -- A` y `npm run verify:auth-ui -- B` ejecutan los recorridos de navegador en Linux. Requieren Chromium disponible (o indicado en `BRIXA_CHROMIUM`), OpenSSL, Python 3 y `libnss3`. La variante A requiere Docker Engine 28.0.0 o posterior y Docker Compose 2.24.4 o posterior para TLS.

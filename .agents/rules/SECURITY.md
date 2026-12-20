@@ -95,7 +95,7 @@ Si se selecciona autenticación, la implementación debe incluir un flujo funcio
 
 ## 4. Autorización y RBAC
 
-**[APROB] T-014b1 · Diseño pendiente de implementación y acreditación.** Aplicar D-121 a D-127 de [DECISIONS.md](DECISIONS.md) solo en aplicación. Auth sin RBAC conservará D-085, D-109 y D-116. La ampliación local de recuperación y correo de D-121 fuera de RBAC requiere aprobación.
+**[APROB] T-014b1 · Implementación aceptada con el alcance de D-127.** Aplicar D-121 a D-127 de [DECISIONS.md](DECISIONS.md) solo en aplicación. Auth sin RBAC conserva D-085, D-109 y D-116. La ampliación local de recuperación y correo de D-121 fuera de RBAC requiere aprobación.
 
 ### Evaluación y delegación
 
@@ -105,11 +105,15 @@ Si se selecciona autenticación, la implementación debe incluir un flujo funcio
 - Mantener activo al único principal institucional con su rol íntegro y exclusivo. Aplicar el bloqueo y la revalidación de D-124 antes de mutar. Confirmar cambio, revocación de afectados y auditoría global append-only juntos. Ante fallo revertir. Las denegaciones auditables sobrevivirán al rollback según D-105 y D-117.
 - En futuras organizaciones se conservarán separación de ámbitos, protección del último administrador y prohibición de autorrevocar concesiones o abandonar por autoservicio (D-083, D-084, D-106). Sin inferir reglas organizacionales de T-014b1.
 
+Las nueve capacidades protegidas son `roles.assign`, `roles.revoke`, `roles.grant-permission`, `roles.revoke-permission`, `users.register`, `users.disable`, `users.reactivate`, `activation.regenerate` y `activation.revoke`. También se protegen los roles de origen de ámbitos. Solo el principal autorizado interviene sobre otras cuentas administrativas, incluso deshabilitadas. Se pueden retirar roles a cuentas inactivas, pero solo las activas reciben asignaciones.
+
+Con RBAC, `auth:recover-password` y `auth:change-email` son comandos locales privilegiados para cuentas activas, sin exposición HTTP. Conservan UUID y autoridad vigente, revocan sesiones y auditan los cambios reales. No reactivan cuentas ni emiten sesiones. Sin RBAC, D-109 limita la recuperación al administrador inicial.
+
 ### Respuestas y abuso (D-125 y D-126)
 
 Mantener el formato HTTP existente. Usar 200 para consulta o modificación con respuesta, 201 para creación y 204 para éxito sin contenido cuando corresponda. Datos inválidos darán 400, sesión inválida o revocada 401, falta de autoridad o automodificación 403, recurso inexistente 404 tras las comprobaciones de autorización pertinentes y conflicto de integridad o ciclo de vida 409. No revelar recursos protegidos ni detalles internos de un 500.
 
-Extender el presupuesto de D-117 a denegaciones administrativas RBAC por usuario autenticado. Antes del 429 con `Retry-After` comprobar autoridad vigente. No consumir cupo por éxito, validación ordinaria o conflicto. Mantener D-116 sin limitador HTTP general.
+Auth y RBAC comparten el presupuesto de denegaciones administrativas de D-117 por usuario autenticado. Antes del 429 con `Retry-After` comprobar autoridad vigente. No consumir cupo por éxito, validación ordinaria o conflicto. Mantener D-116 sin limitador HTTP general.
 
 ### Extensibilidad modular
 
@@ -423,7 +427,7 @@ Este apartado describe las garantías reales del endurecimiento de seguridad de 
 - Denegaciones administrativas (D-117): alta, reemisión y revocación comparten un presupuesto por usuario autenticado y proceso. Los 403 admitidos se auditan individualmente. El último confirma también la detección en la misma transacción. Los 429 conservan la correlación HTTP sin filas redundantes. La saturación no emite detecciones y los administradores autorizados no consumen cupos.
 - Cambio de contraseña (D-118): presupuesto persistente por usuario con sesión válida, independiente de login y activación, antes de Argon2id. El último intento admitido audita el umbral junto a su contador. Los 429 posteriores no generan filas ni extienden el bloqueo. Agotar la cuota no prueba un compromiso.
 - Persistencia SQLite (D-119): directorio y base nuevos con 0700/0600 en POSIX, apertura exclusiva y comprobaciones básicas sobre la base y auxiliares existentes. Las ACL efectivas, la herencia Windows y los permisos de montajes administrados externamente corresponden al operador. Los recursos existentes conservan su propietario y permisos.
-- Swagger con Auth sin RBAC: la redirección, la página, los recursos y la especificación embebida requieren sesión válida del administrador inicial (D-116). Con RBAC se exigirá el permiso específico para toda esa superficie (D-125).
+- Swagger con Auth sin RBAC: la redirección, la página, los recursos y la especificación embebida requieren sesión válida del administrador inicial (D-116). Con RBAC se exige `swagger.read` para toda esa superficie (D-125).
 - HSTS: no activado (responsabilidad del operador en el proxy de terminación TLS).
 - Auth v1 se ofrece mediante overlay en las variantes acreditadas de T-014a. RBAC, multitenancy y las vistas de Auth conservan sus respectivos criterios y tareas.
 
@@ -738,7 +742,7 @@ export async function getOrganizationInvoices(ctx: ActorContext, db: Database) {
 | **Bootstrap seguro por CLI** | **Obligatoria si hay Auth** | Proyectos con Auth | Comando local idempotente sin endpoints web (D-085). |
 | **Auditoría organizacional (`audit_log_org`)** | **Condicional** | Solo proyectos con Multitenancy | Aislamiento RLS en eventos de tenant (D-105). |
 | **PostgreSQL RLS** | **Condicional** | Solo proyectos con Multitenancy | SQLite excluido (D-094, D-096). La separación de privilegios de auditoría PostgreSQL también se exige con Auth sin multitenancy (D-105). |
-| **RBAC dinámico con catálogo en código** | **Opcional** | Previsto con Auth en SQLite y PostgreSQL, T-014b1 | SQLite sin multitenancy; multitenancy exclusivamente PostgreSQL. Requiere validación antes de declararse soportado (D-082, D-106). |
+| **RBAC dinámico con catálogo en código** | **Opcional** | Implementado sobre Auth en SQLite y PostgreSQL, T-014b1 | Cinco variantes acreditadas sin multitenancy (D-053, D-127). |
 | **Registro público de usuarios** | **Opcional** | Solo Auth sin multitenancy | Administrado por defecto; público posterior y condicionado (D-086). |
 | **Federación OAuth / OIDC / SSO** | **Futura (fuera de v1)** | Evolución posterior | Desacoplada a nivel de arquitectura; sin código en v1 (D-100). |
 | **Invitaciones organizacionales voluntarias** | **Futura (fuera de v1)** | Evolución posterior | Aprovisionamiento administrado en v1 (D-107). |

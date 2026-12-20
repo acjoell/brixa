@@ -849,7 +849,7 @@ Nota sobre cifras: 34 era el recuento de pasos del arnés (variantes + 2 pasos a
 
 **Estado:** Confirmada.
 
-**Contexto:** El CLI permite 76 combinaciones de modalidad, lenguaje y capacidades, y 32 están verificadas por `verify:generated`. ARCHITECTURE §13 exige que las no verificadas estén deshabilitadas o identificadas como experimentales.
+**Contexto de la matriz base sin Auth ni RBAC:** De las 76 combinaciones, 32 están verificadas por `verify:generated`. ARCHITECTURE §13 exige que las no verificadas estén deshabilitadas o identificadas como experimentales.
 
 **Aclaración sobre magnitudes (2026-11-08):** «76 combinaciones» y «76 pares válidos» son magnitudes distintas que coinciden numéricamente:
 - Las **76 combinaciones** del CLI corresponden al espacio de proyectos generables respetando las restricciones del CLI: 4 en frontend (2 lenguajes × 1 bd:none × 1 docker:false × 1 docs:false × 2 i18n), 24 en backend (2 lenguajes × 3 bd × 2 docker × 2 docs × 1 i18n:false) y 48 en fullstack (2 lenguajes × 3 bd × 2 docker × 2 docs × 2 i18n).
@@ -860,6 +860,8 @@ Nota sobre cifras: 34 era el recuento de pasos del arnés (variantes + 2 pasos a
 **Decisión:** El CLI no bloquea las combinaciones no verificadas, pero las identifica como EXPERIMENTALES en el resumen previo a la generación y en el mensaje final. Los inventarios se mantienen en `src/verified-variants.ts`. El arnés general comprueba la coincidencia exacta de su lista base y falla si difiere.
 
 **Consecuencias:** Los usuarios mantienen la libertad de elegir. Al añadir una variante al arnés hay que añadirla a la lista. P-005 se reformula: las combinaciones declaradas como soportadas pasan la verificación y el resto son experimentales.
+
+**Acreditación de RBAC (D-127):** El arnés contrasta sus 37 entradas con las 32 de base y las cinco de `VERIFIED_RBAC_VARIANTS`. Solo las cinco configuraciones exactas aceptadas en T-014b1 tienen evidencia conjunta de generación y seguridad RBAC. La cobertura por pares y los recorridos de Auth por separado no acreditan variantes RBAC adicionales.
 
 **Acreditación de Auth v1:** `verify:auth` y los contratos focalizados aportan la evidencia integral especializada. Cada combinación acreditada conserva los controles aplicables de seguridad general y la auditoría de sus instalaciones con el umbral `moderate`. El inventario de Auth identifica el transporte efectivo y las capacidades exactas. Las matrices generales conservan sus listas y las demás combinaciones con Auth siguen experimentales.
 
@@ -2211,7 +2213,7 @@ Docker conserva `npm ci` con lockfile y `npm install` cuando falta. Ambas rutas 
 
 ### D-121 — Principal institucional y recuperación local (T-014b1 A)
 
-**Estado:** Diseño aprobado por el responsable. Implementación y acreditación pendientes.
+**Estado:** Implementada y aceptada en T-014b1. Acreditación limitada a las variantes de D-127.
 
 **Decisión:** Ampliar D-085 con RBAC. El bootstrap local creará atómicamente la cuenta activa, el único rol principal explícitamente reservado, sus relaciones con todos los permisos activos, la única asignación permanente y la auditoría de D-105. Mantener idempotencia, resistencia a carreras, contraseña oculta y confirmada, sin valores predeterminados, HTTP ni sesión automática. La cuenta institucional conservará su UUID y utilizará Auth y el evaluador común sin bypass por identidad ni nombres de roles.
 
@@ -2225,7 +2227,7 @@ Mantener D-085, D-109 y D-115 en PostgreSQL con `table_owner` y `MIGRATION_DATAB
 
 ### D-122 — Catálogo declarativo y sincronización explícita (T-014b1 B)
 
-**Estado:** Diseño aprobado por el responsable. Implementación y acreditación pendientes.
+**Estado:** Implementada y aceptada en T-014b1. Acreditación limitada a las variantes de D-127.
 
 **Decisión:** Precisar D-082 y D-037. El código determinará qué permisos existen. Cada módulo declarará recursos y acciones registrados explícitamente en la composición. Construir identificadores canónicos únicos e inmutables `recurso.accion` de forma determinista, con un punto, minúsculas ASCII, dígitos y guiones como separadores internos, sin espacios ni comodines. Admitir acciones de negocio como `orders.approve` además de ejemplos CRUD como `products.read`. Diferenciar recursos similares con nombres explícitos. Rechazar duplicados, ambigüedades y formatos inválidos.
 
@@ -2243,7 +2245,7 @@ Limitar metadatos a recurso, acción, identificador y descripción editable. Ide
 
 ### D-123 — Autoridad operativa y delegación por rol de aplicación (T-014b1 C)
 
-**Estado:** Diseño aprobado por el responsable. Implementación y acreditación pendientes.
+**Estado:** Implementada y aceptada en T-014b1. Acreditación limitada a las variantes de D-127.
 
 **Decisión:** Concretar D-080 y D-082 en aplicación. Denegar por defecto y evaluar en servidor la unión de permisos activos de múltiples roles compartidos. Propagar `ActorContext` explícitamente y permitir invocar el evaluador desde middleware, servicios y casos de uso. Sin ALS para autorizar, permisos directos o negativos, comodines, jerarquías, ABAC ni ReBAC. Véase ARCHITECTURE.md §7 para el modelo lógico.
 
@@ -2263,7 +2265,7 @@ Limitar metadatos a recurso, acción, identificador y descripción editable. Ide
 
 ### D-124 — Continuidad administrativa y concurrencia (T-014b1 D)
 
-**Estado:** Diseño aprobado por el responsable. Implementación y acreditación pendientes.
+**Estado:** Implementada y aceptada en T-014b1. Acreditación limitada a las variantes de D-127.
 
 **Decisión:** Precisar D-106. Prohibir asignarse o retirarse roles, modificar permisos de cualquier rol propio aunque sea compartido, alterar la propia autoridad delegable o eludir indirectamente estas restricciones. Rechazar incluso sin escalada efectiva. Bootstrap y sincronización conservan sus contratos privilegiados.
 
@@ -2271,8 +2273,8 @@ Después del bootstrap deberá permanecer una cuenta principal activa con una ú
 
 **Orden transaccional:** Adquirir el bloqueo administrativo común de aplicación, revalidar sesión, estado y autoridad actuales del actor cuando corresponda, validar operación y ámbito, modificar, comprobar invariantes, revocar sesiones afectadas y auditar antes de confirmar. Revertir en caso de fallo. Coordinar mutaciones de Auth que puedan invalidar identidad, sesión o autoridad. Las denegaciones auditables seguirán D-105 fuera del rollback.
 
-- PostgreSQL requerirá bloqueo pesimista sobre un punto común estable, preferiblemente una fila adecuada existente, con aislamiento que permita releer el estado vigente tras esperar.
-- SQLite local (D-120) requerirá transacción de escritura inmediata antes de resolver autoridad, contención acotada y fallo controlado sin efectos parciales ni simulación de `SELECT FOR UPDATE`.
+- PostgreSQL usa `READ COMMITTED` y `FOR NO KEY UPDATE` sobre la fila institucional de `users`, bloquea las demás cuentas por UUID antes de las sesiones y relee el estado tras la espera.
+- SQLite local (D-120) usa `BEGIN IMMEDIATE` antes de resolver autoridad y reintentos acotados solo antes del callback de escritura.
 
 **Motivo:** Impedir confirmar con autoridad revocada durante la espera. No serializar todo el negocio ni cancelar retroactivamente operaciones ordinarias iniciadas. Sin Redis, mutex improvisados entre procesos ni bloqueos distribuidos. Exigir evidencia con conexiones reales independientes en ambos motores.
 
@@ -2280,7 +2282,7 @@ Después del bootstrap deberá permanecer una cuenta principal activa con una ú
 
 ### D-125 — Sesiones y administración de Auth con RBAC (T-014b1 E)
 
-**Estado:** Diseño aprobado por el responsable. Implementación y acreditación pendientes.
+**Estado:** Implementada y aceptada en T-014b1. Acreditación limitada a las variantes de D-127.
 
 **Decisión:** Auth acreditará identidad y RBAC resolverá autoridad vigente en BD por petición protegida. Reutilizar contexto solo dentro de la petición, sin permisos persistidos en sesiones o tokens ni caché distribuida. Revalidar dentro de la transacción administrativa (D-124). Conservar sesiones opacas, persistencia, ambas expiraciones, transporte, CSRF y revocación de Auth.
 
@@ -2294,7 +2296,7 @@ Con RBAC, las operaciones administrativas de Auth y toda la superficie Swagger d
 
 ### D-126 — API administrativa y auditoría global (T-014b1 F)
 
-**Estado:** Diseño aprobado por el responsable. Implementación y acreditación pendientes.
+**Estado:** Implementada y aceptada en T-014b1. Acreditación limitada a las variantes de D-127.
 
 **Decisión:** Limitar la API a las operaciones de D-123 y al inventario funcional de ARCHITECTURE.md §7. Catálogo de solo lectura. Preferir cambios individuales de permisos y asignaciones. Autorizar incluso altas y retiradas idempotentes, evitar duplicados y omitir revocaciones y eventos de mutación exitosa cuando nada cambie. Conservar respuestas, validación y errores existentes.
 
@@ -2306,13 +2308,13 @@ Con RBAC, las operaciones administrativas de Auth y toda la superficie Swagger d
 
 ### D-127 — Generación selectiva y acreditación de RBAC (T-014b1 G)
 
-**Estado:** Diseño aprobado por el responsable. Implementación y acreditación pendientes.
+**Estado:** Implementada y aceptada en T-014b1. Acreditación limitada a las variantes de D-127.
 
-**Decisión:** RBAC será opcional y exigirá Auth. Prever backend con cookies o Bearer y fullstack solo con cookies (D-089), JavaScript y TypeScript, PostgreSQL o SQLite local persistente con `better-sqlite3` (D-120). Excluir frontend aislado. Sin selección no se generarán tablas, rutas, permisos ni dependencias RBAC.
+**Decisión:** RBAC es opcional y exige Auth. Admite backend con cookies o Bearer y fullstack solo con cookies (D-089), JavaScript y TypeScript, PostgreSQL o SQLite local persistente con `better-sqlite3` (D-120). Excluir frontend aislado. Sin selección no se generarán tablas, rutas, permisos ni dependencias RBAC.
 
 Reutilizar CLI, overlays, fragmentos deterministas, puntos de inserción, derivación TS/TSX a JS/JSX (D-098), Drizzle ORM y migraciones, composición de configuración y OpenAPI y scripts locales aplicables. Sin dependencias nuevas, cambio de driver, motor de plugins ni infraestructura anticipada del panel React, multitenancy, RLS o roles organizacionales (T-014b2, T-014c y T-014d).
 
-**Motivo:** Preservar Auth y acreditar únicamente combinaciones exactas (D-053). Reutilizar el arnés y contrastar las referencias de TASKS_POST_MVP.md §6.3 antes de aprobar matriz, cobertura o variantes adicionales. Cada variante sin evidencia seguirá experimental. Las matrices históricas no se suman ni acreditan RBAC.
+**Motivo:** Preservar Auth y acreditar únicamente combinaciones exactas (D-053). La matriz exacta y la procedencia de los resultados se registran en [T-014b1](TASKS_POST_MVP.md#t-014b1--motor-rbac-api-administrativa-y-auditoría-mínima), con §6.3 como referencia. Cada variante sin evidencia seguirá experimental. Las matrices históricas no se suman ni acreditan RBAC.
 
 ---
 

@@ -35,7 +35,7 @@ Las decisiones marcadas como pendientes no deben tratarse como requisitos confir
 - JavaScript y TypeScript como lenguajes seleccionables.
 - PostgreSQL y SQLite como objetivos de soporte para persistencia.
 - Docker opcional.
-- Autenticación, RBAC y multitenancy previstos para etapas posteriores.
+- Auth y RBAC opcionales. Multitenancy pendiente.
 - Código fuente en GitHub y distribución mediante npm.
 - Código fuente en GitHub (público antes de publicar en npm) y distribución mediante npm.
 - Licencia AGPL-3.0 para el CLI y las plantillas; el código generado puede usarse y licenciarse libremente, incluso comercialmente (D-042).

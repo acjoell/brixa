@@ -67,14 +67,14 @@ Una tarea aprobada en alcance conserva detalles propuestos o pendientes de evide
 | T-014a | COMPLETADA (backend y generador; ①–⑤, CLI público y verificación final acreditados) | T-014-0 (diseño completado), T-017b (completada), T-018 y T-023 (derivador y verify:sync verificados antes de implementar Auth en ambas variantes; composición backend disponible vía D-069; D-080 a D-103 y D-107 consolidadas) |
 | T-029 | COMPLETADA | T-017a-ui y T-023 (completadas); D-112 |
 | T-014a-ui | COMPLETADA (2026-12-05) | T-014a, T-017a-ui y T-029 |
-| T-014b1 | Diseño A–G aprobado, implementación PENDIENTE | T-014a, T-014-0 (diseño completado), T-018, T-023 (composición backend disponible vía D-069; D-105 y D-106 consolidadas) |
-| T-014b2 | BLOQUEADA | T-014b1, T-014a-ui |
+| T-014b1 | COMPLETADA (①–⑦ aceptados) | T-014a, T-014-0 (diseño completado), T-018, T-023 (composición backend disponible vía D-069; D-105 y D-106 consolidadas) |
+| T-014b2 | HABILITADA | T-014b1, T-014a-ui |
 | T-014c | BLOQUEADA | T-014a, T-014-0 (diseño completado), T-018; decisiones de arquitectura RLS consolidadas en D-094 a D-097 y D-104 (comprobación de sintaxis Drizzle Kit pendiente en implementación) |
 | T-014d | BLOQUEADA | T-014b1, T-014c |
 
 **Orden de ejecución propuesto (actualizado):**
 
-T-019 ✔ → T-020 y T-021 (en paralelo, sin tocar código) → decisiones P-008, P-012 y P-013 (aprobada en D-098 tras INV-08) → T-017a ✔ → T-017a-ui ✔ → T-017b ✔ → T-018 y T-023 (derivador JS/TS y verify:sync en verde antes de implementar plantillas de Auth/RBAC) → T-014-0 (diseño de identidad, organización y modelo de amenazas sin código) → T-014a ✔ → T-029 ✔ → T-014a-ui ✔ → T-014b1 → T-014b2 → T-014c → T-014d.
+T-019 ✔ → T-020 y T-021 (en paralelo, sin tocar código) → decisiones P-008, P-012 y P-013 (aprobada en D-098 tras INV-08) → T-017a ✔ → T-017a-ui ✔ → T-017b ✔ → T-018 y T-023 (derivador JS/TS y verify:sync en verde antes de implementar plantillas de Auth/RBAC) → T-014-0 (diseño de identidad, organización y modelo de amenazas sin código) → T-014a ✔ → T-029 ✔ → T-014a-ui ✔ → T-014b1 ✔ → T-014b2 → T-014c → T-014d.
 
 - T-014c y T-014b1 no dependen entre sí. El orden lineal es de conveniencia, no una restricción técnica.
 - T-017a y T-017a-ui ya están completadas; la incorporación de T-023 no altera ni reabre la composición de overlays existente, sino que se integra con el mecanismo existente.
@@ -674,7 +674,7 @@ Las cinco combinaciones llevan API Docs, con Docker e i18n desactivados en la ge
 
 **Límites de aceptación.** Se mantienen las acreditaciones exactas de D-053 y las demás composiciones experimentales. El CI multiplataforma no amplía la asistencia Docker interactiva fuera del Linux acreditado, ni cubre Docker rootless, userns-remap o Docker Desktop. TLS público, permisos, confianza de CA y protección perimetral siguen bajo responsabilidad del operador.
 
-**Siguiente tarea.** T-014b1, motor RBAC, API administrativa y auditoría mínima. Queda pendiente de iniciar la implementación de T-014b1.
+**Continuidad.** T-014b1 completada. T-014b2 habilitada.
 
 **Ajustes de aceptación — 01-A.** El guard de Swagger exige la autoridad del administrador inicial cuando se genera Auth (D-116). Se conserva el contrato sin Auth. La guía de desarrollo generada explica la limitación de navegación con Bearer.
 
@@ -875,14 +875,14 @@ Se generaron y validaron cuatro muestras aisladas sin instalar dependencias: ful
 
 ### T-014b1 — Motor RBAC, API administrativa y auditoría mínima
 
-**Estado:** Diseño A–G aprobado [APROB]. Implementación, pruebas y acreditación PENDIENTES [NO VERIFICADO]. Siguiente hito tras T-014a-ui.
+**Estado:** COMPLETADA [APROB]. El responsable aceptó ① catálogo, ② persistencia y bootstrap, ③ evaluación, ④ gobierno y delegación, ⑤ integración con Auth, ⑥ API de 16 operaciones y ⑦ selección y acreditación.
 **Dependencias:** T-014a, T-014-0, T-018 y T-023.
 
 **Procedencia:** Según el responsable [FUENTE], la investigación ⓪ del 2026-12-05 precedió a la aprobación A–G. Las propuestas de T-014-0 sobre delegación, automodificación, continuidad y evaluación por petición quedan resueltas para aplicación por D-121 a D-127. Se sustituye la exigencia de poseer operativamente lo que se concede (D-123). Quedan fuera el panel T-014b2, las invitaciones, multitenancy, RLS y la integración organizacional de T-014c/d.
 
 **Objetivo y áreas:** Generar opcionalmente sobre Auth el motor de servidor, API administrativa y auditoría mínima mediante CLI, generador, plantillas backend y overlays. Véanse ARCHITECTURE.md §7 y SECURITY.md §4.
 
-**Criterios de aceptación futuros.** Cada incremento sensible deberá incluir pruebas negativas y de seguridad.
+**Criterios de aceptación aplicados**, incluidas pruebas negativas y de seguridad.
 
 | Bloque | Evidencia exigida |
 |---|---|
@@ -894,15 +894,29 @@ Se generaron y validaron cuatro muestras aisladas sin instalar dependencias: ful
 | F · D-126 | Operaciones autorizadas e idempotentes, errores sin filtraciones, presupuesto y denegaciones independientes. Auditoría append-only sin secretos, rollback de cambio y revocación si falla la auditoría y ausencia de efectos de negocio ante rechazo. |
 | G · D-127 | Paridad JS/TS y garantías por motor y transporte, preservación de Auth sin RBAC y ausencia de artefactos RBAC cuando se omite. |
 
-**Verificaciones futuras según el incremento:** `npm run format:check`, `npm run lint`, `npm test`, `npm run typecheck`, `npm run verify:sync`, `npm run build`, `npm pack --ignore-scripts --dry-run` y `git diff --check`. La aceptación final exigirá además `verify:generated` y `verify:security` para las variantes correspondientes. Reutilizar el arnés y tomar §6.3 como referencia provisional. SV-7 contempla RBAC sin multitenancy. SV-1 y SV-6 incluyen multitenancy y exceden este alcance. Matriz, cobertura y variantes adicionales sujetas a contraste y aprobación. Sin acreditación exacta la variante seguirá experimental (D-053).
+**Acreditación exacta aceptada (D-053 y D-127).** Las cinco variantes incluyen Auth, RBAC y API Docs, sin i18n ni multitenancy. Fullstack usa `private`. Las proyecciones de §6.3 excluyen multitenancy. El inventario ejecutable es `VERIFIED_RBAC_VARIANTS` en `src/verified-variants.ts`. Las demás combinaciones RBAC generables siguen siendo experimentales.
 
-**Pendiente de concreción:** Contrastar con el repositorio el esquema físico (incluida la relación de D-085), tablas, columnas, tipos, índices, archivos, migraciones, inserciones, rutas, permisos y eventos definitivos, fila y aislamiento PostgreSQL, transacción SQLite, orden de bloqueos, contención, integración transaccional con Auth y orden de incrementos. Someter cambios de contrato al responsable. Extender D-121 a Auth sin RBAC requiere aprobación explícita. D-109 sigue limitado al administrador inicial en esas variantes.
+| Variante | Modalidad | Lenguaje | Base de datos | Transporte | Docker |
+|---|---|---|---|---|---|
+| SV-1 proyectada | Backend | TS | PostgreSQL | Bearer | Sí |
+| SV-6 proyectada | Fullstack | TS | PostgreSQL | Cookie | No |
+| SV-7 | Fullstack | JS | SQLite | Cookie | No |
+| Adicional A | Backend | JS | PostgreSQL | Bearer | No |
+| Adicional B | Backend | TS | SQLite | Cookie | No |
+
+**Evidencia local aportada y aceptada por el responsable [REP].** CI remota de estos cambios pendiente. El cierre documental y la actualización del inventario no incluyeron nuevas ejecuciones.
+
+- Pruebas ordinarias 417/417 y auditorías de dependencias satisfactorias con umbral `moderate`.
+- Generación 37/37 acumuladas. La primera ejecución aprobó las 32 de base y SV-1 y SV-6 proyectadas. Se detuvo en SV-7. Después de corregir su fixture se completó la cobertura de SV-7 y adicionales A y B. No hubo una ejecución única de las 37 sobre el estado final.
+- Seguridad 15/15 en una ejecución integral de 674,94 segundos. Se detectaron 60/60 mutaciones, incluidas `rbac-request`, `rbac-origin` y `rbac-revocation` en cada una de las cinco variantes RBAC.
+
+**Incidencias resueltas.** Vite 8.3.7 (GHSA-p4f5-76q4-ffq7) y Semver 7.8.6 (GHSA-rfgr-cjwv-66j6), conservando Semver 6.3.2 donde corresponde. La raíz deniega explícitamente el script de instalación de esbuild mediante `allowScripts`. Se normalizó el formato de plantillas y fragmentos generados, incluido `scripts/setup.mjs`. La fixture SQLite de SV-7 ahora rechaza el historial incompleto y usa las migraciones RBAC reales antes de añadir su migración de prueba. El arnés recupera del informe JSON de Vitest la aserción fallida y muestra el diagnóstico saneado.
 
 ---
 
 ### T-014b2 — Panel de administración
 
-**Estado:** BLOQUEADA (por T-014b1 y T-014a-ui)
+**Estado:** HABILITADA. Dependencias cumplidas, implementación sin iniciar.
 **Aprobación:** Aprobado (alcance).
 **Dependencias:** T-014b1, T-014a-ui.
 
@@ -1010,7 +1024,7 @@ Todas están **PENDIENTES**, con dirección aprobada y diseño específico por c
 3. **Auditoría de seguridad (`npm audit`):**
    - Ejecutar `npm audit --audit-level=moderate` en cada plantilla y en el CLI. Verificar que no aparezcan vulnerabilidades nuevas sin mitigar.
 4. **Verificación completa del arnés (`verify:generated`):**
-   - Ejecutar la batería de verificación sobre las 32 variantes verificadas para comprobar que las dependencias compilan, arrancan y pasan los tests e integración antes de publicar o confirmar la actualización.
+   - Ejecutar la batería de verificación sobre las 37 variantes de generación para comprobar que las dependencias compilan, arrancan y pasan los tests e integración antes de publicar o confirmar la actualización.
 
 ---
 
@@ -1019,7 +1033,7 @@ Todas están **PENDIENTES**, con dirección aprobada y diseño específico por c
 Se rechaza con mensaje claro y no se fuerzan valores en silencio (PROJECT_VISION §6). Las opciones que no aplican a una modalidad hoy se ignoran en silencio [I]: las dependencias nuevas necesitan un patrón distinto.
 
 - Autenticación requiere backend y base de datos.
-- Bearer en fullstack: según INV-03.
+- Auth admite cookies o Bearer en backend y solo cookies en fullstack (D-089).
 - RBAC requiere autenticación.
 - Multitenancy requiere PostgreSQL y **autenticación o identidad externa verificada** (esta última, según la decisión de T-014-0). SQLite se rechaza. **No requiere RBAC.**
 - Vistas de autenticación requieren aplicación completa y autenticación.
