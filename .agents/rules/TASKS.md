@@ -488,7 +488,7 @@ Verificado antes del bloqueo: `npm publish --dry-run` correcto (162 archivos, 90
 
 Preservación (2026-11-07): el tag anotado `v0.1.0` y el GitHub Release pre-release están creados (T-019, D-060). El plan original tras resolver el nombre era publicar desde un checkout limpio de `v0.1.0`. La primera versión para npm queda por decidir. Cuando se autorice, la publicación usará el checkout limpio del tag elegido y se verificará con `npx` desde un directorio limpio.
 
-**Hito GitHub v0.3.0 en preparación.** Administración RBAC de aplicación. Pendiente de confirmar la CI remota o de una excepción expresa antes de etiquetar. T-015 sigue bloqueada para npm.
+**Hito GitHub v0.3.0.** Administración RBAC de aplicación. CI final aprobada y lanzamiento autorizado. T-015 sigue bloqueada para npm.
 
 **Historial del hito GitHub v0.2.0 en preparación.** Se actualizan los manifiestos y se documentan los cambios en el changelog. Quedan pendientes el commit de preparación, el tag, la GitHub Release y la guarda de publicación. El nombre sigue siendo `brixa` sin scope. T-015 permanece bloqueada para npm.
 

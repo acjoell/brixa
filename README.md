@@ -161,7 +161,7 @@ El CLI identifica como **experimentales** las combinaciones que carecen de acred
 ## Roadmap
 
 - **Implementado** · Generador interactivo, Frontend, Backend y Fullstack, persistencia y migraciones, Docker y preparación asistida, Auth de backend, vistas de Auth, API y panel de administración de usuarios, roles, permisos y delegación.
-- **En curso** · Preparación de v0.3.0, el hito de administración RBAC de aplicación.
+- **Hito v0.3.0** · [Administración RBAC de aplicación](https://github.com/acjoell/brixa/releases/tag/v0.3.0).
 - **Planificado** · Multitenancy en PostgreSQL y su integración con RBAC en un hito posterior.
 
 Consulta el [roadmap](.agents/rules/ROADMAP.md) y el [seguimiento posterior al MVP](.agents/rules/TASKS_POST_MVP.md).

@@ -321,7 +321,7 @@ Los Compose generados y el arnés de generación usan `postgres:17.4-alpine`. `@
 
 **Estado:** Parcialmente resuelta para el hito v0.3.0.
 
-Tras el tag v0.2.0 se prepara `brixa@0.3.0` en `main` para administración RBAC de aplicación. El banner y `--version` leen el manifiesto del CLI. Antes de crear el tag anotado sobre el commit de cierre, confirmar la CI remota o registrar una excepción expresa del responsable. Corregir cualquier regresión confirmada antes de etiquetar. La guarda contra publicaciones desde commits sin tag y la primera versión a publicar en npm siguen sin decidirse.
+El hito de administración RBAC de aplicación corresponde a `brixa@0.3.0`. El banner y `--version` leen el manifiesto del CLI. El responsable confirmó la CI final y autorizó el tag anotado y la publicación en GitHub. La guarda contra publicaciones desde commits sin tag y la primera versión a publicar en npm siguen sin decidirse.
 
 Planteamiento original tras el tag (D-060): decidir qué versión declara `main` y si se añade una guarda de publicación. Se propuso `0.2.0-dev.0` como ejemplo de preparación. La publicación en npm sigue reservada al checkout limpio del tag aprobado.
 

@@ -1,6 +1,6 @@
 # Changelog de Brixa
 
-## v0.3.0 — Administración RBAC de aplicación (pendiente de publicación)
+## v0.3.0 — Administración RBAC de aplicación
 
 ### Aplicaciones generadas
 
