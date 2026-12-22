@@ -39,7 +39,12 @@ const publicRoutes = [
   "POST /auth/activate",
   "POST /auth/activate/validate",
 ];
-const personal = ["GET /auth/session", "POST /auth/logout", "POST /auth/password"];
+const personal = [
+  "GET /auth/session",
+  "POST /auth/session/renew",
+  "POST /auth/logout",
+  "POST /auth/password",
+];
 // La autorización de estas rutas se revalida dentro de la escritura.
 const managed = new Map([
   ["POST /auth/users/disable", "disableUser"],
@@ -155,7 +160,11 @@ it.each(["ts", "js"])(
             return;
           }
           if (personal.includes(key) || managed.has(key)) {
-            expect(registration).toContain("await authenticated(req, res)");
+            expect(registration).toContain(
+              key === "POST /auth/session/renew"
+                ? "await authenticated(req, res, true)"
+                : "await authenticated(req, res)",
+            );
             expect(registration).toMatch(/if \(!session\) return;|if \(session\) res\.json/);
           }
           if (managed.has(key))
@@ -176,6 +185,19 @@ it.each(["ts", "js"])(
       );
       const inventory = async (dir) => {
         const { paths } = JSON.parse(await readFile(join(dir, "src/docs/openapi.json"), "utf8"));
+        if (dir === outputDir) {
+          const directory = paths["/rbac/users"].get;
+          expect(directory.parameters).toContainEqual(
+            expect.objectContaining({
+              name: "include",
+              schema: { type: "string", enum: ["roles"] },
+            }),
+          );
+          expect(
+            directory.responses[200].content["application/json"].schema.properties.items.items
+              .properties.roles.type,
+          ).toBe("array");
+        }
         return Object.entries(paths)
           .filter(([path]) => path.startsWith("/rbac"))
           .flatMap(([path, methods]) =>

@@ -34,9 +34,13 @@ export function LoginForm({ feedback, fieldErrors, retryAfter, onSubmit }) {
               text: retryAfter
                 ? `${translate(feedback)} ${translate("retryAfter").replace("{seconds}", String(retryAfter))}`
                 : translate(feedback),
-              error: feedback !== "activationSuccess",
+              error: feedback !== "activationSuccess" && feedback !== "changed",
               title:
-                feedback === "activationSuccess" ? translate("activationSuccessTitle") : undefined,
+                feedback === "changed"
+                  ? translate("changedTitle")
+                  : feedback === "activationSuccess"
+                    ? translate("activationSuccessTitle")
+                    : undefined,
             }
           : undefined
       }
@@ -137,7 +141,12 @@ export function LoginView() {
       fieldErrors={fieldErrors}
       retryAfter={retryAfter}
       feedback={
-        feedback ?? (navigationState?.accountActivated === true ? "activationSuccess" : undefined)
+        feedback ??
+        (state.status === "unauthenticated" && state.passwordChanged
+          ? "changed"
+          : navigationState?.accountActivated === true
+            ? "activationSuccess"
+            : undefined)
       }
     />
   );

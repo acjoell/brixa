@@ -1,17 +1,16 @@
-const userIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const userIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function request(operation, signal, body) {
+export async function apiRequest(path, method, expected, signal, body) {
   if (signal?.aborted) return { kind: "aborted" };
 
-  const isSession = operation === "session";
   const headers = { Accept: "application/json" };
-  if (!isSession) headers["X-Requested-With"] = "XMLHttpRequest";
+  if (method !== "GET") headers["X-Requested-With"] = "XMLHttpRequest";
   if (body) headers["Content-Type"] = "application/json";
 
   let response;
   try {
-    response = await globalThis.fetch(`/api/auth/${operation}`, {
-      method: isSession ? "GET" : "POST",
+    response = await globalThis.fetch(path, {
+      method,
       mode: "same-origin",
       referrerPolicy: "same-origin",
       credentials: "same-origin",
@@ -26,18 +25,37 @@ async function request(operation, signal, body) {
   }
 
   const { status } = response;
-  const expectsJson = isSession || operation === "activate/validate";
-  if (status === (expectsJson ? 200 : 204)) return { kind: "ok", data: response };
+  if (expected.includes(status)) return { kind: "ok", data: response };
   if (status < 400 || status > 599) return { kind: "unexpected_response", status };
 
   const failure = { kind: "http", status, retryAfter: response.headers.get("Retry-After") };
-  if (operation === "activate" && status === 400) {
+  if ((path === "/api/auth/activate" || path === "/api/auth/password") && status === 400) {
     const result = await readJson(response, signal);
     if (result.kind === "aborted" || result.kind === "communication") return result;
     if (result.kind === "ok" && isObject(result.data) && result.data.code === "PASSWORD_POLICY")
       return { ...failure, code: "PASSWORD_POLICY" };
   }
-  if (status !== 401 || operation === "activate" || operation === "activate/validate")
+  return failure;
+}
+
+async function request(operation, signal, body) {
+  const session = operation === "session";
+  const responseResult = await apiRequest(
+    `/api/auth/${operation}`,
+    session ? "GET" : "POST",
+    [session || operation === "session/renew" || operation === "activate/validate" ? 200 : 204],
+    signal,
+    body,
+  );
+  if (responseResult.kind !== "http") return responseResult;
+  const failure = responseResult;
+  const { status } = failure;
+  if (
+    status !== 401 ||
+    operation === "password" ||
+    operation === "activate" ||
+    operation === "activate/validate"
+  )
     return failure;
   return {
     ...failure,
@@ -49,7 +67,7 @@ function isObject(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-async function readJson(response, signal) {
+export async function readJson(response, signal) {
   const unexpected = { kind: "unexpected_response", status: response.status };
   if (
     response.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() !== "application/json"
@@ -66,8 +84,16 @@ async function readJson(response, signal) {
   }
 }
 
-export async function getSession(signal) {
-  const result = await request("session", signal);
+export function getSession(signal) {
+  return sessionRequest("session", signal);
+}
+
+export function renewSession(signal) {
+  return sessionRequest("session/renew", signal);
+}
+
+async function sessionRequest(operation, signal) {
+  const result = await request(operation, signal);
   if (result.kind !== "ok") return result;
   const parsed = await readJson(result.data, signal);
   if (parsed.kind !== "ok") return parsed;
@@ -81,7 +107,19 @@ export async function getSession(signal) {
   ) {
     return { kind: "unexpected_response", status: result.data.status };
   }
-  return { kind: "ok", data: { userId: payload.userId } };
+  const timestamp = (name) => {
+    const raw = result.data.headers.get("X-Session-" + name);
+    return raw && /^\d+$/.test(raw) ? Number(raw) : NaN;
+  };
+  const now = timestamp("Now");
+  const idle = timestamp("Idle-Expires-At");
+  const absolute = timestamp("Absolute-Expires-At");
+  if (![now, idle, absolute].every(Number.isSafeInteger) || idle <= now || idle > absolute)
+    return { kind: "unexpected_response", status: result.data.status };
+  return {
+    kind: "ok",
+    data: { userId: payload.userId, remainingMs: idle - now, renewable: idle < absolute },
+  };
 }
 
 async function mutate(operation, signal, body) {
@@ -91,6 +129,10 @@ async function mutate(operation, signal, body) {
 
 export function login({ email, password }, signal) {
   return mutate("login", signal, { email, password });
+}
+
+export function changePassword({ currentPassword, newPassword }, signal) {
+  return mutate("password", signal, { currentPassword, newPassword });
 }
 
 export function logout(signal) {

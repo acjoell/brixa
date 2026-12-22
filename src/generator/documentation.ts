@@ -322,7 +322,9 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
           ". " +
           "La sesión se comprueba antes de presentar " +
           code("/app") +
-          ". El guard de React solo controla la experiencia; Express autentica cada petición y el controlador autoriza el recurso."
+          ". La consulta comienza al entrar y el indicador aparece si tarda unos 250 ms. Express autentica cada petición y el controlador autoriza el recurso. Inicio y la marca llevan a la portada pública o, en modo privado con sesión, al espacio de trabajo. Desde allí puedes cerrar sesión o abrir " +
+          code("/app/password") +
+          " para cambiar tu contraseña. Introduce la actual y confirma la nueva. Si se aplica el cambio, se cierran todas tus sesiones y debes volver a iniciar sesión. La recuperación de acceso sigue siendo una operación privilegiada."
       : "",
     "## Sesiones y transporte",
     "El servidor emite sesiones opacas y guarda un resumen del token. La inactividad caduca a los 30 minutos y la duración absoluta a las 12 horas por defecto. Una sesión revocada o caducada deja de autorizar peticiones.",
@@ -331,13 +333,22 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
       " recibe `{email,password}`. Credenciales inválidas devuelven 401.\n" +
       "- " +
       code("GET " + api + "/auth/session") +
-      " devuelve `{userId}` o 401.\n" +
+      " comprueba la vigencia sin registrar actividad. Devuelve `{userId}` o 401.\n" +
+      "- " +
+      code("POST " + api + "/auth/session/renew") +
+      " sin cuerpo registra actividad explícita con la misma respuesta. No recupera sesiones caducadas o revocadas ni desplaza el límite absoluto.\n" +
       "- " +
       code("POST " + api + "/auth/logout") +
       " revoca la sesión actual y devuelve 204.\n" +
       "- " +
       code("POST " + api + "/auth/password") +
       " recibe `{currentPassword,newPassword}`. Si se aplica el cambio, revoca las sesiones y devuelve 204. Una sesión o contraseña actual inválida devuelve 401.",
+    "Conserva en el proxy las cabeceras de ambas respuestas de sesión válidas. En milisegundos Unix, `X-Session-Now` indica la hora del servidor, `X-Session-Idle-Expires-At` el vencimiento efectivo y `X-Session-Absolute-Expires-At` el límite absoluto. La actividad se persiste con un umbral de 60 segundos.",
+    ...(full
+      ? [
+          "Unos dos minutos antes del vencimiento por inactividad, la interfaz vuelve a comprobar la sesión sin renovarla. Si sigue vigente y el límite absoluto no llega primero, ofrece continuar o cerrar la sesión.",
+        ]
+      : []),
     cookie
       ? "El login devuelve 204 y fija una cookie HttpOnly, SameSite=Lax y Secure bajo HTTPS. Las mutaciones exigen origen válido y " +
           code("X-Requested-With: XMLHttpRequest") +
@@ -393,6 +404,22 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
     ...(options.rbac
       ? [
           "## Roles y permisos",
+          ...(full
+            ? [
+                "Desde " +
+                  code("/app") +
+                  ", Administración abre la primera sección disponible en " +
+                  code("/admin") +
+                  ". Configura las rutas y el acceso en " +
+                  code("frontend/src/features/admin/navigation." + language) +
+                  ". El panel gestiona cuentas, activaciones y asignaciones individuales. Para copiar el UUID de una cuenta, abre Información técnica en el detalle. En Roles puedes crear, renombrar y eliminar roles según tu autoridad. El detalle enlaza al directorio filtrado y a Administración de otros roles. El servidor comprueba cada operación.",
+                "La matriz compara los permisos de varios roles. Selecciona Editar en una columna y confirma cada cambio individual. El catálogo de Permisos es de solo lectura. En Administración de otros roles, usa Configurar para editar la cobertura de cada destino. Ampliarla no concede esos permisos al rol administrador.",
+                "Comparte el enlace de activación solo por un canal seguro. Al cerrar el diálogo se pierde. Un alta repetida no genera otro enlace. Evita registrar las búsquedas por correo en el proxy.",
+              ]
+            : []),
+          code("GET " + api + "/rbac/users?include=roles") +
+            " requiere `users.read` y `roles.read`. Conserva búsqueda, filtros y cursor de cuentas. Cada cuenta incluye `roles` con todas sus asignaciones o una lista vacía. Sin la proyección se omite el campo y basta `users.read`, salvo si se filtra por `roleId`, que también exige `roles.read`.",
+          "Añadir o retirar un permiso revoca todas las sesiones de los titulares del rol modificado. También las de sus administradores delegados, salvo si el rol no está protegido, el permiso es operativo y todos los ámbitos del delegado sobre ese destino ya cubrían ese permiso. Ser titular prevalece incluso con cobertura. La regla es independiente de quién hizo el cambio. Renombrar el rol o repetir una operación sin efecto conserva las sesiones.",
           "El principal administra roles en " +
             code(api + "/rbac/roles") +
             " y consulta el catálogo en " +

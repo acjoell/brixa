@@ -193,7 +193,7 @@ export async function checkGovernance(owner, first, second, waitForAssignment, f
   await withdraw("roles.assign");
   await deny(service.assignRole(...auth, member, role));
   await restore("roles.assign");
-  expect(await active()).toEqual([other, root.userId].sort());
+  expect(await active()).toEqual([manager, other, root.userId].sort());
   await createSession(manager);
   await service.revokeScopePermission(...auth, admin, role, read);
   expect(await active()).toEqual([other, root.userId].sort());

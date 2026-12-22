@@ -107,6 +107,8 @@ Si se selecciona autenticación, la implementación debe incluir un flujo funcio
 
 Las nueve capacidades protegidas son `roles.assign`, `roles.revoke`, `roles.grant-permission`, `roles.revoke-permission`, `users.register`, `users.disable`, `users.reactivate`, `activation.regenerate` y `activation.revoke`. También se protegen los roles de origen de ámbitos. Solo el principal autorizado interviene sobre otras cuentas administrativas, incluso deshabilitadas. Se pueden retirar roles a cuentas inactivas, pero solo las activas reciben asignaciones.
 
+D-125 exige revocar a todos los titulares del destino, incluso si son delegados. Para cambios de permisos operativos en destinos no protegidos, un delegado no titular conserva la sesión únicamente si cada ámbito suyo sobre el destino cubría antes el permiso modificado. Comprobar cada origen por separado. La excepción no alcanza a cambios de autoridad administrativa, protección, gobierno o cobertura. La conservación de sesión nunca sustituye la autorización por petición ni la revalidación de D-124.
+
 Con RBAC, `auth:recover-password` y `auth:change-email` son comandos locales privilegiados para cuentas activas, sin exposición HTTP. Conservan UUID y autoridad vigente, revocan sesiones y auditan los cambios reales. No reactivan cuentas ni emiten sesiones. Sin RBAC, D-109 limita la recuperación al administrador inicial.
 
 ### Respuestas y abuso (D-125 y D-126)

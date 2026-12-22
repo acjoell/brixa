@@ -245,6 +245,24 @@ const groups = {
     files: ["src/i18n.ts", "src/components/LanguageSelector.tsx", "src/useAppContent.tsx"],
     modules: ["i18next", "react-i18next", "i18next-browser-languagedetector"],
   },
+  "admin-ui": {
+    files: [
+      "src/features/admin/navigation.ts",
+      "src/features/admin/client.ts",
+      "src/features/admin/AdminPanel.tsx",
+      "src/features/admin/Roles.tsx",
+      "src/features/admin/Permissions.tsx",
+      "src/features/admin/Authority.tsx",
+      "src/features/admin/roles.test.tsx",
+      "src/features/admin/Controls.tsx",
+      "src/features/admin/Overlays.tsx",
+      "src/features/admin/Directory.tsx",
+      "src/features/admin/Account.tsx",
+      "src/features/admin/admin.test.tsx",
+    ],
+    modules: ["react-router", "react-dom/server", "vitest"],
+    overlays: ["auth-ui"],
+  },
   "auth-ui": {
     files: [
       "src/features/auth/AuthApp.tsx",
@@ -254,6 +272,7 @@ const groups = {
       "src/features/auth/ActivationView.tsx",
       "src/features/auth/activation.ts",
       "src/features/auth/WorkspaceView.tsx",
+      "src/features/auth/PasswordView.tsx",
       "src/features/auth/ProtectedRoute.tsx",
       "src/features/auth/SessionNotice.tsx",
       "src/features/auth/authClient.ts",
@@ -415,7 +434,7 @@ async function exists(file) {
 
 function templateGroup(directory, name) {
   const group = groups[name];
-  const frontend = name === "react" || name === "i18n" || name === "auth-ui";
+  const frontend = name === "react" || name === "i18n" || name === "auth-ui" || name === "admin-ui";
   const base = frontend ? groups.react : groups.express;
   const dir = (language) =>
     path.join(directory, group.base ? group.base + "-" + language : path.join(name, language));
@@ -430,10 +449,10 @@ function templateGroup(directory, name) {
     entries,
     sourceDir: dir("ts"),
     targetDir: dir("js"),
-    overlayDirs:
-      name === "auth-ui"
-        ? [path.join(directory, name, "shared")]
-        : (group.overlays ?? []).map((overlay) => path.join(directory, overlay, "js")),
+    overlayDirs: [
+      ...(name.endsWith("-ui") ? [path.join(directory, name, "shared")] : []),
+      ...(group.overlays ?? []).map((overlay) => path.join(directory, overlay, "js")),
+    ],
     nodeRuntime: !frontend,
     fallback: group.base ? null : path.join(directory, base.base + "-js"),
     modules: new Set([...base.modules, ...group.modules]),

@@ -916,7 +916,7 @@ Se generaron y validaron cuatro muestras aisladas sin instalar dependencias: ful
 
 ### T-014b2 — Panel de administración
 
-**Estado:** EN CURSO. Contratos de lectura ① en revisión. Vistas pendientes.
+**Estado:** EN CURSO. Contratos de lectura ① revisados y CI remota en verde según el responsable. Revisión focalizada de ② completada. Revisión de ③ completada. Aceptación manual de ④a confirmada por el responsable. Pendientes la revisión final y la CI remota.
 **Aprobación:** Aprobado (alcance).
 **Dependencias:** T-014b1, T-014a-ui.
 
@@ -926,12 +926,38 @@ Se generaron y validaron cuatro muestras aisladas sin instalar dependencias: ful
 
 **① Contratos administrativos (B2-01 a B2-07):** directorio y detalle, permisos propios, autoridad contextual, metadatos de activación, titulares e impedimentos de eliminación, proyección conjunta de roles y permisos. Véanse D-126 y ARCHITECTURE.md §7.
 
+**② Panel y usuarios:** overlay `admin-ui` solo en Fullstack con RBAC. Entrada desde el área autenticada, directorio por cursor, detalle, registro, activación, estado y asignaciones individuales. El directorio básico no proyecta roles ni acciones. Las acciones se consultan al abrir la fila y las asignaciones en la cuenta, sin consultas por cada fila. El detalle de rol conserva el retorno a la cuenta de origen.
+
+**Evidencia local focalizada de ②:** build, lint y 91 pruebas en cada frontend JS y TS generado. Auth TS sin RBAC pasó 75 pruebas. Comparación en Chromium a 390 y 1280 px en claro y oscuro con respuestas locales de prueba. Se verificaron filtros, cursor, retorno a la cuenta, registro idempotente, bloqueo de doble envío, cambios de estado y asignaciones individuales. Sin nueva acreditación de backend ni CI de ②.
+
+**③ Roles y permisos.** Listado y detalle, alta, renombrado, impedimentos de eliminación, borrado, permisos individuales, catálogo consultivo y administración de otros roles. La matriz usa la proyección conjunta y consulta la autoridad de una columna al seleccionarla para editar. La cobertura y los destinos proceden del contexto del servidor. Los titulares se consultan en el directorio de usuarios filtrado.
+
+**Evidencia local focalizada de ③.** Build, lint y 105 pruebas por frontend JS y TS. Composición selectiva, inventario, arnés Auth, i18n y derivación verificados localmente. Chromium con respuestas locales de prueba a 390 y 1280 px en claro y oscuro. Se comprobaron las cinco vistas, nueve mutaciones, impedimentos de eliminación, acceso a titulares y desplazamiento de la matriz. Sin nueva acreditación de backend ni CI de ③.
+
+**④a.** El responsable validó el proyecto JS con SQLite, cookies, RBAC y API Docs, incluidas las denegaciones 403 al delegado y la persistencia tras reiniciar los servicios. Se revisaron menús, diálogos, foco, mensajes, traducción del catálogo nativo, matriz y continuidad de edición. La cobertura de cada destino tiene su propia vista. Chromium local con build de producción y SQLite real a 390 y 1280 px, claro y oscuro, con 12 roles y 63 permisos. Sin consultas por fila ni escrituras duplicadas en los recorridos observados.
+
+**UX-12 y UX-13 aprobados e implementados.** Proyección opcional de roles en el directorio y aviso de inactividad de Auth con consulta pasiva y renovación explícita. Contratos focalizados en PostgreSQL y SQLite, cookies y Bearer, con reloj controlado. Frontend con y sin RBAC. Chromium con SQLite en ambos temas a 390 y 1280 px.
+
+**VER-02 aprobado e implementado.** D-125 conserva sesiones de delegados con cobertura previa del permiso operativo en cada ámbito relacionado sobre destinos no protegidos. Siempre revoca a titulares. Contratos de gobierno y HTTP en PostgreSQL con TS y SQLite con JS, incluidas contención, reversión y auditoría. Pepito con Viewer y Support sobre Reader conserva la sesión tras altas y bajas cubiertas por él o por el principal, con cookies y Bearer. Se verificó 401 tras cambios fuera de cobertura. Pendiente la acreditación integral.
+
+**Aceptación manual.** El responsable confirmó los recorridos representativos JS/SQLite y TS/PostgreSQL de Auth, RBAC, delegación, VER-02, expiración, renovación explícita, persistencia y reinicio. La aceptación manual no amplía D-053 ni D-127.
+
+**UX-14 a UX-18.** La consulta de sesión comienza sin demora. El indicador aparece tras 250 ms si sigue pendiente. El disparador del menú permite abrir y cerrar, y el detalle agrupa el UUID y la copia en Información técnica. En Auth, la marca e Inicio enlazan a la entrada correspondiente, con preferencias agrupadas y cierre de sesión en el espacio de trabajo. La ruta protegida `/app/password` aplica D-108 con el POST existente. Ante 401 comprueba la sesión pasivamente y tras 204 solicita un nuevo inicio de sesión. Sin recuperación autónoma.
+
+**Evidencia focalizada.** Chromium sobre builds con Auth UI A y B por HTTPS, incluido cambio de contraseña. En el build temporal de TS con SQLite, RBAC e i18n se comprobaron el menú por teclado y puntero, foco, información técnica, navegación y ausencia de desbordamiento a 390 y 1280 px en claro y oscuro. El cambio de contraseña produjo un único POST ante doble envío, invalidó una segunda sesión y permitió acceder con la nueva contraseña.
+
+**Acreditación local del 22 de diciembre de 2026.** Linux, Node 24.22.1, npm 11.19.1. 420 pruebas de raíz, build, lint, tipos, formato, derivación, sincronización y auditoría de raíz sin vulnerabilidades. Pruebas focalizadas de frontend en TS con RBAC e i18n (119) y JS sin RBAC (86). Tras los ajustes de las aserciones y las guías se comprobaron de nuevo las 28 pruebas de rutas por lenguaje y las siete de documentación por variante.
+
+- `VERIFY_SCOPE=full npm run verify:all` acreditó frontend TS y se interrumpió en frontend JS por un 503 del servicio de auditoría de npm. Se completaron con `verify:generated` las 36 variantes sin PASS, con auditoría en el umbral original. Los dos informes de generación reúnen 37 PASS distintos sin repetir aprobados (32 base y cinco RBAC). No fue una ejecución ininterrumpida.
+- `VERIFY_SCOPE=full npm run verify:security` completó 15/15 variantes y detectó 60/60 mutaciones en 621,17 segundos. `verify:auth` aprobó sus cuatro variantes. `verify:auth-ui` aprobó A y B tras corregir la expectativa obsoleta de la ayuda de activación en español y cubrir el aviso diferido y el cambio de contraseña. i18n V1–V4 superado en A.
+- Se mantiene el inventario exacto de D-053 y D-127. Fullstack TS con PostgreSQL, RBAC, cookies, aplicación privada, API Docs e i18n sigue experimental. Pendientes revisión y CI remota.
+
 **Evidencia local focalizada de ①:** 60 pruebas del inventario, catálogo y persistencia. Contratos `permission-http` (cookies y Bearer) y `rbac` en PostgreSQL 17.4 y SQLite persistente con JS y TS. Se comprobó la sincronización ante un permiso previamente inactivo, la revocación del principal, la visibilidad restringida, la paginación y las acciones contextuales sin consumir la cuota por acciones no disponibles. Sin acreditación integral adicional ni pruebas de vistas.
 
 **Criterios de aceptación:** JavaScript y TypeScript; accesible (tablas, formularios y diálogos); usa el motor de T-014b1; ningún control depende solo de ocultar elementos en la interfaz.
 **Pruebas positivas:** crear un rol y asignarle permisos del catálogo; asignarlo a un usuario.
 **Pruebas negativas:** acceso directo a rutas del panel sin permiso; operaciones administrativas por la API con una credencial sin permiso; el panel no ofrece crear identificadores de permiso arbitrarios.
-**Verificaciones:** compilación, lint y pruebas de componentes (según INV-06). Sin navegador real: declarado como comprobado manualmente.
+**Verificaciones:** compilación, lint, pruebas de componentes (INV-06), recorridos automatizados en Chromium y aceptación manual del responsable.
 
 **Riesgos:** un XSS o un CSRF contra este panel equivale a una escalada de privilegios. Es la pieza con mayor coste de mantenimiento si JavaScript y TypeScript se duplican.
 

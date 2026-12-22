@@ -2,6 +2,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { activate, getSession, login, logout, validateActivation } from "./authClient.js";
 
 const userId = "fe042593-89a0-4373-9d31-f65c7f64eb62";
+const timing = {
+  "X-Session-Now": "1000",
+  "X-Session-Idle-Expires-At": "1801000",
+  "X-Session-Absolute-Expires-At": "43201000",
+};
 const credentials = { email: "test@example.test", password: "login test fixture" };
 const activation = { token: "activation test fixture", password: "activation password fixture" };
 const fetch = vi.fn();
@@ -17,10 +22,13 @@ afterEach(() => {
 });
 
 it("consulta sesión mediante cookies y valida el 200 JSON", async () => {
-  fetch.mockResolvedValue(globalThis.Response.json({ userId }));
+  fetch.mockResolvedValue(globalThis.Response.json({ userId }, { headers: timing }));
   const { signal } = new globalThis.AbortController();
 
-  await expect(getSession(signal)).resolves.toEqual({ kind: "ok", data: { userId } });
+  await expect(getSession(signal)).resolves.toEqual({
+    kind: "ok",
+    data: { userId, remainingMs: 1800000, renewable: true },
+  });
   expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/auth/session", {
     method: "GET",
     mode: "same-origin",
@@ -137,10 +145,29 @@ it.each([
     () => new globalThis.Response("{", { headers: { "Content-Type": "application/json" } }),
   ],
 
+  ["plazos ausentes", () => globalThis.Response.json({ userId })],
+  [
+    "plazo vencido",
+    () =>
+      globalThis.Response.json({ userId }, { headers: { ...timing, "X-Session-Now": "1801000" } }),
+  ],
+
+  [
+    "plazo fuera del máximo",
+    () =>
+      globalThis.Response.json(
+        { userId },
+        { headers: { ...timing, "X-Session-Absolute-Expires-At": "3000" } },
+      ),
+  ],
+
   ["objeto nulo", () => globalThis.Response.json(null)],
   ["ausencia de userId", () => globalThis.Response.json({})],
   ["identificador inválido", () => globalThis.Response.json({ userId: "invalid" })],
-  ["campos adicionales", () => globalThis.Response.json({ userId, token: "response fixture" })],
+  [
+    "campos adicionales",
+    () => globalThis.Response.json({ userId, token: "response fixture" }, { headers: timing }),
+  ],
 ])("rechaza un 200 de sesión con %s", async (_description, response) => {
   fetch.mockResolvedValue(response());
   await expect(getSession()).resolves.toEqual({ kind: "unexpected_response", status: 200 });

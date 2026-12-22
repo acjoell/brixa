@@ -30,7 +30,8 @@ it("restaura exactamente todos los pares y fragmentos desde sus fuentes y es ide
     ["auth-postgres/js", 9],
     ["auth-sqlite/js", 19],
     ["i18n/js", 3],
-    ["auth-ui/js", 15],
+    ["auth-ui/js", 16],
+    ["admin-ui/js", 12],
     ["database-postgres/js", 6],
   ]) {
     const files = (await fs.readdir(file(base), { recursive: true })).filter(

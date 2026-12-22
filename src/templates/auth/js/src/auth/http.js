@@ -16,7 +16,7 @@ import { ManagedActivationError } from "./managed-activation.js";
 
 import { isPasswordWithinLimits } from "./password-limits.js";
 import { parsePasswordPolicy, PasswordPolicyError } from "./password-policy.js";
-import { tokenDigest } from "./sessions.js";
+
 // @@INSERT:imports@@
 
 const password = z.string().min(1).refine(isPasswordWithinLimits);
@@ -157,14 +157,23 @@ export function createAuthHttpApp(
 
   const requestId = (res) => String(res.getHeader("X-Request-Id"));
 
-  async function authenticated(req, res) {
+  async function authenticated(req, res, renew = false) {
     const token = transport.readToken(req);
-    const userId = tokenDigest(token) ? await services.sessions.validateSession(token) : null;
-    if (!userId) {
+    const info = await services.sessions.sessionInfo(token, renew);
+    if (!info) {
       unauthorized(res);
       return null;
     }
-    return { userId, token };
+    return { userId: info.userId, token, info };
+  }
+
+  function sendSession(res, info) {
+    res.set({
+      "X-Session-Now": String(info.now),
+      "X-Session-Idle-Expires-At": String(info.idleExpiresAt),
+      "X-Session-Absolute-Expires-At": String(info.absoluteExpiresAt),
+    });
+    res.json({ userId: info.userId });
   }
 
   app.post("/login", json, async (req, res) => {
@@ -176,7 +185,14 @@ export function createAuthHttpApp(
 
   app.get("/session", noBody, async (req, res) => {
     const session = await authenticated(req, res);
-    if (session) res.json({ userId: session.userId });
+    if (!session) return;
+    sendSession(res, session.info);
+  });
+
+  app.post("/session/renew", noBody, async (req, res) => {
+    const session = await authenticated(req, res, true);
+    if (!session) return;
+    sendSession(res, session.info);
   });
 
   app.post("/logout", noBody, async (req, res) => {

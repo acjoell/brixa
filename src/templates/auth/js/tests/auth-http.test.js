@@ -20,7 +20,7 @@ function fixture() {
   const services = {
     login,
     sessions: {
-      validateSession: () => Promise.resolve(null),
+      sessionInfo: () => Promise.resolve(null),
       logout: () => Promise.resolve(false),
     },
     changePassword: () => Promise.resolve(false),

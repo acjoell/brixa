@@ -102,6 +102,20 @@ async function checkSessionNavigation(page, origin) {
     await until(() => evaluate("location.pathname === '/app'"), "La raíz no resolvió hacia /app.");
     assert.equal(await evaluate("sessionReads"), 2);
   }
+  // La petición arranca inmediatamente. Solo se difiere el aviso de comprobación.
+  await page.open(origin + "/app?fixture-session=slow", "#route-heading");
+  await until(() => evaluate("!!globalThis.checkElapsed"), "Falta el aviso de sesión lenta.");
+  assert(await evaluate("checkElapsed >= 230 && sessionReads === 2 && !workspaceSeen"));
+  await evaluate("completeSession(200)");
+  await until(
+    () => evaluate("!!document.querySelector('dialog[open] [role=timer]')"),
+    "Falta el aviso de vencimiento.",
+  );
+  assert(
+    await evaluate(
+      "document.querySelector('dialog').textContent.includes(document.documentElement.lang === 'es' ? 'Mantener la sesión' : 'Stay signed in')",
+    ),
+  );
   console.log("PASS navegación y sesión bajo demanda con transporte controlado");
 }
 
@@ -151,14 +165,20 @@ export async function checkActivationHistory(frontend, signal) {
       globalThis.sessionReads = 0;
       globalThis.sessionSignals = [];
       globalThis.sessionStatus = location.search === '?fixture-session=active' ? 200 : 401;
-      globalThis.holdSession = false;
+      globalThis.holdSession = location.search === '?fixture-session=slow';
       globalThis.loginCalls = 0;
       globalThis.workspaceSeen = false;
       new MutationObserver(() => {
+        if (globalThis.checkStarted && !globalThis.checkElapsed && document.querySelector('main [role=status]')?.textContent.match(/Checking your session|Comprobando tu sesión/)) {
+          globalThis.checkElapsed = performance.now() - checkStarted;
+        }
         workspaceSeen ||= Boolean(document.querySelector('main button:not([type=submit])')?.textContent.match(/Sign out|Cerrar sesión/));
       }).observe(document, { childList: true, subtree: true });
       const sessionResponse = (status) => status === 200
-        ? Response.json({ userId: 'fe042593-89a0-4373-9d31-f65c7f64eb62' })
+        ? Response.json({ userId: 'fe042593-89a0-4373-9d31-f65c7f64eb62' }, { headers: {
+            'X-Session-Now': '1000', 'X-Session-Idle-Expires-At': holdSession ? '91000' : '1801000',
+            'X-Session-Absolute-Expires-At': '43201000'
+          } })
         : new Response(null, { status });
       const fetchOriginal = globalThis.fetch;
       globalThis.fetch = (url, options) => {
@@ -166,6 +186,7 @@ export async function checkActivationHistory(frontend, signal) {
           sessionReads++;
           sessionSignals.push(options.signal);
           if (holdSession) {
+            globalThis.checkStarted = performance.now();
             return new Promise(resolve => {
               globalThis.completeSession = status => resolve(sessionResponse(status));
             });
@@ -269,7 +290,7 @@ export async function checkActivationHistory(frontend, signal) {
       await until(
         () =>
           evaluate(
-            "document.querySelector('main form').textContent.includes('12 y 50 caracteres Unicode')",
+            "document.querySelector('main form').textContent.includes('Usa entre 12 y 50 caracteres.')",
           ),
         "No se tradujeron los límites efectivos en el formulario de activación.",
       );

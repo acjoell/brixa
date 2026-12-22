@@ -36,8 +36,8 @@ export function createRoleQueries(db, writer, denials) {
     myPermissions(actor) {
       return effectivePermissions(db, actor);
     },
-    async listUsers(actor, { q, status, roleId, after, limit }) {
-      await authorize(actor, "users.read", ...(roleId ? ["roles.read"] : []));
+    async listUsers(actor, { include, q, status, roleId, after, limit }) {
+      await authorize(actor, "users.read", ...(roleId || include ? ["roles.read"] : []));
       const rows = await db
         .select(basic)
         .from(users)
@@ -62,7 +62,28 @@ export function createRoleQueries(db, writer, denials) {
         .orderBy(users.id)
         .limit(limit + 1);
       const items = rows.slice(0, limit);
-      return { items, next: rows.length > limit ? items[limit - 1].id : null };
+      const next = rows.length > limit ? items[limit - 1].id : null;
+      if (!include || !items.length) return { items, next };
+
+      // Page accounts before joining: a membership must never consume a cursor slot.
+      const assignments = await db
+        .select({ userId: userRoles.userId, role: roles })
+        .from(userRoles)
+        .innerJoin(roles, eq(roles.id, userRoles.roleId))
+        .where(
+          inArray(
+            userRoles.userId,
+            items.map((item) => item.id),
+          ),
+        )
+        .orderBy(roles.name);
+      const grouped = new Map();
+      for (const { userId, role } of assignments) {
+        const assigned = grouped.get(userId) ?? [];
+        assigned.push(role);
+        grouped.set(userId, assigned);
+      }
+      return { items: items.map((item) => ({ ...item, roles: grouped.get(item.id) ?? [] })), next };
     },
     async getUser(actor, id, roleId) {
       const grants = await authorize(actor, "users.read", ...(roleId ? ["roles.read"] : []));

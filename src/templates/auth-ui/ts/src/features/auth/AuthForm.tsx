@@ -1,9 +1,8 @@
 import { useId, useState } from 'react'
 import type { FormEventHandler, ReactNode } from 'react'
-import { BrandMark } from '../../AppFrame.tsx'
 
 const inputClass =
-  'box-border min-h-12 w-full rounded-lg border border-solid border-control bg-canvas px-3 text-base text-heading [font-family:inherit]'
+  'focus-visible:outline-offset-2 box-border min-h-12 w-full rounded-lg border border-solid border-control bg-canvas px-3 text-base text-heading [font-family:inherit]'
 const errorClass = 'text-sm font-semibold text-[light-dark(#a51d30,#ffadb8)]'
 
 export function AuthForm({
@@ -39,7 +38,6 @@ export function AuthForm({
       }`}
     >
       <section aria-labelledby="route-heading" className="w-full max-w-96">
-        <BrandMark alt="Brixa" />
         <h1
           id="route-heading"
           tabIndex={-1}
@@ -94,7 +92,7 @@ export function AuthForm({
 export function EmailField({ label, error }: { label: string; error?: string }) {
   const id = useId()
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-3">
       <label htmlFor={id} className="text-sm font-medium text-heading">
         {label}
       </label>
@@ -138,7 +136,7 @@ export function PasswordField({
   const [visible, setVisible] = useState(false)
   const description = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ')
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-3">
       <label htmlFor={id} className="text-sm font-medium text-heading">
         {label}
       </label>

@@ -723,6 +723,7 @@ async function applyAuthUiOverlay(
   language: Language,
   mode: NonNullable<UserOptions["authAppMode"]>,
   i18n: boolean | undefined,
+  rbac: boolean,
 ): Promise<void> {
   const overlay = path.join(templatesDir(), "auth-ui");
   await copyDir(path.join(overlay, language), frontend, path.basename(frontend));
@@ -742,7 +743,7 @@ async function applyAuthUiOverlay(
   const authDir = path.join(frontend, "src", "features", "auth");
   const routes = path.join(authDir, `AuthApp.${ext}`);
   const source = await fs.readFile(routes, "utf-8");
-  const insertions: InsertionMap =
+  const insertions =
     mode === "public"
       ? {
           imports: [
@@ -750,7 +751,26 @@ async function applyAuthUiOverlay(
           ],
           landing: [{ contributor: "auth-ui", lines: ["Welcome,"] }],
         }
-      : {};
+      : { imports: [], landing: [] };
+  const admin = path.join(templatesDir(), "admin-ui");
+  if (rbac) {
+    for (const dir of [language, "shared"])
+      await copyDir(path.join(admin, dir), frontend, path.basename(frontend));
+    insertions.imports.push({
+      contributor: "admin-ui",
+      lines: [
+        `import { AdminEntry, AdminPanel } from '../admin/AdminPanel.${ext}'`,
+        "import { adminRoot } from '../admin/navigation.js'",
+      ],
+    });
+    insertions.landing.push({
+      contributor: "admin-ui",
+      lines: [
+        "access: <AdminEntry />,",
+        'panel: <Route path={adminRoot + "/*"} element={<AdminPanel />} />,',
+      ],
+    });
+  }
   await fs.writeFile(routes, resolveInsertionPoints(source, insertions));
   if (mode === "private") await fs.unlink(path.join(frontend, "src", `App.${ext}`));
 
@@ -759,6 +779,14 @@ async function applyAuthUiOverlay(
     ? { imports: [{ contributor: "i18n", lines: [`import '../../i18n.${language}'`] }] }
     : {};
   await fs.writeFile(test, resolveInsertionPoints(await fs.readFile(test, "utf-8"), testImports));
+  if (rbac)
+    for (const suite of ["admin", "roles"]) {
+      const adminTest = path.join(authDir, `../admin/${suite}.test.${ext}`);
+      await fs.writeFile(
+        adminTest,
+        resolveInsertionPoints(await fs.readFile(adminTest, "utf-8"), testImports),
+      );
+    }
 
   if (i18n) {
     for (const [locale, messages] of [
@@ -767,7 +795,15 @@ async function applyAuthUiOverlay(
     ] as const) {
       const catalog = path.join(frontend, "src", "locales", `${locale}.json`);
       const contents = JSON.parse(await fs.readFile(catalog, "utf-8")) as Record<string, unknown>;
-      contents.auth = JSON.parse(await fs.readFile(messages, "utf-8")) as unknown;
+      const auth = JSON.parse(await fs.readFile(messages, "utf-8")) as Record<string, unknown>;
+      if (rbac) {
+        const file =
+          locale === "en"
+            ? path.join(authDir, "../admin/messages.json")
+            : path.join(admin, "es.json");
+        auth.admin = JSON.parse(await fs.readFile(file, "utf-8")) as unknown;
+      }
+      contents.auth = auth;
       await fs.writeFile(catalog, JSON.stringify(contents, null, 2) + "\n");
     }
   }
@@ -887,6 +923,20 @@ async function documentAuthRoutes(backendDir: string, options: UserOptions, rbac
           },
         ],
       };
+  const timestamp = (description: string) => ({
+    description: description + " (milisegundos Unix)",
+    schema: { type: "integer", format: "int64" },
+  });
+  const sessionResponse = {
+    ...jsonResponse("userId"),
+    headers: {
+      "X-Session-Now": timestamp("Hora del servidor"),
+      "X-Session-Idle-Expires-At": timestamp(
+        "Vencimiento efectivo por inactividad, acotado por el máximo",
+      ),
+      "X-Session-Absolute-Expires-At": timestamp("Límite absoluto desde la creación"),
+    },
+  };
   Object.assign(spec.paths, {
     "/auth/login": {
       post: {
@@ -908,7 +958,16 @@ async function documentAuthRoutes(backendDir: string, options: UserOptions, rbac
       get: {
         summary: "Consultar la sesión",
         ...secured,
-        responses: { ...rejected, 200: jsonResponse("userId") },
+        responses: { ...rejected, 200: sessionResponse },
+      },
+    },
+    "/auth/session/renew": {
+      post: {
+        summary:
+          "Registrar actividad explícita en una sesión vigente, sin ampliar el límite absoluto",
+        ...secured,
+        ...csrf,
+        responses: { ...rejected, 200: sessionResponse },
       },
     },
     "/auth/logout": {
@@ -1074,7 +1133,17 @@ async function documentAuthRoutes(backendDir: string, options: UserOptions, rbac
     const directory = {
       type: "object",
       properties: {
-        items: list({ type: "object", properties: basic }),
+        items: list({
+          type: "object",
+          required: Object.keys(basic),
+          properties: {
+            ...basic,
+            roles: {
+              ...list(role),
+              description: "Solo con include=roles. Lista vacía si no hay asignaciones.",
+            },
+          },
+        }),
         next: { ...id, nullable: true },
       },
     };
@@ -1151,6 +1220,11 @@ async function documentAuthRoutes(backendDir: string, options: UserOptions, rbac
       },
       "/rbac/users": {
         get: operation("get", "users.read", [], directory, [
+          query(
+            "include",
+            { type: "string", enum: ["roles"] },
+            "Incluye todas las asignaciones de la página. Requiere users.read y roles.read",
+          ),
           query("q", { type: "string", maxLength: 254 }, "Fragmento literal de correo"),
           query("status", status, "Estado de cuenta"),
           query("roleId", id, "Titulares del rol. Requiere también roles.read"),
@@ -1442,7 +1516,7 @@ export async function generate(input: UserOptions): Promise<GenerateResult> {
           options.docker ? outputDir : undefined,
         );
       if (options.authAppMode) {
-        await applyAuthUiOverlay(frontendDest, language, options.authAppMode, options.i18n);
+        await applyAuthUiOverlay(frontendDest, language, options.authAppMode, options.i18n, rbac);
       }
       await composeFrontendInsertionPoints(frontendDest, language, options);
       await composeBackendInsertionPoints(backendDest, options, rbac);

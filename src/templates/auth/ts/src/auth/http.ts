@@ -20,13 +20,13 @@ import { ManagedActivationError } from "./managed-activation.js";
 import type { createManagedActivationService } from "./managed-activation.js";
 import { isPasswordWithinLimits } from "./password-limits.js";
 import { parsePasswordPolicy, PasswordPolicyError } from "./password-policy.js";
-import { tokenDigest, type createSessionService } from "./sessions.js";
+import type { createSessionService } from "./sessions.js";
 // @@INSERT:imports@@
 
 type Services = {
   // @@INSERT:accounts@@
   login: Awaited<ReturnType<typeof createLoginService>>;
-  sessions: Pick<ReturnType<typeof createSessionService>, "validateSession" | "logout">;
+  sessions: Pick<ReturnType<typeof createSessionService>, "sessionInfo" | "logout">;
   changePassword: ReturnType<typeof createPasswordChangeService>;
   activation: {
     managed: ReturnType<typeof createManagedActivationService>;
@@ -193,14 +193,26 @@ export function createAuthHttpApp(
 
   const requestId = (res: Response) => String(res.getHeader("X-Request-Id"));
 
-  async function authenticated(req: Request, res: Response) {
+  async function authenticated(req: Request, res: Response, renew = false) {
     const token = transport.readToken(req);
-    const userId = tokenDigest(token) ? await services.sessions.validateSession(token) : null;
-    if (!userId) {
+    const info = await services.sessions.sessionInfo(token, renew);
+    if (!info) {
       unauthorized(res);
       return null;
     }
-    return { userId, token };
+    return { userId: info.userId, token, info };
+  }
+
+  function sendSession(
+    res: Response,
+    info: NonNullable<Awaited<ReturnType<typeof services.sessions.sessionInfo>>>,
+  ) {
+    res.set({
+      "X-Session-Now": String(info.now),
+      "X-Session-Idle-Expires-At": String(info.idleExpiresAt),
+      "X-Session-Absolute-Expires-At": String(info.absoluteExpiresAt),
+    });
+    res.json({ userId: info.userId });
   }
 
   app.post("/login", json, async (req, res) => {
@@ -212,7 +224,14 @@ export function createAuthHttpApp(
 
   app.get("/session", noBody, async (req, res) => {
     const session = await authenticated(req, res);
-    if (session) res.json({ userId: session.userId });
+    if (!session) return;
+    sendSession(res, session.info);
+  });
+
+  app.post("/session/renew", noBody, async (req, res) => {
+    const session = await authenticated(req, res, true);
+    if (!session) return;
+    sendSession(res, session.info);
   });
 
   app.post("/logout", noBody, async (req, res) => {

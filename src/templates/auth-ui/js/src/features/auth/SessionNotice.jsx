@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 import { useAppContent } from "../../useAppContent.jsx";
 import { useSession } from "./sessionContext.js";
 import messages from "./messages.json";
@@ -9,7 +11,11 @@ export function SessionPanel({ title, children }) {
         aria-labelledby="route-heading"
         className="rounded-2xl border border-solid border-line bg-panel p-6 sm:p-9"
       >
-        <h1 id="route-heading" tabIndex={-1} className="m-0 text-3xl font-semibold tracking-tight">
+        <h1
+          id="route-heading"
+          tabIndex={-1}
+          className="outline-none m-0 text-3xl font-semibold tracking-tight"
+        >
           {title}
         </h1>
         {children}
@@ -23,27 +29,7 @@ export function SessionNotice({ titleKey }) {
   const { t } = useAppContent();
   const title = t(`auth.${titleKey}`, messages[titleKey]);
 
-  if (state.status !== "error") {
-    if (titleKey === "sessionTitle") {
-      return (
-        <main className="mx-auto box-border w-full max-w-2xl flex-1 px-5 py-12">
-          <h1 id="route-heading" tabIndex={-1} className="sr-only">
-            {title}
-          </h1>
-          <p role="status" className="text-sm text-muted">
-            {t("auth.sessionChecking", messages.sessionChecking)}
-          </p>
-        </main>
-      );
-    }
-    return (
-      <SessionPanel title={title}>
-        <p role="status" className="mb-0 text-sm text-muted">
-          {t("auth.sessionChecking", messages.sessionChecking)}
-        </p>
-      </SessionPanel>
-    );
-  }
+  if (state.status !== "error") return <Checking title={title} />;
 
   const { failure } = state;
   let messageKey = "sessionError";
@@ -64,5 +50,24 @@ export function SessionNotice({ titleKey }) {
         {t("auth.sessionRetry", messages.sessionRetry)}
       </button>
     </SessionPanel>
+  );
+}
+
+function Checking({ title }) {
+  const [visible, setVisible] = useState(false);
+  const { t } = useAppContent();
+  useEffect(() => {
+    const timer = globalThis.setTimeout(() => setVisible(true), 250);
+    return () => globalThis.clearTimeout(timer);
+  }, []);
+  return (
+    <main className="mx-auto box-border w-full max-w-2xl flex-1 px-5 py-12">
+      <h1 id="route-heading" tabIndex={-1} className="outline-none sr-only">
+        {title}
+      </h1>
+      <p role="status" className="text-sm text-muted">
+        {visible && t("auth.sessionChecking", messages.sessionChecking)}
+      </p>
+    </main>
   );
 }

@@ -9,3 +9,6 @@ src/templates/
 # Los archivos .md existentes tienen CRLF (pendiente de renormalización aprobada, D-028).
 # Se excluyen del check de Prettier hasta que se ejecute el commit de normalización.
 **/*.md
+
+# Referencia visual aprobada, conservada sin cambios.
+docs/assets/diseno-rbac/Brixa_Admin_Mockup.html

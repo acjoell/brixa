@@ -11,11 +11,17 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-// Las etiquetas para ocultar se activan tras pulsar el control en el navegador.
+// Estos estados requieren interacción, temporización o una respuesta posterior al montaje.
 const interactionOnly = new Set([
   "auth.hidePassword",
   "auth.hideNewPassword",
   "auth.hideConfirmation",
+  "auth.sessionChecking",
+  "auth.expiryTitle",
+  "auth.expiryDetail",
+  "auth.stay",
+  "auth.passwordRejected",
+  "auth.changeUnknown",
 ]);
 
 const [frontendDir, language] = process.argv.slice(2);
@@ -96,6 +102,7 @@ try {
       ["/login", { status: "error", failure: { kind: "http", status: 429 } }],
       ["/login", { status: "error", failure: { kind: "http", status: 503 } }],
       ["/login", { status: "error", failure: { kind: "communication" } }],
+      ["/app/password", { status: "authenticated", identity: { userId: "v2-fixture" } }],
       ["/app", checking],
       ["/app", { status: "unauthenticated" }],
       ["/app", { status: "error", failure: { kind: "unexpected_response" } }],
@@ -126,6 +133,7 @@ try {
         "loginPending",
         "loginUnconfirmed",
         "activationSuccess",
+        "changed",
       ].map((feedback) => () => React.createElement(LoginForm, { feedback })),
       () =>
         React.createElement(LoginForm, {
@@ -198,7 +206,8 @@ try {
         !hasWelcome &&
         (key.startsWith("home.") || key.startsWith("launchpad.") || key === "auth.workspaceAction");
       const privateOnly = hasAuth && hasWelcome && key === "auth.sessionTitle";
-      if (present === (welcomeOnly || privateOnly || interactionOnly.has(key))) {
+      const resourcesOnly = hasAuth && key === "nav.docs";
+      if (present === (welcomeOnly || privateOnly || resourcesOnly || interactionOnly.has(key))) {
         throw new Error(
           `[V2 SSR ${locale}] Valor ${present ? "inesperado" : "ausente"} en HTML: "${cleaned}"`,
         );
@@ -215,7 +224,10 @@ try {
         if (
           localized &&
           english !== cleanVal(localized.val) &&
-          (visible.includes(english) || html.includes(`aria-label="${english}"`))
+          (html.includes(`aria-label="${english}"`) ||
+            (cleanVal(localized.val).startsWith(english)
+              ? html.includes(`>${english}<`)
+              : visible.includes(english)))
         ) {
           throw new Error(`[V2 SSR es] Valor inglés encontrado en HTML español: "${english}"`);
         }

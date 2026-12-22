@@ -10,7 +10,8 @@ import {
   useLocation,
   useRoutes,
 } from "react-router";
-import { AppFrame } from "../../AppFrame.jsx";
+import { PasswordView } from "./PasswordView.jsx";
+import { AppFrame, BrandMark } from "../../AppFrame.jsx";
 import { useAppContent } from "../../useAppContent.jsx";
 import { ActivationView } from "./ActivationView.jsx";
 import { LoginView } from "./AuthForms.jsx";
@@ -30,7 +31,7 @@ function NotFound() {
   const { t } = useAppContent();
   return (
     <main className="mx-auto box-border w-full max-w-2xl flex-1 px-5 py-12">
-      <h1 id="route-heading" tabIndex={-1} className="text-3xl font-semibold">
+      <h1 id="route-heading" tabIndex={-1} className="outline-none text-3xl font-semibold">
         {t("auth.notFoundTitle", messages.notFoundTitle)}
       </h1>
       <p className="text-muted">{t("auth.notFoundDetail", messages.notFoundDetail)}</p>
@@ -75,7 +76,9 @@ const routes = createRoutesFromElements(
       {!entry.Welcome && <Route path="/" element={<PrivateEntry />} />}
       <Route path="/login" element={<LoginView />} />
       <Route element={<ProtectedRoute />}>
-        <Route path="/app" element={<WorkspaceView />} />
+        <Route path="/app" element={<WorkspaceView>{entry.access}</WorkspaceView>} />
+        <Route path="/app/password" element={<PasswordView />} />
+        {entry.panel}
       </Route>
     </Route>
     <Route path="/activate" element={<ActivationView />} />
@@ -96,6 +99,7 @@ export function AuthRoutes({ projectName, initialThemePreference }) {
   const content = useRoutes(routes);
   const translate = (key) => t(`auth.${key}`, messages[key]);
   const { Welcome } = entry;
+  const home = Welcome || state.status !== "authenticated" ? "/" : "/app";
   const login = translate("loginTitle");
   const app = translate("appTitle");
   const activation = translate("activationTitle");
@@ -104,6 +108,7 @@ export function AuthRoutes({ projectName, initialThemePreference }) {
     "/": Welcome ? t("home.title") : translate("sessionTitle"),
     "/login": login,
     "/app": app,
+    "/app/password": translate("changePassword"),
     "/activate": activation,
   };
   const path = (pathname.replace(/\/+$/, "") || "/").toLowerCase();
@@ -132,12 +137,27 @@ export function AuthRoutes({ projectName, initialThemePreference }) {
       compact={path === "/login" || path === "/activate"}
       projectName={projectName}
       initialThemePreference={initialThemePreference}
+      preferencesLabel={translate("preferences")}
+      brand={
+        <Link
+          to={home}
+          className="flex min-w-0 items-center gap-3 text-sm font-semibold text-heading [overflow-wrap:anywhere]"
+        >
+          <BrandMark alt="Brixa" />
+          {projectName}
+        </Link>
+      }
       navigation={
-        Welcome && (
-          <Link to="/" className="hover:text-heading">
-            {t("home.title")}
+        <>
+          <Link to={home} className="hover:text-heading">
+            {translate("home")}
           </Link>
-        )
+          {Welcome && state.status === "authenticated" && path !== "/app" && (
+            <Link to="/app" className="hover:text-heading">
+              {app}
+            </Link>
+          )}
+        </>
       }
     >
       <p className="sr-only" role="status">

@@ -14,6 +14,7 @@ type LoginFeedback =
   | 'loginSessionMissing'
   | 'loginPending'
   | 'activationSuccess'
+  | 'changed'
   | 'rateLimited'
   | 'serviceUnavailable'
   | 'communicationError'
@@ -57,8 +58,13 @@ export function LoginForm({
               text: retryAfter
                 ? `${translate(feedback)} ${translate('retryAfter').replace('{seconds}', String(retryAfter))}`
                 : translate(feedback),
-              error: feedback !== 'activationSuccess',
-              title: feedback === 'activationSuccess' ? translate('activationSuccessTitle') : undefined,
+              error: feedback !== 'activationSuccess' && feedback !== 'changed',
+              title:
+                feedback === 'changed'
+                  ? translate('changedTitle')
+                  : feedback === 'activationSuccess'
+                    ? translate('activationSuccessTitle')
+                    : undefined,
             }
           : undefined
       }
@@ -157,7 +163,12 @@ export function LoginView() {
       fieldErrors={fieldErrors}
       retryAfter={retryAfter}
       feedback={
-        feedback ?? (navigationState?.accountActivated === true ? 'activationSuccess' : undefined)
+        feedback ??
+        (state.status === 'unauthenticated' && state.passwordChanged
+          ? 'changed'
+          : navigationState?.accountActivated === true
+            ? 'activationSuccess'
+            : undefined)
       }
     />
   )
@@ -221,7 +232,10 @@ export function ActivationForm({
       ambient
     >
       {feedback === 'activationInvalid' && (
-        <Link to="/login" className="inline-flex min-h-11 w-fit items-center rounded-lg border border-solid border-control bg-panel px-4 text-sm font-semibold text-accent hover:bg-canvas hover:text-heading">
+        <Link
+          to="/login"
+          className="inline-flex min-h-11 w-fit items-center rounded-lg border border-solid border-control bg-panel px-4 text-sm font-semibold text-accent hover:bg-canvas hover:text-heading"
+        >
           {translate('loginAction')}
         </Link>
       )}

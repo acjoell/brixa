@@ -1,4 +1,4 @@
-import { and, eq, or, inArray, ne } from "drizzle-orm";
+import { and, eq, or, inArray, notInArray, ne } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { AdminDenialRateLimitedError } from "../auth/admin-denial-budget.js";
 
@@ -63,12 +63,35 @@ async function checkPermission(tx, id, require) {
   require(!permission.principalOnly && !declared.principalOnly);
 }
 
-async function holders(tx, roleId, includeManagers = false) {
+async function holders(tx, roleId, includeManagers = false, changedPermission) {
   if (!validId(roleId)) return [];
+  // Bajo el bloqueo institucional, antes de mutar. Un solo origen sin cobertura
+  // basta para revocar al delegado. Los titulares del destino siempre entran.
+  const operational =
+    changedPermission &&
+    !administrative.has(changedPermission) &&
+    applicationCatalog().some((p) => p.id === changedPermission && !p.principalOnly) &&
+    !(await protectedRole(tx, roleId));
+  const covered = operational
+    ? tx
+        .select({ id: scopePermissions.adminRoleId })
+        .from(scopePermissions)
+        .where(
+          and(
+            eq(scopePermissions.targetRoleId, roleId),
+            eq(scopePermissions.permissionId, changedPermission),
+          ),
+        )
+    : undefined;
   const managers = tx
     .select({ id: adminScopes.adminRoleId })
     .from(adminScopes)
-    .where(eq(adminScopes.targetRoleId, roleId));
+    .where(
+      and(
+        eq(adminScopes.targetRoleId, roleId),
+        covered ? notInArray(adminScopes.adminRoleId, covered) : undefined,
+      ),
+    );
   const rows = await tx
     .select({ id: userRoles.userId })
     .from(userRoles)
@@ -421,7 +444,7 @@ export function createRoleService(database, denials, env = process.env) {
             ],
           };
         },
-        (tx) => holders(tx, roleId, true),
+        (tx) => holders(tx, roleId, true, permissionId),
         { roleId, permissionId },
       );
   }

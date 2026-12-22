@@ -11,31 +11,34 @@ export type AuthResult<T = undefined> =
   | { kind: 'unexpected_response'; status: number }
   | { kind: 'aborted' }
 
-type PostOperation = 'login' | 'logout' | 'activate' | 'activate/validate'
+type PostOperation =
+  'password' | 'session/renew' | 'login' | 'logout' | 'activate' | 'activate/validate'
 type LoginInput = { email: string; password: string }
 type ActivationInput = { token: string; password: string }
-type PostBody = LoginInput | { token: string } | ActivationInput
-type Session = { userId: string }
+type PasswordInput = { currentPassword: string; newPassword: string }
+type PostBody = PasswordInput | LoginInput | { token: string } | ActivationInput
+type Session = { userId: string; remainingMs: number; renewable: boolean }
 export type PasswordPolicy = { minLength: number; maxLength: number; maxBytes: number }
 
-const userIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+export const userIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-async function request(
-  operation: 'session' | PostOperation,
+export async function apiRequest(
+  path: string,
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
+  expected: number[],
   signal?: AbortSignal,
-  body?: PostBody,
+  body?: object,
 ): Promise<AuthResult<Response>> {
   if (signal?.aborted) return { kind: 'aborted' }
 
-  const isSession = operation === 'session'
   const headers: Record<string, string> = { Accept: 'application/json' }
-  if (!isSession) headers['X-Requested-With'] = 'XMLHttpRequest'
+  if (method !== 'GET') headers['X-Requested-With'] = 'XMLHttpRequest'
   if (body) headers['Content-Type'] = 'application/json'
 
   let response: Response
   try {
-    response = await globalThis.fetch(`/api/auth/${operation}`, {
-      method: isSession ? 'GET' : 'POST',
+    response = await globalThis.fetch(path, {
+      method,
       mode: 'same-origin',
       referrerPolicy: 'same-origin',
       credentials: 'same-origin',
@@ -50,18 +53,41 @@ async function request(
   }
 
   const { status } = response
-  const expectsJson = isSession || operation === 'activate/validate'
-  if (status === (expectsJson ? 200 : 204)) return { kind: 'ok', data: response }
+  if (expected.includes(status)) return { kind: 'ok', data: response }
   if (status < 400 || status > 599) return { kind: 'unexpected_response', status }
 
   const failure = { kind: 'http', status, retryAfter: response.headers.get('Retry-After') } as const
-  if (operation === 'activate' && status === 400) {
+  if ((path === '/api/auth/activate' || path === '/api/auth/password') && status === 400) {
     const result = await readJson(response, signal)
     if (result.kind === 'aborted' || result.kind === 'communication') return result
     if (result.kind === 'ok' && isObject(result.data) && result.data.code === 'PASSWORD_POLICY')
       return { ...failure, code: 'PASSWORD_POLICY' }
   }
-  if (status !== 401 || operation === 'activate' || operation === 'activate/validate')
+  return failure
+}
+
+async function request(
+  operation: 'session' | PostOperation,
+  signal?: AbortSignal,
+  body?: PostBody,
+): Promise<AuthResult<Response>> {
+  const session = operation === 'session'
+  const responseResult = await apiRequest(
+    `/api/auth/${operation}`,
+    session ? 'GET' : 'POST',
+    [session || operation === 'session/renew' || operation === 'activate/validate' ? 200 : 204],
+    signal,
+    body,
+  )
+  if (responseResult.kind !== 'http') return responseResult
+  const failure = responseResult
+  const { status } = failure
+  if (
+    status !== 401 ||
+    operation === 'password' ||
+    operation === 'activate' ||
+    operation === 'activate/validate'
+  )
     return failure
   return {
     ...failure,
@@ -73,7 +99,10 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-async function readJson(response: Response, signal?: AbortSignal): Promise<AuthResult<unknown>> {
+export async function readJson(
+  response: Response,
+  signal?: AbortSignal,
+): Promise<AuthResult<unknown>> {
   const unexpected = { kind: 'unexpected_response', status: response.status } as const
   if (
     response.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json'
@@ -90,8 +119,19 @@ async function readJson(response: Response, signal?: AbortSignal): Promise<AuthR
   }
 }
 
-export async function getSession(signal?: AbortSignal): Promise<AuthResult<Session>> {
-  const result = await request('session', signal)
+export function getSession(signal?: AbortSignal) {
+  return sessionRequest('session', signal)
+}
+
+export function renewSession(signal?: AbortSignal) {
+  return sessionRequest('session/renew', signal)
+}
+
+async function sessionRequest(
+  operation: 'session' | 'session/renew',
+  signal?: AbortSignal,
+): Promise<AuthResult<Session>> {
+  const result = await request(operation, signal)
   if (result.kind !== 'ok') return result
   const parsed = await readJson(result.data, signal)
   if (parsed.kind !== 'ok') return parsed
@@ -105,7 +145,19 @@ export async function getSession(signal?: AbortSignal): Promise<AuthResult<Sessi
   ) {
     return { kind: 'unexpected_response', status: result.data.status }
   }
-  return { kind: 'ok', data: { userId: payload.userId } }
+  const timestamp = (name: string) => {
+    const raw = result.data.headers.get('X-Session-' + name)
+    return raw && /^\d+$/.test(raw) ? Number(raw) : NaN
+  }
+  const now = timestamp('Now')
+  const idle = timestamp('Idle-Expires-At')
+  const absolute = timestamp('Absolute-Expires-At')
+  if (![now, idle, absolute].every(Number.isSafeInteger) || idle <= now || idle > absolute)
+    return { kind: 'unexpected_response', status: result.data.status }
+  return {
+    kind: 'ok',
+    data: { userId: payload.userId, remainingMs: idle - now, renewable: idle < absolute },
+  }
 }
 
 async function mutate(
@@ -119,6 +171,13 @@ async function mutate(
 
 export function login({ email, password }: LoginInput, signal?: AbortSignal): Promise<AuthResult> {
   return mutate('login', signal, { email, password })
+}
+
+export function changePassword(
+  { currentPassword, newPassword }: PasswordInput,
+  signal?: AbortSignal,
+) {
+  return mutate('password', signal, { currentPassword, newPassword })
 }
 
 export function logout(signal?: AbortSignal): Promise<AuthResult> {

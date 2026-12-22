@@ -9,7 +9,14 @@ const authenticated = { status: 'authenticated', identity }
 const absent = { status: 'unauthenticated' }
 const fetch = vi.fn<typeof globalThis.fetch>()
 const state = vi.fn<(state: SessionState) => void>()
-const success = () => globalThis.Response.json(identity)
+const success = (remaining = 1800000, absolute = 43200000) =>
+  globalThis.Response.json(identity, {
+    headers: {
+      'X-Session-Now': '100000',
+      'X-Session-Idle-Expires-At': String(100000 + remaining),
+      'X-Session-Absolute-Expires-At': String(100000 + absolute),
+    },
+  })
 const unauthorized = () => new globalThis.Response(null, { status: 401 })
 const noContent = () => new globalThis.Response(null, { status: 204 })
 
@@ -32,6 +39,7 @@ beforeEach(() => {
 
 afterEach(() => {
   session.stop()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -231,3 +239,132 @@ it('cancelar el ciclo invalida la respuesta y permite iniciar otro ciclo indepen
   expect(state).toHaveBeenCalledTimes(updates)
   expect(state).toHaveBeenLastCalledWith(absent)
 })
+
+it('checks passively at two minutes, renews once on demand and keeps the view mounted', async () => {
+  vi.useFakeTimers()
+  fetch.mockResolvedValueOnce(success()).mockResolvedValueOnce(success(120000))
+  await session.setRequired(true)
+  await vi.advanceTimersByTimeAsync(1679999)
+  expect(fetch).toHaveBeenCalledTimes(1)
+  await expect(session.renew()).resolves.toEqual({ kind: 'busy' })
+  await vi.advanceTimersByTimeAsync(1)
+  expect(fetch.mock.calls.map(([url, opt]) => [url, opt?.method])).toEqual([
+    ['/api/auth/session', 'GET'],
+    ['/api/auth/session', 'GET'],
+  ])
+  expect(state).toHaveBeenLastCalledWith({ ...authenticated, warningUntil: Date.now() + 120000 })
+  const pending = deferredResponse()
+  fetch.mockReturnValueOnce(pending.promise)
+  const operation = session.renew()
+  await expect(session.renew()).resolves.toEqual({ kind: 'busy' })
+  expect(fetch).toHaveBeenCalledTimes(3)
+  expect(fetch).toHaveBeenLastCalledWith(
+    '/api/auth/session/renew',
+    expect.objectContaining({
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: expect.objectContaining({ 'X-Requested-With': 'XMLHttpRequest' }),
+    }),
+  )
+  pending.resolve(success())
+  await operation
+  expect(state).toHaveBeenLastCalledWith(authenticated)
+  expect(state.mock.calls.filter(([s]) => s.status === 'checking')).toHaveLength(1)
+  await vi.advanceTimersByTimeAsync(120000)
+  expect(fetch).toHaveBeenCalledTimes(3)
+})
+
+it('does not warn about invalidated sessions or revive them', async () => {
+  vi.useFakeTimers()
+  fetch.mockResolvedValueOnce(success()).mockResolvedValueOnce(unauthorized())
+  await session.setRequired(true)
+  await vi.advanceTimersByTimeAsync(1800000)
+  expect(state).toHaveBeenLastCalledWith(absent)
+  expect(state.mock.calls.some(([s]) => 'warningUntil' in s)).toBe(false)
+  await expect(session.renew()).resolves.toEqual({ kind: 'busy' })
+  expect(fetch).toHaveBeenCalledTimes(2)
+})
+
+it('reschedules for activity elsewhere and excludes the absolute deadline', async () => {
+  vi.useFakeTimers()
+  fetch
+    .mockResolvedValueOnce(success())
+    .mockResolvedValueOnce(success(300000))
+    .mockResolvedValueOnce(success(120000, 120000))
+    .mockResolvedValueOnce(unauthorized())
+  await session.setRequired(true)
+  await vi.advanceTimersByTimeAsync(1680000)
+  expect(state).toHaveBeenLastCalledWith(authenticated)
+  await vi.advanceTimersByTimeAsync(180000)
+  expect(state).toHaveBeenLastCalledWith(authenticated)
+  await vi.advanceTimersByTimeAsync(120000)
+  expect(state).toHaveBeenLastCalledWith(absent)
+  expect(fetch.mock.calls.map(([, options]) => options?.method)).toEqual([
+    'GET',
+    'GET',
+    'GET',
+    'GET',
+  ])
+})
+
+it('closes a warning on rejected renewal or logout and cancels the expiry timer', async () => {
+  vi.useFakeTimers()
+  fetch
+    .mockResolvedValueOnce(success(60000))
+    .mockResolvedValueOnce(unauthorized())
+    .mockResolvedValueOnce(success(60000))
+    .mockResolvedValueOnce(noContent())
+  await session.setRequired(true)
+  await session.renew()
+  expect(state).toHaveBeenLastCalledWith(absent)
+  await session.retry()
+  await session.logout()
+  expect(state).toHaveBeenLastCalledWith(absent)
+  await vi.advanceTimersByTimeAsync(60000)
+  expect(fetch).toHaveBeenCalledTimes(4)
+})
+
+it('D-108 envía solo las dos contraseñas una vez y cierra la sesión tras 204', async () => {
+  fetch.mockResolvedValueOnce(success())
+  await session.setRequired(true)
+  const response = deferredResponse()
+  fetch.mockReturnValueOnce(response.promise)
+  const input = { currentPassword: 'current fixture', newPassword: 'next fixture' }
+  const first = session.updatePassword(input)
+  expect(await session.updatePassword(input)).toEqual({ kind: 'busy' })
+  expect(fetch).toHaveBeenLastCalledWith(
+    '/api/auth/password',
+    expect.objectContaining({
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: expect.objectContaining({ 'X-Requested-With': 'XMLHttpRequest' }),
+      body: JSON.stringify(input),
+    }),
+  )
+  response.resolve(noContent())
+  await first
+  expect(state).toHaveBeenLastCalledWith({ ...absent, passwordChanged: true })
+  expect(fetch).toHaveBeenCalledTimes(2)
+})
+
+it.each([true, false])(
+  'revalida un 401 del cambio sin repetirlo, sesión vigente %s',
+  async (valid) => {
+    fetch
+      .mockResolvedValueOnce(success())
+      .mockResolvedValueOnce(unauthorized())
+      .mockResolvedValueOnce(valid ? success() : unauthorized())
+    await session.setRequired(true)
+    await session.updatePassword({
+      currentPassword: 'current fixture',
+      newPassword: 'next fixture',
+    })
+    expect(state).toHaveBeenLastCalledWith(valid ? authenticated : absent)
+    expect(fetch.mock.calls.map(([path]) => path)).toEqual([
+      '/api/auth/session',
+      '/api/auth/password',
+      '/api/auth/session',
+    ])
+  },
+)

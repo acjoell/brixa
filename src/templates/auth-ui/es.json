@@ -50,5 +50,18 @@
   "sessionTitle": "Sesión",
   "retryAfter": "Espera {seconds} segundos antes de volver a intentarlo.",
   "activationChecking": "Comprobando tu enlace de activación…",
-  "activationValidationError": "No pudimos comprobar tu enlace de activación. Reintenta."
+  "activationValidationError": "No pudimos comprobar tu enlace de activación. Reintenta.",
+  "expiryTitle": "Tu sesión está por vencer",
+  "expiryDetail": "Tiempo restante antes de cerrar la sesión por inactividad",
+  "stay": "Mantener la sesión",
+  "home": "Inicio",
+  "preferences": "Preferencias",
+  "changePassword": "Cambiar contraseña",
+  "changeIntro": "Al cambiar tu contraseña se cerrarán todas tus sesiones en todos los dispositivos.",
+  "currentPassword": "Contraseña actual",
+  "passwordRejected": "La contraseña actual es incorrecta.",
+  "changedTitle": "Contraseña cambiada",
+  "changed": "Se cerraron todas tus sesiones. Inicia sesión con la nueva contraseña.",
+  "changeUnknown": "No pudimos confirmar el cambio. Comprueba tu sesión antes de reintentar.",
+  "cancel": "Cancelar"
 }

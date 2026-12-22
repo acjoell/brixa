@@ -111,23 +111,34 @@ export function createSessionService(database: AuthDatabase, env = process.env, 
     });
   }
 
+  function timing(session: SessionState, now: number) {
+    const absoluteExpiresAt = Math.min(session.createdAt.getTime() + config.lifetimeMs, 8.64e15);
+    const idleExpiresAt = Math.min(
+      session.idleExpiresAt.getTime(),
+      session.lastActivityAt.getTime() + config.idleMs,
+      absoluteExpiresAt,
+    );
+    return { userId: session.userId, now, idleExpiresAt, absoluteExpiresAt };
+  }
+
   async function validate(hash: string, intentionalActivity: boolean) {
     const session = (await readSession(database, hash))[0];
     const now = clock();
     if (!isSessionValid(config, session, now)) return null;
     if (intentionalActivity !== true || now - session.lastActivityAt.getTime() < 60_000)
-      return session.userId;
+      return timing(session, now);
 
     return withSessionWrite(database, session.userId, hash, async (tx) => {
       const current = (await readSession(tx, hash))[0];
       const at = clock();
       if (!isSessionValid(config, current, at)) return null;
       if (at - current.lastActivityAt.getTime() >= 60_000) {
+        const idleExpiresAt = expiry(config, at, current.createdAt.getTime());
         const updated = await tx
           .update(sessions)
           .set({
             lastActivityAt: new Date(at),
-            idleExpiresAt: expiry(config, at, current.createdAt.getTime()),
+            idleExpiresAt,
           })
           .where(
             and(
@@ -137,13 +148,19 @@ export function createSessionService(database: AuthDatabase, env = process.env, 
             ),
           )
           .returning({ userId: sessions.userId });
-        return updated[0]?.userId ?? null;
+        return updated.length
+          ? timing({ ...current, lastActivityAt: new Date(at), idleExpiresAt }, at)
+          : null;
       }
-      return current.userId;
+      return timing(current, at);
     });
   }
 
   async function validateSession(token: unknown, intentionalActivity = false) {
+    return (await sessionInfo(token, intentionalActivity))?.userId ?? null;
+  }
+
+  async function sessionInfo(token: unknown, intentionalActivity = false) {
     const hash = tokenDigest(token);
     if (!hash) return null;
     try {
@@ -197,5 +214,5 @@ export function createSessionService(database: AuthDatabase, env = process.env, 
     }
   }
 
-  return { createSession, validateSession, revokeSession, logout };
+  return { createSession, sessionInfo, validateSession, revokeSession, logout };
 }

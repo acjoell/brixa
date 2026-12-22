@@ -304,6 +304,28 @@ async function verifyBrowser(page, { origin, ca, csp, variant, admin, messages, 
   await at("/login", loginInput);
   await login(member.email, member.password);
   await at("/app", "main button");
+  await evaluate(`document.querySelector('main a[href="/app/password"]').click()`);
+  await at("/app/password", 'input[name="currentPassword"]');
+  const replacement = secret();
+  const change = (current, confirmation) =>
+    evaluate(`(() => {
+      const form = document.querySelector('main form');
+      form.elements.currentPassword.value = ${JSON.stringify(current)};
+      form.elements.newPassword.value = ${JSON.stringify(replacement)};
+      form.elements.confirmation.value = ${JSON.stringify(confirmation)};
+      form.requestSubmit();
+    })()`);
+  await change(member.password, "mismatch");
+  await text(messages.passwordMismatch);
+  await change("incorrect fixture", replacement);
+  await text(messages.passwordRejected);
+  assert.equal(await status("/api/auth/session"), 200);
+  await change(member.password, replacement);
+  await at("/login", loginInput);
+  await text(messages.changed);
+  assert.equal(await status("/api/auth/session"), 401);
+  await login(member.email, replacement);
+  await at("/app", "main button");
   const stale = (await cookies()).find(({ name }) => name.startsWith("__Host-"));
   assert(stale, "El nuevo usuario no recibió cookie.");
   assert.equal(await revokeOutsideBrowser(origin, ca, stale), 204);

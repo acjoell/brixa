@@ -415,6 +415,7 @@ export async function checkPermissionHttp(owner, db, writer, unavailable) {
           },
           body: JSON.stringify(body),
         });
+        const payload = await response.text();
         expect(response.status, method + " " + path).toBe(status);
         const correlation = response.headers.get("x-request-id");
         expect(correlation).toBeTruthy();
@@ -424,10 +425,9 @@ export async function checkPermissionHttp(owner, db, writer, unavailable) {
           .where(eq(auditLogSystem.requestId, correlation));
         expect(audit.map((row) => row.event)).toEqual(event ? [event] : []);
         if (event) expect(audit[0].actorId).toBe(expectedActor);
-        if (status === 204) expect(await response.text()).toBe("");
-        else if (status >= 400)
-          expect(await response.json()).toEqual({ error: response.statusText });
-        else return response.json();
+        if (status === 204) expect(payload).toBe("");
+        else if (status >= 400) expect(JSON.parse(payload)).toEqual({ error: response.statusText });
+        else return JSON.parse(payload);
       };
       const denied = "platform_admin_access_denied";
       const guest = await visitorProof();
@@ -436,6 +436,8 @@ export async function checkPermissionHttp(owner, db, writer, unavailable) {
       expect(await requestRole("GET", "/me/permissions", 200, guest)).toEqual([]);
       expect(await requestRole("GET", "/me/permissions", 200)).toContain("users.read");
       for (const query of [
+        "include=permissions",
+        "include=roles&include=roles",
         "limit=0",
         "limit=101",
         "after=x",
@@ -452,10 +454,21 @@ export async function checkPermissionHttp(owner, db, writer, unavailable) {
       expect(await requestRole("GET", "/users?q=%25", 200)).toEqual({ items: [], next: null });
       const page = await requestRole("GET", "/users?limit=1", 200);
 
+      expect(await requestRole("GET", "/users?include=roles&q=" + visitorId, 200)).toEqual({
+        items: [{ ...visitor, roles: [] }],
+        next: null,
+      });
+      expect(await requestRole("GET", "/users?include=roles&limit=1", 200)).toMatchObject({
+        items: [{ ...page.items[0], roles: expect.any(Array) }],
+        next: page.next,
+      });
       expect(page.items).toHaveLength(1);
       expect(page.next).toBe(page.items[0].id);
       const rest = await requestRole("GET", "/users?after=" + page.next, 200);
 
+      expect(
+        await requestRole("GET", "/users?include=roles&after=" + page.next, 200),
+      ).toMatchObject({ items: rest.items.map((row) => ({ ...row, roles: expect.any(Array) })) });
       expect(rest.items.length).toBeGreaterThan(0);
       expect(rest.items.every((row) => row.id > page.next)).toBe(true);
       expect(await requestRole("GET", "/users/" + root.userId, 200)).toEqual({
@@ -514,6 +527,12 @@ export async function checkPermissionHttp(owner, db, writer, unavailable) {
       await requestRole("PUT", grant, 204);
       await requestRole("DELETE", path, 409);
       expect(await requestRole("GET", "/me/permissions", 200, reader)).toEqual(["roles.read"]);
+      expect(
+        await requestRole("GET", "/users?include=roles&status=active&roleId=" + created.id, 200),
+      ).toEqual({
+        items: [{ ...visitor, roles: [{ id: created.id, name: name + "2", isPrincipal: false }] }],
+        next: null,
+      });
       expect(await requestRole("GET", "/users?roleId=" + created.id, 200)).toEqual({
         items: [visitor],
         next: null,
@@ -593,6 +612,20 @@ export async function checkPermissionHttp(owner, db, writer, unavailable) {
       expect(await requestRole("GET", delegation, 200)).toEqual(emptyScope);
       await roles.grantPermission(...principal, source.id, "users.read");
       const basicReader = headers(await sessions.createSession(blocked));
+      expect(await requestRole("GET", "/users?q=" + visitorId, 200, basicReader)).toEqual({
+        items: [visitor],
+        next: null,
+      });
+      await requestRole(
+        "GET",
+        "/users?include=roles",
+        403,
+        basicReader,
+        undefined,
+        denied,
+        true,
+        blocked,
+      );
       for (const resource of [
         "/users?roleId=" + source.id,
         "/users/" + visitorId + "?roleId=" + source.id,
@@ -603,6 +636,16 @@ export async function checkPermissionHttp(owner, db, writer, unavailable) {
       await roles.grantPermission(...principal, source.id, "roles.revoke-permission");
       await roles.assignRole(...principal, visitorId, source.id);
       const delegate = await visitorProof();
+      const projected = await requestRole(
+        "GET",
+        "/users?include=roles&q=" + visitorId + "&roleId=" + source.id,
+        200,
+        delegate,
+      );
+      expect(projected).toEqual({
+        items: [{ ...visitor, roles: await requestRole("GET", membership, 200, delegate) }],
+        next: null,
+      });
       const candidate = "/users/" + userId + "?roleId=" + created.id;
       expect(await requestRole("GET", candidate, 200, delegate)).toMatchObject({
         actions: expect.arrayContaining(["roles.assign"]),
@@ -692,6 +735,34 @@ export async function checkPermissionHttp(owner, db, writer, unavailable) {
         await requestRole("GET", resource, 403, deniedProof, undefined, denied, true, outsider);
       await roles.grantPermission(...principal, created.id, "roles.read");
       await roles.assignRole(...principal, outsider, created.id);
+      const onlyRoles = headers(await sessions.createSession(outsider));
+      await requestRole(
+        "GET",
+        "/users?include=roles",
+        403,
+        onlyRoles,
+        undefined,
+        denied,
+        true,
+        outsider,
+      );
+      await roles.assignRole(...principal, outsider, role.id);
+      const assignments = await requestRole("GET", "/users/" + outsider + "/roles", 200);
+      expect(assignments).toHaveLength(2);
+      expect(
+        await requestRole(
+          "GET",
+          "/users?include=roles&limit=1&q=" + outsider + "&roleId=" + created.id,
+          200,
+        ),
+      ).toEqual({
+        items: [
+          { id: outsider, email: outsider + "@example.test", status: "active", roles: assignments },
+        ],
+
+        next: null,
+      });
+      await roles.revokeRole(...principal, outsider, role.id);
       await requestRole(
         "GET",
         "/roles?include=permissions",
@@ -721,6 +792,66 @@ export async function checkPermissionHttp(owner, db, writer, unavailable) {
         origin,
         (status, auth, id) => send(status, auth, "/check", "GET", id),
       );
+
+      // VER-02. Pepito no es titular de Reader. Reutilizar la misma sesión
+      // tras cambios propios y del principal, también en la consulta contextual.
+      const pepito = randomUUID();
+      await owner.insert(users).values({
+        id: pepito,
+        canonicalIdentifier: "pepito-" + mode + "@example.test",
+        status: "active",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      const create = async (name) =>
+        (await roles.createRole(...principal, name + (mode === "cookie" ? "" : "-bearer"))).id;
+      const viewer = await create("Viewer");
+      const support = await create("Support");
+      const target = await create("Reader");
+      await roles.grantPermission(...principal, viewer, "roles.read");
+      for (const permission of [
+        "roles.grant-permission",
+        "roles.revoke-permission",
+        "permissions.read",
+      ])
+        await roles.grantPermission(...principal, support, permission);
+      await roles.createScope(...principal, support, target);
+      for (const permission of ["users.read", "permissions.read"])
+        await roles.grantScopePermission(...principal, support, target, permission);
+      await roles.grantPermission(...principal, target, "users.read");
+      await roles.assignRole(...principal, pepito, viewer);
+      await roles.assignRole(...principal, pepito, support);
+      const proof = headers(await sessions.createSession(pepito));
+      const detail = "/roles/" + target;
+      const change = detail + "/permissions/permissions.read";
+      for (const principalActs of [false, true]) {
+        const actorProof = principalActs ? admin : proof;
+        const actorId = principalActs ? root.userId : pepito;
+        for (const method of ["PUT", "DELETE"]) {
+          const add = method === "PUT";
+          await requestRole(
+            method,
+            change,
+            204,
+            actorProof,
+            undefined,
+            add ? "role_permission_added" : "role_permission_removed",
+            true,
+            actorId,
+          );
+          await requestRole(method, change, 204, actorProof);
+          const result = await requestRole("GET", detail + "?context=true", 200, proof);
+          expect(result.actions[add ? "revoke" : "grant"]).toContain("permissions.read");
+          await requestRole("GET", "/roles?include=permissions", 200, proof);
+        }
+      }
+      // Fuera de cobertura, el alta y la baja pueden cambiar la autoridad.
+      const uncovered = detail + "/permissions/roles.read";
+      await requestRole("PUT", uncovered, 204, admin, undefined, "role_permission_added");
+      await requestRole("GET", detail, 401, proof);
+      const freshProof = headers(await sessions.createSession(pepito));
+      await requestRole("DELETE", uncovered, 204, admin, undefined, "role_permission_removed");
+      await requestRole("GET", detail, 401, freshProof);
     } finally {
       vi.unstubAllEnvs();
       await new Promise((resolve) => server.close(() => resolve()));

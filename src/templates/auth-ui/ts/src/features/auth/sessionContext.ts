@@ -3,7 +3,7 @@ import type { createSessionActions, SessionState } from './session.js'
 
 type SessionContextValue = { state: SessionState } & Pick<
   ReturnType<typeof createSessionActions>,
-  'retry' | 'login' | 'logout'
+  'retry' | 'login' | 'logout' | 'updatePassword'
 >
 
 export const SessionContext = createContext<SessionContextValue | null>(null)

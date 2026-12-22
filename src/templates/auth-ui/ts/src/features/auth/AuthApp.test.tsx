@@ -13,7 +13,9 @@ import messages from './messages.json'
 function renderRoute(path: string, state: SessionState = { status: 'checking' }) {
   return renderToStaticMarkup(
     <MemoryRouter initialEntries={[path]}>
-      <SessionContext value={{ state, retry: vi.fn(), login: vi.fn(), logout: vi.fn() }}>
+      <SessionContext
+        value={{ state, retry: vi.fn(), login: vi.fn(), updatePassword: vi.fn(), logout: vi.fn() }}
+      >
         <AuthRoutes projectName="Generated project" initialThemePreference="dark" />
       </SessionContext>
     </MemoryRouter>,
@@ -22,15 +24,24 @@ function renderRoute(path: string, state: SessionState = { status: 'checking' })
 
 it.each([
   ['/login', messages.loginTitle, messages.loginIntro, true],
-  ['/app', messages.appTitle, messages.sessionChecking, false],
+  ['/app', messages.appTitle, messages.appWelcome, false],
   ['/activate', messages.activationTitle, messages.activationMissing, true],
   ['/missing', messages.notFoundTitle, messages.notFoundDetail, false],
 ])('renderiza la ruta %s sin APIs del navegador', (path, title, detail, compact) => {
-  const markup = renderRoute(path, path === '/login' ? { status: 'unauthenticated' } : undefined)
+  const markup = renderRoute(
+    path,
+    path === '/login'
+      ? { status: 'unauthenticated' }
+      : path === '/app'
+        ? { status: 'authenticated', identity: { userId: 'test-user' } }
+        : undefined,
+  )
 
-  expect(markup.includes('Generated project')).toBe(!compact)
+  expect(markup).toContain('Generated project')
+  expect(markup).toContain(messages.home)
+  expect(markup).toContain(messages.preferences)
   expect(markup.includes('<footer')).toBe(!compact)
-  expect(markup.includes('>GitHub</a>')).toBe(!compact)
+  expect(markup).not.toContain('>GitHub</a>')
   if (compact) expect(markup).toContain('alt="Brixa"')
   expect(markup).toContain('id="route-heading"')
   expect(markup).toContain('role="status"')
@@ -85,6 +96,9 @@ it.each([
   { status: 'authenticated', identity: { userId: 'test-user' } },
 ] satisfies SessionState[])('muestra /app según la sesión: $status', (state) => {
   const markup = renderRoute('/app', state)
+  expect(markup).not.toContain(messages.sessionChecking)
+  if (state.status === 'authenticated')
+    expect(markup).toMatch(/id="route-heading"[^>]*tabIndex="-1"[^>]*outline-none/i)
   expect(markup.includes(messages.appWelcome)).toBe(state.status === 'authenticated')
   expect(markup.includes(messages.logoutAction)).toBe(state.status === 'authenticated')
   expect(markup.includes(messages.sessionRetry)).toBe(state.status === 'error')
@@ -99,7 +113,7 @@ it.each([
 ] satisfies SessionState[])('muestra /login según la sesión: $status', (state) => {
   const markup = renderRoute('/login', state)
   expect(markup.includes('<form')).toBe(state.status === 'unauthenticated')
-  expect(markup.includes(messages.sessionChecking)).toBe(state.status === 'checking')
+  expect(markup).not.toContain(messages.sessionChecking)
   expect(markup.includes(messages.sessionRetry)).toBe(state.status === 'error')
   expect(markup.includes('id="route-heading"')).toBe(state.status !== 'authenticated')
 })
@@ -148,7 +162,7 @@ it('resuelve la raíz privada con un estado neutro o adapta el CTA público a la
     }
     expect(known).toMatch(new RegExp(`href="/app"[^>]*>${messages.workspaceAction}</a>`))
   } else {
-    expect(checking).toContain(messages.sessionChecking)
+    expect(checking).not.toContain(messages.sessionChecking)
     expect(checking).not.toContain(messages.appTitle)
     expect(known).not.toContain(messages.appWelcome)
     expect(renderRoute('/', { status: 'error', failure: { kind: 'communication' } })).toContain(
@@ -164,7 +178,15 @@ it('aplica el mismo guard a cualquier ruta hija declarativa', () => {
   ] satisfies SessionState[]) {
     const markup = renderToStaticMarkup(
       <MemoryRouter initialEntries={['/app/custom']}>
-        <SessionContext value={{ state, retry: vi.fn(), login: vi.fn(), logout: vi.fn() }}>
+        <SessionContext
+          value={{
+            state,
+            retry: vi.fn(),
+            login: vi.fn(),
+            updatePassword: vi.fn(),
+            logout: vi.fn(),
+          }}
+        >
           <Routes>
             <Route element={<ProtectedRoute />}>
               <Route path="/app/custom" element={<p>Custom route test</p>} />
@@ -240,4 +262,17 @@ it('no incluye los campos ni el secreto en el HTML previo a leer el fragmento', 
   expect(markup).not.toContain(canonicalToken)
   expect(markup).not.toContain('autoComplete="new-password"')
   expect(markup).not.toContain('type="submit"')
+})
+
+it('protege el cambio de contraseña y ofrece la acción solo en el espacio privado', () => {
+  const active = { status: 'authenticated', identity: { userId: 'test-user' } } as const
+  const password = renderRoute('/app/password', active)
+  expect(renderRoute('/app', active)).toContain('href="/app/password"')
+  expect(password).toContain('name="currentPassword"')
+  expect(password.match(/autoComplete="new-password"/g)).toHaveLength(2)
+  expect(password).not.toContain(messages.logoutAction)
+  expect(renderRoute('/app/password', { status: 'unauthenticated' })).not.toContain('<form')
+  expect(renderRoute('/login', { status: 'unauthenticated', passwordChanged: true })).toContain(
+    messages.changed,
+  )
 })

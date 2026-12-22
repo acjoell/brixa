@@ -20,6 +20,8 @@ export function AppFrame({
   projectName = "",
   initialThemePreference,
   navigation,
+  brand,
+  preferencesLabel,
   compact = false,
   children,
 }) {
@@ -30,42 +32,48 @@ export function AppFrame({
       <header className={compact ? undefined : "border-b border-line"}>
         <div
           className={
-            compact
+            compact && !brand
               ? "flex justify-end px-5 py-3 sm:px-8"
               : "mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-4 px-5 py-4 sm:px-8"
           }
         >
-          {!compact && (
-            <div className="flex min-w-0 items-center gap-3">
-              <BrandMark />
-              <div className="min-w-0">
-                <p className="m-0 text-sm font-semibold text-heading">Brixa</p>
-                <p className="m-0 text-xs text-muted [overflow-wrap:anywhere]">{projectName}</p>
+          {brand ??
+            (!compact && (
+              <div className="flex min-w-0 items-center gap-3">
+                <BrandMark />
+                <div className="min-w-0">
+                  <p className="m-0 text-sm font-semibold text-heading">Brixa</p>
+                  <p className="m-0 text-xs text-muted [overflow-wrap:anywhere]">{projectName}</p>
+                </div>
               </div>
-            </div>
-          )}
+            ))}
           <nav
-            role={compact ? "presentation" : undefined}
-            aria-label={compact ? undefined : t("nav.label")}
+            aria-label={t("nav.label")}
             className={
               compact
                 ? "flex flex-wrap items-center justify-end gap-3 text-sm text-muted"
                 : "flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-muted"
             }
           >
-            {!compact && (
-              <>
-                <a className="hover:text-heading" href={`${repository}#readme`}>
-                  {t("nav.docs")}
-                </a>
-                <a className="hover:text-heading" href={repository}>
-                  GitHub
-                </a>
-                {navigation}
-              </>
-            )}
-            <LanguageSelector />
-            <ThemeSelector t={t} initialPreference={initialThemePreference} />
+            {navigation ??
+              (!compact && (
+                <>
+                  <a className="hover:text-heading" href={`${repository}#readme`}>
+                    {t("nav.docs")}
+                  </a>
+                  <a className="hover:text-heading" href={repository}>
+                    GitHub
+                  </a>
+                </>
+              ))}
+            <div
+              role={preferencesLabel ? "group" : undefined}
+              aria-label={preferencesLabel}
+              className="flex flex-wrap items-center gap-2"
+            >
+              <LanguageSelector />
+              <ThemeSelector t={t} initialPreference={initialThemePreference} />
+            </div>
           </nav>
         </div>
       </header>

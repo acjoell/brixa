@@ -50,5 +50,18 @@
   "sessionTitle": "Session",
   "retryAfter": "Wait {seconds} seconds before trying again.",
   "activationChecking": "Checking your activation link…",
-  "activationValidationError": "We could not check your activation link. Try again."
+  "activationValidationError": "We could not check your activation link. Try again.",
+  "expiryTitle": "Your session is about to expire",
+  "expiryDetail": "Time remaining before you are signed out for inactivity",
+  "stay": "Stay signed in",
+  "home": "Home",
+  "preferences": "Preferences",
+  "changePassword": "Change password",
+  "changeIntro": "Changing your password signs you out on all devices.",
+  "currentPassword": "Current password",
+  "passwordRejected": "The current password is incorrect.",
+  "changedTitle": "Password changed",
+  "changed": "All sessions have ended. Sign in with your new password.",
+  "changeUnknown": "We could not confirm the change. Check your session before trying again.",
+  "cancel": "Cancel"
 }

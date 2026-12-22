@@ -544,6 +544,7 @@ describe("overlay criptográfico de Auth", () => {
         "/health",
         "/auth/login",
         "/auth/session",
+        "/auth/session/renew",
         "/auth/logout",
         "/auth/password",
         "/auth/register",
@@ -560,6 +561,15 @@ describe("overlay criptográfico de Auth", () => {
       ]);
       expect(validate.requestBody.content["application/json"].schema.required).toEqual(["token"]);
       expect(Boolean(validate.parameters)).toBe(authTransport === "cookie");
+      const renew = spec.paths["/auth/session/renew"].post;
+      expect(renew.security).toEqual(spec.paths["/auth/session"].get.security);
+      expect(renew.parameters).toEqual(spec.paths["/auth/logout"].post.parameters);
+      expect(renew.responses[200]).toEqual(spec.paths["/auth/session"].get.responses[200]);
+      expect(Object.keys(renew.responses[200].headers)).toEqual([
+        "X-Session-Now",
+        "X-Session-Idle-Expires-At",
+        "X-Session-Absolute-Expires-At",
+      ]);
       expect(spec.paths["/auth/session"].get.security).toEqual(
         authTransport === "bearer" ? [{ session: [] }] : undefined,
       );
@@ -2471,6 +2481,51 @@ describe("composición limpia de frontend (main, App, vite.config)", () => {
 });
 
 describe("overlay frontend Auth", () => {
+  it.each(["ts", "js"] as const)(
+    "monta Administración solo con RBAC fullstack en %s",
+    async (language) => {
+      const root = await mkTmp("admin-ui");
+      const ext = language + "x";
+      const outputDir = path.join(root, "full");
+      const options = { language, auth: true, rbac: true, database: "sqlite" } as const;
+      expect(
+        await generate({
+          ...options,
+          outputDir,
+          modality: "fullstack",
+          i18n: language === "ts",
+          authAppMode: language === "ts" ? "public" : "private",
+        }),
+      ).toEqual({ ok: true });
+      const read = (file: string) =>
+        fs.readFile(path.join(outputDir, "frontend/src", file), "utf8");
+      const routes = await read("features/auth/AuthApp." + ext);
+      expect(routes).toContain("access: <AdminEntry />");
+      expect(routes).toMatch(/<Route element=\{<ProtectedRoute \/>\}>[\s\S]*\{entry.panel\}/);
+      expect(routes).not.toContain("@@INSERT:");
+      const admin = await read("features/admin/AdminPanel." + ext);
+      expect(admin).toContain("me/permissions");
+      expect(admin).not.toContain("preview-actor");
+      expect(await read("features/admin/admin.test." + ext)).not.toContain("@@INSERT:");
+      expect(await read("features/admin/roles.test." + ext)).not.toContain("@@INSERT:");
+      expect(await read("features/admin/Roles." + ext)).toContain("roles?include=permissions");
+      expect(await read("features/admin/Authority." + ext)).toContain("delegationTargets");
+      expect(await read("features/admin/Permissions." + ext)).toContain("PermissionToggle");
+      expect(await read("features/admin/Overlays." + ext)).toContain('popover="auto"');
+      if (language === "ts") {
+        expect(await read("App.tsx")).not.toContain("AdminEntry");
+        expect(JSON.parse(await read("locales/es.json")).auth.admin.users).toBe("Usuarios");
+      }
+      const backend = path.join(root, "api");
+      expect(await generate({ ...options, outputDir: backend, modality: "backend" })).toEqual({
+        ok: true,
+      });
+      await expect(fs.access(path.join(backend, "src/features/admin"))).rejects.toMatchObject({
+        code: "ENOENT",
+      });
+    },
+  );
+
   it.each([
     { language: "ts", i18n: true, authAppMode: undefined },
     { language: "ts", i18n: false, authAppMode: "public" },
@@ -2505,6 +2560,10 @@ describe("overlay frontend Auth", () => {
       "initialThemePreference={document.documentElement.dataset.themePreference}",
     );
     const routes = await read(`src/features/auth/AuthApp.${ext}`);
+    expect(routes).not.toMatch(/AdminEntry|AdminPanel|me\/permissions/);
+    await expect(fs.access(path.join(frontend, "src/features/admin"))).rejects.toMatchObject({
+      code: "ENOENT",
+    });
     expect(routes).toContain("<BrowserRouter");
     expect(routes).toContain("<SessionProvider required={requiresSession(pathname)}>");
     expect(routes).toContain("<Route element={<ProtectedRoute />}>");
@@ -2562,6 +2621,9 @@ describe("overlay frontend Auth", () => {
       ).toEqual({ ok: true });
       const target = modality === "fullstack" ? path.join(outputDir, "frontend") : outputDir;
       const manifest = JSON.parse(await fs.readFile(path.join(target, "package.json"), "utf8"));
+      await expect(fs.access(path.join(target, "src/features/admin"))).rejects.toMatchObject({
+        code: "ENOENT",
+      });
       expect(manifest.dependencies).not.toHaveProperty("react-router");
       await expect(fs.access(path.join(target, "src/features/auth"))).rejects.toMatchObject({
         code: "ENOENT",
@@ -2822,6 +2884,9 @@ describe("documentación por variante", () => {
     expect(text.includes("npm run check:i18n")).toBe("i18n" in options);
     expect(text.includes("Swagger UI")).toBe("apiDocs" in options);
     expect(text.includes("AUTH_TRUSTED_PROXIES")).toBe("auth" in options);
+    expect(text.includes("/app/password")).toBe(
+      "auth" in options && options.modality === "fullstack",
+    );
     if (options.modality !== "frontend") {
       const backend = options.modality === "fullstack" ? path.join(dest, "backend") : dest;
       const envExample = await fs.readFile(path.join(backend, ".env.example"), "utf8");

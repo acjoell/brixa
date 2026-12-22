@@ -60,6 +60,10 @@ export async function checkDelegation(
       .orderBy(auditLogSystem.id);
   const snapshot = async () => ({
     events: await events(),
+    permissions: await owner
+      .select()
+      .from(rolePermissions)
+      .orderBy(rolePermissions.roleId, rolePermissions.permissionId),
     sessions: await owner.select().from(sessions).orderBy(sessions.sessionTokenHash),
     assignments: await owner.select().from(userRoles).orderBy(userRoles.userId, userRoles.roleId),
   });
@@ -87,12 +91,16 @@ export async function checkDelegation(
   await principal.grantScopePermission(...auth, a, target, read);
   await principal.grantScopePermission(...auth, b, target, view);
   await principal.grantPermission(...auth, b, "roles.assign");
+  // B cubre read solo sobre otro destino. No puede completar su ámbito sobre target.
+  await principal.createScope(...auth, b, outside);
+  await principal.grantScopePermission(...auth, b, outside, read);
   await principal.grantPermission(...auth, target, view);
   current = await login();
   expect(await hasPermission(owner, actor, read)).toBe(false);
   await deny(service.grantPermission(...current, target, view));
   expect(await service.grantPermission(...current, target, read)).toBe(true);
   expect(await validateSession(current[1])).toBeNull();
+  await principal.deleteScope(...auth, b, outside);
   current = await login();
   await deny(assign()); // Ambos orígenes permiten asignar, ninguno cubre el conjunto.
   await principal.assignRole(...auth, member, target);
@@ -103,6 +111,31 @@ export async function checkDelegation(
   const memberToken = await createSession(member);
   expect(await assign()).toBe(true);
   expect(await validateSession(memberToken)).toBeNull();
+  // A y B cubren view. Solo A cubre read. El titular siempre pierde la sesión.
+  const holder = await createSession(member);
+  await principal.renameRole(...auth, target, "Destino actualizado");
+  expect(await validateSession(holder)).toBe(member);
+  expect(await validateSession(current[1])).toBe(delegate);
+  expect(await principal.grantPermission(...auth, target, view)).toBe(false);
+  expect(await validateSession(holder)).toBe(member);
+  expect(await validateSession(current[1])).toBe(delegate);
+  expect(await principal.revokePermission(...auth, target, view)).toBe(true);
+  expect(await validateSession(holder)).toBeNull();
+  expect(await validateSession(current[1])).toBe(delegate);
+  const nextHolder = await createSession(member);
+  for (const stage of ["revoke", "audit"] as const) {
+    const prior = await snapshot();
+    await fail(stage);
+    await expect(service.grantPermission(...current, target, view)).rejects.toThrow(
+      "ADMINISTRATION_FAILED",
+    );
+    await fail("none");
+    expect(await snapshot()).toEqual(prior);
+  }
+  expect(await service.grantPermission(...current, target, view)).toBe(true);
+  expect(await validateSession(nextHolder)).toBeNull();
+  expect(await validateSession(current[1])).toBe(delegate);
+  expect(await validateSession(unrelated)).toBe(other);
   const before = await snapshot();
   expect(await assign()).toBe(false);
   expect(await service.grantPermission(...current, target, read)).toBe(false);
@@ -147,6 +180,10 @@ export async function checkDelegation(
   await deny(service.revokeRole(...current, delegate, target));
   await deny(service.revokePermission(...current, target, read));
   await deny(service.grantPermission(...current, target, read));
+  // Incluso con ambos ámbitos cubiertos prevalece ser titular del destino.
+  expect(await principal.revokePermission(...auth, target, view)).toBe(true);
+  expect(await validateSession(current[1])).toBeNull();
+  await principal.grantPermission(...auth, target, view);
   await principal.revokeRole(...auth, delegate, target);
   current = await login();
   expect(await service.revokePermission(...current, target, read)).toBe(true);
@@ -158,7 +195,13 @@ export async function checkDelegation(
   expect(await validateSession(current[1])).toBeNull();
   current = await login();
   await deny(service.grantPermission(...current, target, read));
+  // Un destino protegido queda fuera de la excepción incluso para view.
+  await principal.revokePermission(...auth, target, view);
+  expect(await validateSession(current[1])).toBeNull();
+  await principal.grantPermission(...auth, target, view);
+  current = await login();
   await principal.revokePermission(...auth, target, "activation.revoke");
+  expect(await validateSession(current[1])).toBeNull();
   current = await login();
   expect(await assign()).toBe(false);
   await principal.createScope(...auth, target, outside);
@@ -201,13 +244,13 @@ export async function checkDelegation(
   const link = { adminRoleId: a, targetRoleId: target, permissionId: view };
   const protection = { adminRoleId: target, targetRoleId: outside };
   const operation = { roleId: a, permissionId: "roles.assign" };
-  for (const change of ["operation", "coverage", "protection", "session"]) {
+  for (const change of ["operation", "coverage", "permission", "protection", "session"]) {
     const prior = (await events()).length;
     const { pending } = await owner.transaction(async (tx) => {
       await lockInstitution(tx);
-      const pending = expect(assign()).rejects.toThrow(
-        change === "session" ? "INVALID_SESSION" : "FORBIDDEN",
-      );
+      const pending = expect(
+        change === "permission" ? service.revokePermission(...current, target, view) : assign(),
+      ).rejects.toThrow(change === "session" ? "INVALID_SESSION" : "FORBIDDEN");
       await waitForLock();
       if (change === "operation")
         await tx
@@ -218,7 +261,7 @@ export async function checkDelegation(
               eq(rolePermissions.permissionId, operation.permissionId),
             ),
           );
-      if (change === "coverage")
+      if (change === "coverage" || change === "permission")
         await tx
           .delete(scopePermissions)
           .where(
@@ -236,7 +279,12 @@ export async function checkDelegation(
     expect(await events()).toHaveLength(prior + (change === "session" ? 0 : 1));
     expect(await owner.select().from(userRoles).where(eq(userRoles.roleId, target))).toEqual([]);
     if (change === "operation") await owner.insert(rolePermissions).values(operation);
-    if (change === "coverage") await owner.insert(scopePermissions).values(link);
+    if (change === "coverage" || change === "permission") {
+      expect(
+        await owner.select().from(rolePermissions).where(eq(rolePermissions.roleId, target)),
+      ).toEqual([{ roleId: target, permissionId: view }]);
+      await owner.insert(scopePermissions).values(link);
+    }
     if (change === "protection")
       await owner.delete(adminScopes).where(eq(adminScopes.adminRoleId, target));
   }

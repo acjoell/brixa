@@ -60,6 +60,13 @@ function verifyV4DistStrings(frontendDir, language) {
       "hidePassword",
       "hideNewPassword",
       "hideConfirmation",
+      "sessionChecking",
+      "expiryTitle",
+      "expiryDetail",
+      "stay",
+      "changePassword",
+      "passwordRejected",
+      "changeUnknown",
     ]) {
       keys.push(["auth", key]);
     }

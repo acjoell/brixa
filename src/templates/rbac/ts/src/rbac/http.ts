@@ -11,6 +11,7 @@ const nameBody = z.strictObject({ name: z.string() });
 const uuid = z.uuid().toLowerCase();
 const permission = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z0-9]+(?:-[a-z0-9]+)*$/);
 const directory = z.strictObject({
+  include: z.literal("roles").optional(),
   q: z
     .string()
     .trim()
