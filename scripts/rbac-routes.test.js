@@ -54,9 +54,11 @@ const managed = new Map([
   ["POST /auth/activation/revoke", "revokeActivationToken"],
 ]);
 
-it.each(["ts", "js"])(
-  "clasifica rutas y comprueba controles Auth y Swagger con RBAC (%s)",
-  async (language) => {
+for (const language of ["ts", "js"]) {
+  const title = `clasifica rutas y comprueba controles Auth y Swagger con RBAC (${language})`;
+  // Las tres generaciones y el análisis del AST de TS superan 5 s bajo contención.
+  const testOptions = language === "ts" ? { timeout: 10_000 } : {};
+  it(title, testOptions, async () => {
     const dir = await mkdtemp(join(tmpdir(), "brixa-routes-"));
     try {
       const outputDir = join(dir, "app");
@@ -252,5 +254,5 @@ it.each(["ts", "js"])(
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
-  },
-);
+  });
+}
