@@ -916,7 +916,7 @@ Se generaron y validaron cuatro muestras aisladas sin instalar dependencias: ful
 
 ### T-014b2 — Panel de administración
 
-**Estado:** EN CURSO. Contratos de lectura ① revisados y CI remota en verde según el responsable. Revisión focalizada de ② completada. Revisión de ③ completada. Aceptación manual de ④a confirmada por el responsable. El responsable aprobó la implementación, las validaciones funcional y visual y la acreditación integral local. T-014b2 y el hito v0.3.0 quedan pendientes de CI remota.
+**Estado:** EN CURSO. Contratos de lectura ① revisados y CI remota en verde según el responsable. Revisión focalizada de ② completada. Revisión de ③ completada. Aceptación manual de ④a confirmada por el responsable. El responsable aprobó la implementación, las validaciones funcional y visual y la acreditación integral local. El responsable acepta la acreditación remota con la excepción de macOS 24. Pendientes la CI de la corrección de Nginx (D-066) y el cierre del hito.
 **Aprobación:** Aprobado (alcance).
 **Dependencias:** T-014b1, T-014a-ui.
 
@@ -953,6 +953,8 @@ Se generaron y validaron cuatro muestras aisladas sin instalar dependencias: ful
 - Se mantiene el inventario exacto de D-053 y D-127. Fullstack TS con PostgreSQL, RBAC, cookies, aplicación privada, API Docs e i18n sigue experimental.
 
 **Evidencia local focalizada de ①:** 60 pruebas del inventario, catálogo y persistencia. Contratos `permission-http` (cookies y Bearer) y `rbac` en PostgreSQL 17.4 y SQLite persistente con JS y TS. Se comprobó la sincronización ante un permiso previamente inactivo, la revocación del principal, la visibilidad restringida, la paginación y las acciones contextuales sin consumir la cuota por acciones no disponibles. Sin acreditación integral adicional ni pruebas de vistas.
+
+**[CI #51081364905](https://github.com/acjoell/brixa/actions/runs/51081364905) sobre [5e6012a](https://github.com/acjoell/brixa/commit/5e6012a6482e2a366edf36912caf25958099666e).** Al consultar, 7 de 9 jobs aprobados (Ubuntu con Node 24 y 26, Windows con Node 24 y 26 en ambos grupos A y B, macOS con Node 26). [macOS con Node 24](https://github.com/acjoell/brixa/actions/runs/51081364905/job/157759179255) en cola, sin ejecutar por falta de runner según el responsable, quien aceptó expresamente la excepción. Full Scope con Docker y PostgreSQL omitido en el push. La ejecución figuraba en cola, sin conclusión global. Se conserva la acreditación local y el inventario de D-127.
 
 **Criterios de aceptación:** JavaScript y TypeScript; accesible (tablas, formularios y diálogos); usa el motor de T-014b1; ningún control depende solo de ocultar elementos en la interfaz.
 **Pruebas positivas:** crear un rol y asignarle permisos del catálogo; asignarlo a un usuario.
@@ -1048,9 +1050,17 @@ Todas están **PENDIENTES**, con dirección aprobada y diseño específico por c
 
 Las imágenes fijadas requieren evaluación antes de publicar. El [índice de Node](https://nodejs.org/dist/index.json) señala versiones de seguridad posteriores a 24.22.1, incluida 24.24.0. [PostgreSQL 17](https://www.postgresql.org/support/security/17/) incluye correcciones posteriores a 17.4 en 17.12. Los [avisos de Nginx](https://nginx.org/en/security_advisories.html) incluyen correcciones posteriores a 1.30.6. Verificar disponibilidad de la imagen sin privilegios y aplicabilidad según módulos y configuración. Sin Scout ni Trivy disponibles, la revisión de avisos no acredita las capas de las imágenes. Cualquier actualización requiere aprobación y verificación.
 
+**Corrección D-066 para v0.3.0.** La [configuración TLS](../../src/templates/docker/fullstack/frontend/nginx.tls.conf) activa SSL y TLS 1.3. Con `nginxinc/nginx-unprivileged:1.30.6-alpine-slim` era aplicable [CVE-2026-118899](https://www.cve.org/CVERecord?id=CVE-2026-118899), denegación de servicio sin autenticación. Los [avisos de Nginx](https://nginx.org/en/security_advisories.html) sitúan la corrección en 1.30.7 y la de CVE-2026-141128 (TLS 1.3 y keepalive) en 1.30.9.
+
+Se fija `quay.io/nginx/nginx-unprivileged:1.30.9-alpine-slim` en la etapa final del frontend Fullstack Docker. Docker Hub no ofrecía esa etiqueta en la consulta. Quay y Amazon ECR, [registros del proyecto](https://github.com/nginx/docker-nginx-unprivileged), devolvieron el mismo índice OCI `sha256:68069c02fe0c6c463c156022a2f082488504adef547c2423e94e01e1d92646fd`. La construcción requiere acceso a Quay. Se conserva Alpine Slim sin privilegios, UID 101.
+
+**Evidencia focalizada.** Seis pruebas de generación, comparación de Dockerfile y configuraciones en JS y TS con SQLite con y sin Auth, build del CLI y `verify:sync`. Validación `nginx -t` para HTTP y HTTPS. Auth UI A construyó y arrancó Compose con PostgreSQL, Express y Nginx 1.30.9 y comprobó HTTPS, proxy y Auth en Chromium. El cambio funcional se limita a la imagen compartida. Se conserva la acreditación anterior de los componentes sin cambios y el alcance de D-053 y D-127, sin extenderlo a las muestras de generación.
+
+Los avisos de servidor TLS y HTTP/2 de [Node](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases) revisados no corresponden al Express HTTP detrás de Nginx. PostgreSQL no publica puerto en Compose. Los avisos revisados de ejecución de código mediante PL/pgSQL requieren acceso SQL, que la aplicación no ofrece directamente. Estas limitaciones de exposición no sustituyen la actualización de seguridad de las imágenes.
+
 **Checklist mensual y previo a cada publicación:**
 1. **Avisos de seguridad y versiones base de imágenes Docker:**
-   - Comprobar nuevas versiones o parches de seguridad para `node` (actualmente `node:24.22.1-slim`), `nginx` (`nginxinc/nginx-unprivileged:1.30.6-alpine-slim`) y `postgres` (`postgres:17.4-alpine`).
+   - Comprobar nuevas versiones o parches de seguridad para `node` (actualmente `node:24.22.1-slim`), `nginx` (`quay.io/nginx/nginx-unprivileged:1.30.9-alpine-slim`) y `postgres` (`postgres:17.4-alpine`).
    - Evaluar vulnerabilidades conocidas en imágenes base (mediante `docker scout` o `trivy` cuando estén disponibles).
 2. **Revisión de versiones directas de plantillas:**
    - Revisar avisos de obsolescencia o cambios mayores en dependencias clave (`react`, `react-dom`, `vite`, `eslint`, `typescript`, `express`, `drizzle-orm`, `better-sqlite3`, `pg`, `i18next`, etc.).

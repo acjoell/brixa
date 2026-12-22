@@ -7,7 +7,7 @@ COPY . ./
 RUN npm run build
 
 # Production stage
-FROM nginxinc/nginx-unprivileged:1.30.6-alpine-slim AS runner
+FROM quay.io/nginx/nginx-unprivileged:1.30.9-alpine-slim AS runner
 COPY --chown=nginx:nginx nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder --chown=nginx:nginx /app/dist /usr/share/nginx/html
 EXPOSE 8080
