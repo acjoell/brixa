@@ -181,6 +181,8 @@ Exigir integridad referencial y unicidad de relaciones en BD además de validaci
 
 El catálogo de `src/rbac/catalog.ts` del backend define las consultas y mutaciones. El gobierno reservado comprende `roles.create`, `roles.rename`, `roles.delete`, `roles.manage-delegation` y `roles.manage-admin`. El principal necesita sus permisos materializados. Para delegar se exige una concesión completa por rol de origen (D-123). La API no admite permisos directos por usuario.
 
+**Panel de aplicación (T-014b2).** Solo Fullstack con RBAC compone `admin-ui` sobre `auth-ui`. El espacio de trabajo ofrece la entrada según los permisos efectivos. El módulo monta sus propias vistas bajo `/admin` y centraliza las rutas en `features/admin/navigation`. Reutiliza la sesión y el cliente HTTP de Auth. La API sigue siendo responsable de autorizar cada operación.
+
 **Lecturas de T-014b2 ①.** La consulta propia devuelve los identificadores efectivos del actor de Auth. No acepta una identidad alternativa. La API RBAC responde con `Cache-Control: no-store`.
 
 - `users.read` habilita el directorio y el detalle básicos (`id`, `email`, `status`), también para cuentas protegidas. El directorio admite `q` (fragmento literal de correo canonicalizado), `status`, `roleId`, `limit` (1–100, por defecto 25) y `after` (UUID exclusivo). Devuelve `items` por UUID ascendente y `next` (último UUID o null al terminar). Evitar registrar la búsqueda en proxies.

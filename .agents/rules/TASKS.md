@@ -455,7 +455,7 @@ Regla común: cada subtarea requiere antes un diseño breve y una decisión regi
 
 ### T-014 — Diseñar e implementar autenticación y autorización
 
-**Estado:** EN PROGRESO. T-014-0, T-014a, T-014a-ui y T-014b1 están completadas. La siguiente subtarea habilitada es T-014b2 (panel de administración). El estado de integración y los detalles se registran en `TASKS_POST_MVP.md`. Se conserva el alcance de D-064, modificado formalmente por D-086 y precisado por D-089.
+**Estado:** EN PROGRESO. T-014-0, T-014a, T-014a-ui y T-014b1 están completadas. T-014b2 (panel de administración) cuenta con aceptación funcional y visual y acreditación integral local. Sigue en curso hasta confirmar la CI remota. El estado de integración y los detalles se registran en `TASKS_POST_MVP.md`. Se conserva el alcance de D-064, modificado formalmente por D-086 y precisado por D-089.
 **Prioridad:** P2  
 **Fase:** 5
 **Dependencia:** T-019 (0.1.0 preservada por el tag `v0.1.0`, D-060). Ya no se exige que 0.1.0 esté publicada en npm para trabajar en `main`; sustituye a la condición anterior de D-059. Antes de escribir código se requiere el modelo de amenazas (SECURITY.md §12) y su desglose en autenticación, RBAC y multitenancy, cada uno con su decisión y sus pruebas negativas. Las capacidades dependen además de la composición de overlays (T-017a y T-017a-ui, completadas), la seguridad base (T-017b) y el arnés de verificación (T-018).
@@ -488,7 +488,9 @@ Verificado antes del bloqueo: `npm publish --dry-run` correcto (162 archivos, 90
 
 Preservación (2026-11-07): el tag anotado `v0.1.0` y el GitHub Release pre-release están creados (T-019, D-060). El plan original tras resolver el nombre era publicar desde un checkout limpio de `v0.1.0`. La primera versión para npm queda por decidir. Cuando se autorice, la publicación usará el checkout limpio del tag elegido y se verificará con `npx` desde un directorio limpio.
 
-**Hito GitHub v0.2.0 en preparación.** Se actualizan los manifiestos y se documentan los cambios en el changelog. Quedan pendientes el commit de preparación, el tag, la GitHub Release y la guarda de publicación. El nombre sigue siendo `brixa` sin scope. T-015 permanece bloqueada para npm.
+**Hito GitHub v0.3.0 en preparación.** Administración RBAC de aplicación. Pendientes CI remota y autorización para etiquetar y publicar. T-015 sigue bloqueada para npm.
+
+**Historial del hito GitHub v0.2.0 en preparación.** Se actualizan los manifiestos y se documentan los cambios en el changelog. Quedan pendientes el commit de preparación, el tag, la GitHub Release y la guarda de publicación. El nombre sigue siendo `brixa` sin scope. T-015 permanece bloqueada para npm.
 
 **Prueba del tarball 0.2.0 confirmada por el responsable.** Se instaló en un directorio limpio y permitió generar una aplicación Fullstack con JavaScript, SQLite y Auth, ejecutar `npm run setup`, arrancar ambos servicios y recuperar el administrador inicial. El responsable confirmó el inicio de sesión. La persistencia de sesión y el cierre de sesión no se reconfirmaron expresamente en esta prueba.
 

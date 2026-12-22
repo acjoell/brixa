@@ -197,7 +197,7 @@ Notas:
 
 **Riesgos y limitaciones:** el README del tag dice `npx brixa`; las notas del Release lo advierten. Si npm rechaza el nombre de forma definitiva se abre una decisión nueva: no hay plan B asumido. La protección de tags `v*` es un cambio de configuración del repositorio que no estaba incluido en la autorización: queda a decisión del propietario.
 
-**Seguimiento (P-016).** El próximo hito GitHub se prepara como `0.2.0` en `main`. La guarda de publicación y la primera versión para npm siguen pendientes. La preservación de `v0.1.0` se mantiene según D-060.
+**Seguimiento (P-016).** El próximo hito GitHub se prepara como `0.3.0` en `main`. La guarda de publicación y la primera versión para npm siguen pendientes. La preservación de `v0.1.0` se mantiene según D-060.
 
 ---
 
@@ -916,7 +916,7 @@ Se generaron y validaron cuatro muestras aisladas sin instalar dependencias: ful
 
 ### T-014b2 — Panel de administración
 
-**Estado:** EN CURSO. Contratos de lectura ① revisados y CI remota en verde según el responsable. Revisión focalizada de ② completada. Revisión de ③ completada. Aceptación manual de ④a confirmada por el responsable. Pendientes la revisión final y la CI remota.
+**Estado:** EN CURSO. Contratos de lectura ① revisados y CI remota en verde según el responsable. Revisión focalizada de ② completada. Revisión de ③ completada. Aceptación manual de ④a confirmada por el responsable. El responsable aprobó la implementación, las validaciones funcional y visual y la acreditación integral local. T-014b2 y el hito v0.3.0 quedan pendientes de CI remota.
 **Aprobación:** Aprobado (alcance).
 **Dependencias:** T-014b1, T-014a-ui.
 
@@ -950,7 +950,7 @@ Se generaron y validaron cuatro muestras aisladas sin instalar dependencias: ful
 
 - `VERIFY_SCOPE=full npm run verify:all` acreditó frontend TS y se interrumpió en frontend JS por un 503 del servicio de auditoría de npm. Se completaron con `verify:generated` las 36 variantes sin PASS, con auditoría en el umbral original. Los dos informes de generación reúnen 37 PASS distintos sin repetir aprobados (32 base y cinco RBAC). No fue una ejecución ininterrumpida.
 - `VERIFY_SCOPE=full npm run verify:security` completó 15/15 variantes y detectó 60/60 mutaciones en 621,17 segundos. `verify:auth` aprobó sus cuatro variantes. `verify:auth-ui` aprobó A y B tras corregir la expectativa obsoleta de la ayuda de activación en español y cubrir el aviso diferido y el cambio de contraseña. i18n V1–V4 superado en A.
-- Se mantiene el inventario exacto de D-053 y D-127. Fullstack TS con PostgreSQL, RBAC, cookies, aplicación privada, API Docs e i18n sigue experimental. Pendientes revisión y CI remota.
+- Se mantiene el inventario exacto de D-053 y D-127. Fullstack TS con PostgreSQL, RBAC, cookies, aplicación privada, API Docs e i18n sigue experimental.
 
 **Evidencia local focalizada de ①:** 60 pruebas del inventario, catálogo y persistencia. Contratos `permission-http` (cookies y Bearer) y `rbac` en PostgreSQL 17.4 y SQLite persistente con JS y TS. Se comprobó la sincronización ante un permiso previamente inactivo, la revocación del principal, la visibilidad restringida, la paginación y las acciones contextuales sin consumir la cuota por acciones no disponibles. Sin acreditación integral adicional ni pruebas de vistas.
 
@@ -1044,12 +1044,16 @@ Todas están **PENDIENTES**, con dirección aprobada y diseño específico por c
 
 **Objetivo:** Mantener la seguridad, estabilidad y actualidad de las dependencias directas de todas las plantillas y de las imágenes base Docker, detectando a tiempo avisos de vulnerabilidad, roturas de compatibilidad y deprecaciones.
 
+**Revisión previa a v0.3.0 (D-066).** Reutilizadas las auditorías npm de raíz y de las 37 variantes aprobadas en T-014b2. Se contrastaron 42 paquetes directos distintos del CLI y las plantillas con el registro npm. Hay versiones posteriores de Vite, React Router y ESLint, y cambios mayores de TypeScript, Helmet e i18next, entre otros. Las dos dependencias transitivas obsoletas de `@esbuild-kit` observadas al instalar el backend se integraron en tsx. Sin cambios de versiones ni de stack.
+
+Las imágenes fijadas requieren evaluación antes de publicar. El [índice de Node](https://nodejs.org/dist/index.json) señala versiones de seguridad posteriores a 24.22.1, incluida 24.24.0. [PostgreSQL 17](https://www.postgresql.org/support/security/17/) incluye correcciones posteriores a 17.4 en 17.12. Los [avisos de Nginx](https://nginx.org/en/security_advisories.html) incluyen correcciones posteriores a 1.30.6. Verificar disponibilidad de la imagen sin privilegios y aplicabilidad según módulos y configuración. Sin Scout ni Trivy disponibles, la revisión de avisos no acredita las capas de las imágenes. Cualquier actualización requiere aprobación y verificación.
+
 **Checklist mensual y previo a cada publicación:**
 1. **Avisos de seguridad y versiones base de imágenes Docker:**
    - Comprobar nuevas versiones o parches de seguridad para `node` (actualmente `node:24.22.1-slim`), `nginx` (`nginxinc/nginx-unprivileged:1.30.6-alpine-slim`) y `postgres` (`postgres:17.4-alpine`).
    - Evaluar vulnerabilidades conocidas en imágenes base (mediante `docker scout` o `trivy` cuando estén disponibles).
 2. **Revisión de versiones directas de plantillas:**
-   - Revisar avisos de obsolescencia o cambios mayores en dependencias clave (`react`, `react-dom`, `vite`, `eslint`, `typescript`, `express`, `drizzle-orm`, `@libsql/client`, `pg`, `i18next`, etc.).
+   - Revisar avisos de obsolescencia o cambios mayores en dependencias clave (`react`, `react-dom`, `vite`, `eslint`, `typescript`, `express`, `drizzle-orm`, `better-sqlite3`, `pg`, `i18next`, etc.).
    - Contrastar con las versiones resueltas por npm y evaluar si procede actualizar las versiones exactas fijadas en las plantillas.
 3. **Auditoría de seguridad (`npm audit`):**
    - Ejecutar `npm audit --audit-level=moderate` en cada plantilla y en el CLI. Verificar que no aparezcan vulnerabilidades nuevas sin mitigar.
@@ -1096,7 +1100,7 @@ Para decisión del responsable (con valor por defecto cuando se propone uno):
 2. **Administrador de plataforma entre organizaciones.** Resuelta por D-084 y D-085: administración de plataforma estrictamente separada de la organizacional, sin acceso global automático a datos de organizaciones ni bypass genérico de RLS; aprovisionamiento local seguro sin panel global en v1.
 3. **Propiedades desconocidas en validación** (descartar o rechazar). Tras INV-02.
 4. **Router, estilos y pruebas del frontend.** Resuelta en arquitectura de Router por D-090 (P-010): React Router declarativo condicionado a fullstack con Auth, 4 estados explícitos de sesión, rutas protegidas solo para navegación/UX y accesibilidad obligatoria; diseño y stack base confirmados en D-112, modalidades de entrada confirmadas en D-113. Las herramientas de pruebas (P-017), los pines y las rutas UI están confirmados en D-090 y D-113.
-5. **Guarda de publicación desde un tag** (P-016). El manifiesto de `main` se prepara como `0.2.0` para el próximo hito GitHub.
+5. **Guarda de publicación desde un tag** (P-016). El manifiesto de `main` se prepara como `0.3.0` para el próximo hito GitHub.
 6. **T-013e.** Asignación resuelta en D-052. La implementación de N1–N7 queda pendiente en T-013e.
 7. **Relación con la decisión de validar `DATABASE_URL` sin que el servidor lo importe.** Tras INV-02.
 8. **Orden entre composición y seguridad base.** Este archivo ordena T-017a antes de T-017b; la propuesta v3 propone endurecer antes. ¿Se adelantan solo las partes que no tocan archivos compartidos (`redact` en los overlays de base de datos, `nginx.conf`)?

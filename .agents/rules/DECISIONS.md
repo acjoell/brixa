@@ -315,13 +315,13 @@ Hecho confirmado: Zod 4.6.7 incorporado con validación pura de configuración (
 
 **Estado:** Pendiente.
 
-Los Compose generados usan `postgres:17.4-alpine`; el arnés usa `postgres:17-alpine`, así que no prueba exactamente lo que se entrega. `@types/node` es `^24.19.2` en la plantilla frontend TypeScript y 26.x en el CLI y el backend TypeScript. Decidir la alineación y si los tipos deben seguir el mínimo real de `engines`.
+Los Compose generados y el arnés de generación usan `postgres:17.4-alpine`. `@types/node` es `24.19.2` en la plantilla frontend TypeScript y 26.x en el CLI y el backend TypeScript. Decidir la alineación y si los tipos deben seguir el mínimo real de `engines`.
 
 ### P-016 — Versión de `package.json` en `main` y guarda de publicación
 
-**Estado:** Parcialmente resuelta para el hito v0.2.0.
+**Estado:** Parcialmente resuelta para el hito v0.3.0.
 
-Se prepara `brixa@0.2.0` en `main` para GitHub Releases. El tag y la Release quedan pendientes. La guarda contra publicaciones desde commits sin tag y la primera versión a publicar en npm siguen sin decidirse.
+Tras el tag v0.2.0 se prepara `brixa@0.3.0` en `main` para administración RBAC de aplicación. El banner y `--version` leen el manifiesto del CLI. El tag y la Release requieren CI remota satisfactoria y autorización expresa. La guarda contra publicaciones desde commits sin tag y la primera versión a publicar en npm siguen sin decidirse.
 
 Planteamiento original tras el tag (D-060): decidir qué versión declara `main` y si se añade una guarda de publicación. Se propuso `0.2.0-dev.0` como ejemplo de preparación. La publicación en npm sigue reservada al checkout limpio del tag aprobado.
 

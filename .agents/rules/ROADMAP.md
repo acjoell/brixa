@@ -150,7 +150,9 @@ Estas capacidades no deben tratarse como simples fragmentos de código. Cada una
 
 **Vistas Auth.** T-014a-ui está completada. Reutiliza la base modernizada y añade al CLI de fullstack con Auth la elección entre aplicación privada (predeterminada) y landing pública con aplicación protegida (D-113). Cada despliegue público valida su topología TLS y su URL de activación.
 
-**T-014b1 completada.** El responsable aceptó los incrementos ①–⑦ del motor RBAC, la API administrativa y la auditoría (D-121 a D-127). Véanse la matriz y la evidencia en [TASKS_POST_MVP.md](TASKS_POST_MVP.md#t-014b1--motor-rbac-api-administrativa-y-auditoría-mínima). El siguiente hito habilitado es T-014b2, panel de administración React.
+**T-014b1 completada.** El responsable aceptó los incrementos ①–⑦ del motor RBAC, la API administrativa y la auditoría (D-121 a D-127). Véanse la matriz y la evidencia en [TASKS_POST_MVP.md](TASKS_POST_MVP.md#t-014b1--motor-rbac-api-administrativa-y-auditoría-mínima).
+
+**v0.3.0 — Administración RBAC de aplicación.** El panel React de T-014b2 cuenta con aceptación del responsable y acreditación integral local. El cierre del panel y del hito queda pendiente de CI remota. T-014c (multitenancy en PostgreSQL) y T-014d (integración con RBAC) corresponden a un hito posterior.
 
 **Evolución de Auth después de T-014a:** D-111 establece la dirección de las extensiones [T-024 a T-028](TASKS_POST_MVP.md#extensiones-futuras-de-auth-d-111). El alcance y estado de cada tarea se mantienen en ese registro.
 

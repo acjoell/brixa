@@ -73,7 +73,11 @@ Sleep 900ms
 Enter
 Sleep 1500ms
 
-# 9. Directorio de destino
+# 9. RBAC: No
+Enter
+Sleep 1200ms
+
+# 10. Directorio de destino
 Type "my-app"
 Sleep 800ms
 Enter

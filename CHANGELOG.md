@@ -1,5 +1,19 @@
 # Changelog de Brixa
 
+## v0.3.0 — Administración RBAC de aplicación (en preparación)
+
+### Aplicaciones generadas
+
+- **RBAC opcional con Auth y persistencia.** El CLI permite añadir roles, permisos definidos en código, asignaciones y delegación por ámbito. La API administrativa incorpora 19 operaciones, consultas paginadas de cuentas y proyecciones conjuntas para el directorio y la matriz. Swagger con RBAC requiere `swagger.read`.
+- **Panel en Fullstack.** Desde el espacio de trabajo puedes gestionar cuentas, activaciones y roles según tu autoridad, comparar permisos y configurar la administración de otros roles. El catálogo es consultivo. El panel admite JavaScript y TypeScript, temas e internacionalización opcional.
+- **Auth.** El espacio de trabajo permite cambiar la contraseña y cerrar sesión. El aviso de inactividad comprueba la vigencia sin renovar y ofrece una renovación explícita dentro del límite absoluto.
+
+### Seguridad y compatibilidad
+
+- El servidor comprueba la autoridad por petición y la revalida dentro de la transacción. Los cambios de permisos revocan las sesiones de los titulares del rol. Un delegado que no sea titular conserva la sesión ante un cambio operativo en un rol ordinario sin protección si todos sus ámbitos sobre el destino ya cubrían ese permiso.
+- Se corrigieron el cierre de conexiones en pruebas HTTP, los tiempos de espera de dos pruebas SQLite y el tratamiento de rutas temporales con alias en Windows.
+- El CLI admite `--version`. La acreditación local incluye [cinco variantes RBAC](.agents/rules/TASKS_POST_MVP.md#t-014b1--motor-rbac-api-administrativa-y-auditoría-mínima). Las composiciones RBAC con i18n siguen siendo experimentales. Multitenancy y su integración con RBAC quedan para un hito posterior.
+
 ## v0.2.0
 
 ### Aplicaciones generadas

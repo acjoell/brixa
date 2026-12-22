@@ -47,6 +47,7 @@ git clone https://github.com/acjoell/brixa.git
 cd brixa
 npm ci
 npm run build
+node dist/cli.js --version
 node dist/cli.js
 ```
 
@@ -83,9 +84,9 @@ Elige JavaScript o TypeScript y añade las capacidades compatibles con la modali
 | **Interfaz y calidad.** React, Tailwind CSS v4 y temas Sistema, Claro y Oscuro. Las plantillas incluyen herramientas de desarrollo y el backend incorpora pruebas con Vitest. | **Docker y HTTPS local.** Dockerfiles y Compose para Backend y Fullstack. En Fullstack, Nginx sirve el frontend y el backend queda en la red interna.               |
 | **Internacionalización.** Inglés y español como opción en Frontend y Fullstack, con selector accesible, preferencia persistente y `check:i18n`.                               | **OpenAPI.** Opción para Backend y Fullstack. Swagger UI está desactivada por defecto. Con Auth exige al administrador inicial o, con RBAC, el permiso `swagger.read`.        |
 
-Con Auth, Fullstack permite elegir **aplicación privada** o **landing pública con aplicación protegida**. Ambas incluyen inicio de sesión, activación y un área autenticada. El alta sigue siendo por invitación del administrador.
+Con Auth, Fullstack permite elegir **aplicación privada** o **landing pública con aplicación protegida**. Ambas incluyen inicio de sesión, activación y un espacio de trabajo donde cambiar la contraseña o cerrar sesión. El cambio de contraseña cierra todas las sesiones de la cuenta. El alta sigue siendo por invitación del administrador.
 
-**RBAC opcional.** Tras activar Auth con PostgreSQL o SQLite puedes elegir control de acceso por roles. Backend admite cookies o Bearer y Fullstack utiliza cookies. El asistente deja RBAC desactivado por defecto. Si lo seleccionas, el backend incluye la API administrativa de 16 operaciones y la guía de autenticación explica cómo sincronizar permisos mediante `npm run db:migrate`.
+**RBAC opcional.** Tras activar Auth con PostgreSQL o SQLite puedes elegir control de acceso por roles. Backend admite cookies o Bearer y Fullstack utiliza cookies. El asistente deja RBAC desactivado por defecto. Si lo seleccionas, el backend incluye la API administrativa de 19 operaciones y la guía de autenticación explica cómo sincronizar permisos mediante `npm run db:migrate`. En Fullstack, el área autenticada ofrece Administración según los permisos efectivos. Desde allí se gestionan cuentas, roles, permisos individuales y ámbitos de administración. La matriz permite comparar roles y el catálogo es de solo lectura.
 
 ## De cero a un entorno funcional
 
@@ -118,6 +119,10 @@ Las capturas muestran el frontend de una composición Fullstack con Auth, landin
 |                                       **Inicio de sesión**                                       |                                        **Activación de cuenta**                                         |
 | ![Formulario de inicio de sesión en español con tema oscuro](docs/assets/screenshots/login.webp) | ![Formulario de activación de cuenta en inglés con tema claro](docs/assets/screenshots/activation.webp) |
 
+**Administración con RBAC.** El recorrido muestra el directorio de usuarios, la comparación de roles, la configuración de Soporte y el catálogo. Se grabó con datos de ejemplo en una combinación experimental con TypeScript, SQLite e i18n.
+
+![Panel de administración de Brixa en español con usuarios, roles, matriz y catálogo de permisos](docs/assets/admin.gif)
+
 ## Stack tecnológico
 
 - **Interfaz** · React · Vite · Tailwind CSS
@@ -127,9 +132,10 @@ Las capturas muestran el frontend de una composición Fullstack con Auth, landin
 
 ## Seguridad y arquitectura
 
-- **Sesiones y credenciales.** Auth emite sesiones opacas y revocables. El servidor almacena un resumen del token y comprueba la vigencia y la autorización en cada petición autenticada. Las contraseñas se procesan con Argon2id.
+- **Sesiones y credenciales.** Auth emite sesiones opacas y revocables. El servidor almacena un resumen del token y comprueba la vigencia y la autorización en cada petición autenticada. Antes de que la sesión venza por inactividad, puedes renovarla sin superar el límite absoluto. Las contraseñas se procesan con Argon2id.
 - **Transporte.** Fullstack usa cookies y el frontend mantiene las credenciales fuera del almacenamiento de JavaScript. El backend independiente ofrece cookies o Bearer. Los recorridos con cookies incluyen protección CSRF.
 - **Operaciones sensibles.** Auth incorpora auditoría y controles de abuso específicos en operaciones como inicio de sesión y activación.
+- **Autorización.** El servidor comprueba cada operación. Puedes delegar la administración de un rol sin conceder sus permisos al administrador delegado. El gobierno de los roles administrativos queda reservado al principal.
 - **Persistencia.** PostgreSQL separa aprovisionamiento, migraciones (`table_owner`) y ejecución (`app_exec`). SQLite usa controles propios de una base en archivo, incluidos disparadores que protegen la auditoría frente a cambios y borrados. Su modelo de permisos es el del archivo.
 - **Operación.** El backend valida su configuración al arrancar. En un despliegue público, el operador configura HTTPS, origen y proxies confiables y gestiona los secretos según la guía generada.
 
@@ -148,14 +154,15 @@ La [CI general](.github/workflows/ci.yml) ejecuta pruebas del generador, formato
 - **A** · TypeScript, PostgreSQL, aplicación privada, Docker, HTTPS local con Nginx, API Docs e i18n.
 - **B** · JavaScript, SQLite y landing pública con aplicación protegida. Docker, API Docs e i18n quedan desactivados. El arnés aporta un proxy HTTPS local.
 
-**RBAC acreditado.** Las [cinco configuraciones exactas](.agents/rules/TASKS_POST_MVP.md#t-014b1--motor-rbac-api-administrativa-y-auditoría-mínima) incluyen Auth y API Docs, sin i18n ni multitenancy. Las dos Fullstack usan aplicación privada. La evidencia es local y la CI remota de estos cambios sigue pendiente.
+**RBAC acreditado.** Las [cinco configuraciones exactas](.agents/rules/TASKS_POST_MVP.md#t-014b1--motor-rbac-api-administrativa-y-auditoría-mínima) incluyen Auth y API Docs, sin i18n ni multitenancy. Las dos Fullstack usan aplicación privada. La acreditación integral local está completa. La CI de v0.3.0 sigue pendiente.
 
 El CLI identifica como **experimentales** las combinaciones que carecen de acreditación. Auth de backend tiene sus propios recorridos. Consulta las [variantes verificadas](src/verified-variants.ts) y el [alcance de la acreditación](.agents/rules/DECISIONS.md#d-053--combinaciones-no-verificadas-marcadas-como-experimentales).
 
 ## Roadmap
 
-- **Implementado** · Generador interactivo, Frontend, Backend y Fullstack, persistencia y migraciones, Docker y preparación asistida, Auth de backend, vistas de Auth y API de roles, permisos y delegación.
-- **Planificado** · Panel de roles y permisos, y multitenancy en PostgreSQL.
+- **Implementado** · Generador interactivo, Frontend, Backend y Fullstack, persistencia y migraciones, Docker y preparación asistida, Auth de backend, vistas de Auth, API y panel de administración de usuarios, roles, permisos y delegación.
+- **En curso** · Preparación de v0.3.0, el hito de administración RBAC de aplicación.
+- **Planificado** · Multitenancy en PostgreSQL y su integración con RBAC en un hito posterior.
 
 Consulta el [roadmap](.agents/rules/ROADMAP.md) y el [seguimiento posterior al MVP](.agents/rules/TASKS_POST_MVP.md).
 

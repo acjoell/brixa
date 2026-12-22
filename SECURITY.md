@@ -14,6 +14,6 @@ Incluye, si es posible:
 
 ## Alcance
 
-Esta política cubre el CLI, las plantillas y el código que genera. Brixa 0.1.0 no incluye autenticación, RBAC ni multitenancy.
+Esta política cubre el CLI, las plantillas y el código que genera. Incluye la autenticación opcional y el control de acceso de aplicación por roles, tanto en la API como en el panel administrativo.
 
 La guía interna de diseño de seguridad está en `.agents/rules/SECURITY.md`.
