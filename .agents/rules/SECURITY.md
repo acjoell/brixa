@@ -95,7 +95,7 @@ Si se selecciona autenticación, la implementación debe incluir un flujo funcio
 
 ## 4. Autorización y RBAC
 
-**[APROB] T-014b1 · Implementación aceptada con el alcance de D-127.** Aplicar D-121 a D-127 de [DECISIONS.md](DECISIONS.md) solo en aplicación. Auth sin RBAC conserva D-085, D-109 y D-116. La ampliación local de recuperación y correo de D-121 fuera de RBAC requiere aprobación.
+**[APROB] T-014b1 y T-014b2 · Motor y panel aceptados con el alcance de D-127.** Aplicar D-121 a D-127 de [DECISIONS.md](DECISIONS.md) solo en aplicación. Auth sin RBAC conserva D-085, D-109 y D-116. La ampliación local de recuperación y correo de D-121 fuera de RBAC requiere aprobación.
 
 ### Evaluación y delegación
 
@@ -744,7 +744,7 @@ export async function getOrganizationInvoices(ctx: ActorContext, db: Database) {
 | **Bootstrap seguro por CLI** | **Obligatoria si hay Auth** | Proyectos con Auth | Comando local idempotente sin endpoints web (D-085). |
 | **Auditoría organizacional (`audit_log_org`)** | **Condicional** | Solo proyectos con Multitenancy | Aislamiento RLS en eventos de tenant (D-105). |
 | **PostgreSQL RLS** | **Condicional** | Solo proyectos con Multitenancy | SQLite excluido (D-094, D-096). La separación de privilegios de auditoría PostgreSQL también se exige con Auth sin multitenancy (D-105). |
-| **RBAC dinámico con catálogo en código** | **Opcional** | Implementado sobre Auth en SQLite y PostgreSQL, T-014b1 | Cinco variantes acreditadas sin multitenancy (D-053, D-127). |
+| **RBAC dinámico con catálogo en código** | **Opcional** | Motor sobre Auth en SQLite y PostgreSQL (T-014b1) y panel en Fullstack (T-014b2) | Cinco variantes acreditadas sin multitenancy (D-053, D-127). |
 | **Registro público de usuarios** | **Opcional** | Solo Auth sin multitenancy | Administrado por defecto; público posterior y condicionado (D-086). |
 | **Federación OAuth / OIDC / SSO** | **Futura (fuera de v1)** | Evolución posterior | Desacoplada a nivel de arquitectura; sin código en v1 (D-100). |
 | **Invitaciones organizacionales voluntarias** | **Futura (fuera de v1)** | Evolución posterior | Aprovisionamiento administrado en v1 (D-107). |

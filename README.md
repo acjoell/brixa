@@ -154,7 +154,7 @@ La [CI general](.github/workflows/ci.yml) ejecuta pruebas del generador, formato
 - **A** · TypeScript, PostgreSQL, aplicación privada, Docker, HTTPS local con Nginx, API Docs e i18n.
 - **B** · JavaScript, SQLite y landing pública con aplicación protegida. Docker, API Docs e i18n quedan desactivados. El arnés aporta un proxy HTTPS local.
 
-**RBAC acreditado.** Las [cinco configuraciones exactas](.agents/rules/TASKS_POST_MVP.md#t-014b1--motor-rbac-api-administrativa-y-auditoría-mínima) incluyen Auth y API Docs, sin i18n ni multitenancy. Las dos Fullstack usan aplicación privada. La acreditación integral local está completa. La CI de v0.3.0 sigue pendiente.
+**RBAC acreditado.** Las [cinco configuraciones exactas](.agents/rules/TASKS_POST_MVP.md#t-014b1--motor-rbac-api-administrativa-y-auditoría-mínima) incluyen Auth y API Docs, sin i18n ni multitenancy. Las dos Fullstack usan aplicación privada. El panel cuenta con aceptación funcional y visual y acreditación integral local. Consulta el [alcance y las excepciones de la CI](.agents/rules/TASKS_POST_MVP.md#t-014b2--panel-de-administración).
 
 El CLI identifica como **experimentales** las combinaciones que carecen de acreditación. Auth de backend tiene sus propios recorridos. Consulta las [variantes verificadas](src/verified-variants.ts) y el [alcance de la acreditación](.agents/rules/DECISIONS.md#d-053--combinaciones-no-verificadas-marcadas-como-experimentales).
 

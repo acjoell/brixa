@@ -321,7 +321,7 @@ Los Compose generados y el arnés de generación usan `postgres:17.4-alpine`. `@
 
 **Estado:** Parcialmente resuelta para el hito v0.3.0.
 
-Tras el tag v0.2.0 se prepara `brixa@0.3.0` en `main` para administración RBAC de aplicación. El banner y `--version` leen el manifiesto del CLI. El tag y la Release requieren CI remota satisfactoria y autorización expresa. La guarda contra publicaciones desde commits sin tag y la primera versión a publicar en npm siguen sin decidirse.
+Tras el tag v0.2.0 se prepara `brixa@0.3.0` en `main` para administración RBAC de aplicación. El banner y `--version` leen el manifiesto del CLI. Antes de crear el tag anotado sobre el commit de cierre, confirmar la CI remota o registrar una excepción expresa del responsable. Corregir cualquier regresión confirmada antes de etiquetar. La guarda contra publicaciones desde commits sin tag y la primera versión a publicar en npm siguen sin decidirse.
 
 Planteamiento original tras el tag (D-060): decidir qué versión declara `main` y si se añade una guarda de publicación. Se propuso `0.2.0-dev.0` como ejemplo de preparación. La publicación en npm sigue reservada al checkout limpio del tag aprobado.
 
@@ -2321,7 +2321,7 @@ Con RBAC, las operaciones administrativas de Auth y toda la superficie Swagger d
 
 **Decisión:** RBAC es opcional y exige Auth. Admite backend con cookies o Bearer y fullstack solo con cookies (D-089), JavaScript y TypeScript, PostgreSQL o SQLite local persistente con `better-sqlite3` (D-120). Excluir frontend aislado. Sin selección no se generarán tablas, rutas, permisos ni dependencias RBAC.
 
-Reutilizar CLI, overlays, fragmentos deterministas, puntos de inserción, derivación TS/TSX a JS/JSX (D-098), Drizzle ORM y migraciones, composición de configuración y OpenAPI y scripts locales aplicables. Sin dependencias nuevas, cambio de driver, motor de plugins ni infraestructura anticipada del panel React, multitenancy, RLS o roles organizacionales (T-014b2, T-014c y T-014d).
+Reutilizar CLI, overlays, fragmentos deterministas, puntos de inserción, derivación TS/TSX a JS/JSX (D-098), Drizzle ORM y migraciones, composición de configuración y OpenAPI y scripts locales aplicables. Sin dependencias nuevas, cambio de driver, motor de plugins ni infraestructura anticipada de multitenancy, RLS o roles organizacionales (T-014c y T-014d). El panel React de [T-014b2](TASKS_POST_MVP.md#t-014b2--panel-de-administración) se compone solo en Fullstack con RBAC y conserva el inventario de variantes acreditadas.
 
 **Motivo:** Preservar Auth y acreditar únicamente combinaciones exactas (D-053). La matriz exacta y la procedencia de los resultados se registran en [T-014b1](TASKS_POST_MVP.md#t-014b1--motor-rbac-api-administrativa-y-auditoría-mínima), con §6.3 como referencia. Cada variante sin evidencia seguirá experimental. Las matrices históricas no se suman ni acreditan RBAC.
 

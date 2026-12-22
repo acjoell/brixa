@@ -152,7 +152,7 @@ Estas capacidades no deben tratarse como simples fragmentos de código. Cada una
 
 **T-014b1 completada.** El responsable aceptó los incrementos ①–⑦ del motor RBAC, la API administrativa y la auditoría (D-121 a D-127). Véanse la matriz y la evidencia en [TASKS_POST_MVP.md](TASKS_POST_MVP.md#t-014b1--motor-rbac-api-administrativa-y-auditoría-mínima).
 
-**v0.3.0 — Administración RBAC de aplicación.** El panel React de T-014b2 cuenta con aceptación del responsable y acreditación integral local. El cierre del panel y del hito queda pendiente de CI remota. T-014c (multitenancy en PostgreSQL) y T-014d (integración con RBAC) corresponden a un hito posterior.
+**v0.3.0 — Administración RBAC de aplicación.** [T-014b2](TASKS_POST_MVP.md#t-014b2--panel-de-administración) completada y aceptada. La publicación queda pendiente de confirmar la CI de la corrección D-066 o de una excepción expresa. T-014c (multitenancy en PostgreSQL) está habilitada, sin iniciar. Tanto T-014c como T-014d (integración con RBAC) corresponden a un hito posterior.
 
 **Evolución de Auth después de T-014a:** D-111 establece la dirección de las extensiones [T-024 a T-028](TASKS_POST_MVP.md#extensiones-futuras-de-auth-d-111). El alcance y estado de cada tarea se mantienen en ese registro.
 

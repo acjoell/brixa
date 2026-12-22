@@ -1,6 +1,6 @@
 # Changelog de Brixa
 
-## v0.3.0 — Administración RBAC de aplicación (en preparación)
+## v0.3.0 — Administración RBAC de aplicación (pendiente de publicación)
 
 ### Aplicaciones generadas
 
@@ -11,6 +11,7 @@
 ### Seguridad y compatibilidad
 
 - El servidor comprueba la autoridad por petición y la revalida dentro de la transacción. Los cambios de permisos revocan las sesiones de los titulares del rol. Un delegado que no sea titular conserva la sesión ante un cambio operativo en un rol ordinario sin protección si todos sus ámbitos sobre el destino ya cubrían ese permiso.
+- **Fullstack con Docker.** La imagen de Nginx sin privilegios pasa de 1.30.6 a 1.30.9 para corregir vulnerabilidades de TLS 1.3, entre ellas CVE-2026-118899. La construcción del frontend requiere acceso a Quay.
 - Se corrigieron el cierre de conexiones en pruebas HTTP, los tiempos de espera de dos pruebas SQLite y el tratamiento de rutas temporales con alias en Windows.
 - El CLI admite `--version`. La acreditación local incluye [cinco variantes RBAC](.agents/rules/TASKS_POST_MVP.md#t-014b1--motor-rbac-api-administrativa-y-auditoría-mínima). Las composiciones RBAC con i18n siguen siendo experimentales. Multitenancy y su integración con RBAC quedan para un hito posterior.
 

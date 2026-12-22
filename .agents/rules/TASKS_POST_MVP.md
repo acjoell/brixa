@@ -68,13 +68,13 @@ Una tarea aprobada en alcance conserva detalles propuestos o pendientes de evide
 | T-029 | COMPLETADA | T-017a-ui y T-023 (completadas); D-112 |
 | T-014a-ui | COMPLETADA (2026-12-05) | T-014a, T-017a-ui y T-029 |
 | T-014b1 | COMPLETADA (①–⑦ aceptados) | T-014a, T-014-0 (diseño completado), T-018, T-023 (composición backend disponible vía D-069; D-105 y D-106 consolidadas) |
-| T-014b2 | EN CURSO | T-014b1, T-014a-ui |
-| T-014c | BLOQUEADA | T-014a, T-014-0 (diseño completado), T-018; decisiones de arquitectura RLS consolidadas en D-094 a D-097 y D-104 (comprobación de sintaxis Drizzle Kit pendiente en implementación) |
+| T-014b2 | COMPLETADA | T-014b1, T-014a-ui |
+| T-014c | HABILITADA (sin iniciar) | T-014a, T-014-0 (diseño completado), T-018; decisiones de arquitectura RLS consolidadas en D-094 a D-097 y D-104 (comprobación de sintaxis Drizzle Kit pendiente en implementación) |
 | T-014d | BLOQUEADA | T-014b1, T-014c |
 
 **Orden de ejecución propuesto (actualizado):**
 
-T-019 ✔ → T-020 y T-021 (en paralelo, sin tocar código) → decisiones P-008, P-012 y P-013 (aprobada en D-098 tras INV-08) → T-017a ✔ → T-017a-ui ✔ → T-017b ✔ → T-018 y T-023 (derivador JS/TS y verify:sync en verde antes de implementar plantillas de Auth/RBAC) → T-014-0 (diseño de identidad, organización y modelo de amenazas sin código) → T-014a ✔ → T-029 ✔ → T-014a-ui ✔ → T-014b1 ✔ → T-014b2 → T-014c → T-014d.
+T-019 ✔ → T-020 y T-021 (en paralelo, sin tocar código) → decisiones P-008, P-012 y P-013 (aprobada en D-098 tras INV-08) → T-017a ✔ → T-017a-ui ✔ → T-017b ✔ → T-018 y T-023 (derivador JS/TS y verify:sync en verde antes de implementar plantillas de Auth/RBAC) → T-014-0 (diseño de identidad, organización y modelo de amenazas sin código) → T-014a ✔ → T-029 ✔ → T-014a-ui ✔ → T-014b1 ✔ → T-014b2 ✔ → T-014c → T-014d.
 
 - T-014c y T-014b1 no dependen entre sí. El orden lineal es de conveniencia, no una restricción técnica.
 - T-017a y T-017a-ui ya están completadas; la incorporación de T-023 no altera ni reabre la composición de overlays existente, sino que se integra con el mecanismo existente.
@@ -916,7 +916,7 @@ Se generaron y validaron cuatro muestras aisladas sin instalar dependencias: ful
 
 ### T-014b2 — Panel de administración
 
-**Estado:** EN CURSO. Contratos de lectura ① revisados y CI remota en verde según el responsable. Revisión focalizada de ② completada. Revisión de ③ completada. Aceptación manual de ④a confirmada por el responsable. El responsable aprobó la implementación, las validaciones funcional y visual y la acreditación integral local. El responsable acepta la acreditación remota con la excepción de macOS 24. Pendientes la CI de la corrección de Nginx (D-066) y el cierre del hito.
+**Estado:** COMPLETADA. Contratos de lectura ① revisados y CI remota en verde según el responsable. Revisión focalizada de ② completada. Revisión de ③ completada. Aceptación manual de ④a confirmada por el responsable. El responsable aprobó la implementación, las validaciones funcional y visual y la acreditación integral local. También aceptó la excepción de macOS con Node 24 y la corrección de Nginx de D-066 en [cac8205](https://github.com/acjoell/brixa/commit/cac8205). Al cierre documental quedaba por confirmar la [CI #51149405583](https://github.com/acjoell/brixa/actions/runs/51149405583). La excepción anterior solo se aplica a la ejecución #51081364905.
 **Aprobación:** Aprobado (alcance).
 **Dependencias:** T-014b1, T-014a-ui.
 
@@ -967,7 +967,7 @@ Se generaron y validaron cuatro muestras aisladas sin instalar dependencias: ful
 
 ### T-014c — Multitenancy con PostgreSQL RLS
 
-**Estado:** BLOQUEADA (por T-014a, T-014-0, T-018 y comprobación de soporte de sintaxis RLS en Drizzle Kit; arquitectura cerrada en D-094 a D-097)
+**Estado:** HABILITADA, sin iniciar. Dependencias cumplidas. La comprobación de sintaxis RLS en Drizzle Kit forma parte de la implementación futura.
 **Aprobación:** Aprobado (alcance y arquitectura en D-064 y D-094 a D-097). **No depende de RBAC.**
 **Dependencias:** T-014a, T-014-0, T-018. Decisiones consolidadas en D-080 a D-097. La composición de backend requerida ya está disponible (D-069).
 
@@ -1009,7 +1009,7 @@ Se generaron y validaron cuatro muestras aisladas sin instalar dependencias: ful
 
 ### T-014d — Integración de RBAC con multitenancy
 
-**Estado:** BLOQUEADA (por T-014b1 y T-014c)
+**Estado:** BLOQUEADA (por T-014c)
 **Aprobación:** Propuesto. Tarea nueva que evita que multitenancy dependa de RBAC.
 **Dependencias:** T-014b1, T-014c.
 
