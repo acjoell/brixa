@@ -176,6 +176,7 @@ export function createAuthHttpApp(
     res.json({ userId: info.userId });
   }
 
+  // @@INSERT:providerMount@@
   app.post("/login", json, async (req, res) => {
     const { email, password } = parseInput(credentials, req.body);
     const token = await services.login(email, password, requestId(res), clientIp(req));

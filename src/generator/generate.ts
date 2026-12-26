@@ -572,6 +572,7 @@ export async function appendComposeApiDocsEnv(composePath: string): Promise<void
 }
 
 const COMPOSE_AUTH_MARKER = "# @@INSERT:auth-env@@";
+const GOOGLE_ENV = "GOOGLE_CLIENT_ID=\nGOOGLE_CLIENT_SECRET=\n";
 const AUTH_ENV_EXAMPLE =
   "# Argon2id por proceso (0 en cola desactiva la espera)\nARGON2_MAX_CONCURRENT=2\nARGON2_MAX_QUEUE=8\n" +
   "SESSION_IDLE_TIMEOUT_MINUTES=30\nSESSION_MAX_LIFETIME_HOURS=12\n" +
@@ -622,13 +623,18 @@ async function composeDockerEnv(outputDir: string, options: UserOptions): Promis
         '      AUTH_ADMIN_DENIAL_WINDOW_MINUTES: "${AUTH_ADMIN_DENIAL_WINDOW_MINUTES-15}"\n' +
         '      LOGIN_ABUSE_HMAC_KEY: "${LOGIN_ABUSE_HMAC_KEY-}"\n' +
         '      AUTH_TRUSTED_PROXIES: "${AUTH_TRUSTED_PROXIES-}"\n' +
+        (options.google
+          ? '      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID-}"\n      GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET-}"\n'
+          : "") +
         '      AUTH_PUBLIC_ORIGIN: "${AUTH_PUBLIC_ORIGIN-}"',
     );
     await fs.writeFile(composePath, updated, "utf8");
     if (options.modality === "fullstack")
       await appendEnvBlock(
         envPath,
-        AUTH_ENV_EXAMPLE + "AUTH_PUBLIC_ORIGIN=https://localhost:8443\n",
+        AUTH_ENV_EXAMPLE +
+          (options.google ? GOOGLE_ENV : "") +
+          "AUTH_PUBLIC_ORIGIN=https://localhost:8443\n",
         "auth",
       );
   }
@@ -1103,6 +1109,78 @@ async function documentAuthRoutes(backendDir: string, options: UserOptions, rbac
       },
     },
   });
+  if (options.google) {
+    const errors = { ...rejected, 429: { description: "Presupuesto agotado", ...retry } };
+    Object.assign(spec.paths, {
+      "/auth/google/status": {
+        get: {
+          summary: "Consultar disponibilidad y vínculo",
+          responses: { ...rejected, 200: { description: "Estado del método" } },
+        },
+      },
+      "/auth/google/start": {
+        post: {
+          ...csrf,
+          summary: "Iniciar acceso o vinculación",
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  oneOf: [
+                    {
+                      type: "object",
+                      required: ["purpose"],
+                      properties: { purpose: { type: "string", enum: ["login"] } },
+                      additionalProperties: false,
+                    },
+                    {
+                      type: "object",
+                      required: ["purpose", "password"],
+                      properties: {
+                        purpose: { type: "string", enum: ["link"] },
+                        password: credential,
+                      },
+                      additionalProperties: false,
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          responses: { ...errors, 200: jsonResponse("url") },
+        },
+      },
+      "/auth/google/callback": {
+        get: {
+          summary: "Retorno de Google de solo lectura",
+          responses: { 200: { description: "Página de retorno" } },
+        },
+      },
+      "/auth/google/finish": {
+        post: {
+          ...csrf,
+          summary: "Consumir el intento OIDC",
+          requestBody: requestBody({ query: { type: "string", maxLength: 6144 } }),
+          responses: {
+            ...errors,
+            200: { description: "Vínculo confirmado" },
+            204: noContent,
+            409: { description: "Cancelación" },
+          },
+        },
+      },
+      "/auth/google/remove": {
+        post: {
+          ...secured,
+          ...csrf,
+          summary: "Retirar el vínculo",
+          requestBody: requestBody({ password: credential }),
+          responses: { ...errors, 204: noContent },
+        },
+      },
+    });
+  }
   if (rbac) {
     const id = { type: "string", format: "uuid" };
     const name = { type: "string", minLength: 1 };
@@ -1324,7 +1402,10 @@ async function applyAuthOverlay(
   const additions = JSON.parse(
     await fs.readFile(path.join(overlay, "package.json"), "utf8"),
   ) as PackageJsonOverlay;
-  const merged = mergePackageJson(base, additions, "auth");
+  const local = mergePackageJson(base, additions, "auth");
+  const merged = options.google
+    ? mergePackageJson(local, { dependencies: { "openid-client": "6.9.1" } }, "google")
+    : local;
   const persistence = path.join(templatesDir(), `auth-${database}`);
   if (database === "postgres") {
     await fs.copyFile(
@@ -1347,11 +1428,15 @@ async function applyAuthOverlay(
     "utf8",
   );
   if (options.apiDocs) await documentAuthRoutes(backendDir, options, rbac);
-  const origin =
-    options.modality === "fullstack" ? "http://localhost:5173" : "http://localhost:3000";
+  const origin = options.google
+    ? "https://localhost:5173"
+    : options.modality === "fullstack"
+      ? "http://localhost:5173"
+      : "http://localhost:3000";
   await appendEnvBlock(
     path.join(backendDir, ".env.example"),
     AUTH_ENV_EXAMPLE +
+      (options.google ? GOOGLE_ENV : "") +
       (composeRoot === backendDir
         ? "AUTH_PUBLIC_ORIGIN=https://app.example.test\n"
         : `NODE_ENV=development\nAUTH_PUBLIC_ORIGIN=${origin}\n`),
@@ -1519,6 +1604,25 @@ export async function generate(input: UserOptions): Promise<GenerateResult> {
           options.auth,
         );
         await composeDockerEnv(outputDir, options);
+        if (options.google) {
+          const nginx = path.join(frontendDest, "nginx.tls.conf");
+          const conf = await fs.readFile(nginx, "utf8");
+          await fs.writeFile(
+            nginx,
+            conf.replace(
+              / {4}location \/api\/ \{[\s\S]+?\n {4}\}/,
+              (route) =>
+                route
+                  .replace(
+                    "location /api/ {",
+                    "location = /api/auth/google/callback {\n        access_log off;\n        error_log /dev/null crit;",
+                  )
+                  .replace("backend:3000/;", "backend:3000/auth/google/callback;") +
+                "\n\n" +
+                route,
+            ),
+          );
+        }
       }
 
       if (options.i18n) {
@@ -1725,8 +1829,31 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
           'external_identity_removed: { category: "identity", severity: "high" },',
           'external_identity_denied: { category: "security", severity: "warning", denial: true },',
         );
+      if (file === "auth/http-runtime") {
+        add("docsImport", 'import { googleRoutes } from "./google-http.js";');
+        add("providerOption", "enableGoogle = false,");
+        add(
+          "accounts",
+          "google: enableGoogle ? googleRoutes(database,transport,sessions,abuse,cookieName,env) : undefined,",
+        );
+      }
+      if (file === "auth/http") {
+        if (language === "ts")
+          add(
+            "accounts",
+            'google?: ReturnType<typeof import("./google-http.js").googleRoutes> | undefined;',
+          );
+        add("providerMount", "services.google?.(app, json, noBody);");
+      }
+      if (file === "auth/login-abuse")
+        add(
+          "providerBudget",
+          "consumeGoogleIp: (ip" +
+            (language === "ts" ? ": string" : "") +
+            ') => consume(digest("ip", "google:" + canonicalIp(ip)), ipLimit * 2),',
+        );
       if (file === "db/check-auth-privileges") {
-        const names = ["external_identities"];
+        const names = ["external_identities", "oidc_attempts"];
         const tables = names.map((name) => "'public." + name + "'::regclass").join(",");
         add(
           "readPrivileges",
@@ -1908,7 +2035,7 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
       const source = path.join(templatesDir(), "google-" + database);
       await copyDir(path.join(source, language), backend, path.basename(backend));
       await copyDir(path.join(templatesDir(), "google", language), backend, path.basename(backend));
-      for (const name of ["external_identity"]) {
+      for (const name of ["external_identity", "oidc_attempts"]) {
         const idx = journal.entries.length;
         const prefix = String(idx).padStart(4, "0");
         const tag = prefix + "_" + name;
@@ -2096,6 +2223,7 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
       "accounts?: Parameters<typeof mountRoleRoutes>[1];",
       "rbac?: Parameters<typeof mountRoleRoutes>[0];",
     ];
+  await compose("auth/login-abuse", {});
   await compose("auth/http", http);
   await compose("auth/bootstrap", {
     imports: ['import { beginBootstrap, createPrincipal } from "../rbac/authority.js";'],
@@ -2295,7 +2423,7 @@ async function composeBackendInsertionPoints(
               "const db = authDatabase(client);",
             ]
           : ['const { db } = await import("./db/client.js");', "const writer = db;"]),
-        `await initializeAuthHttp(${JSON.stringify(options.authTransport ?? DEFAULT_AUTH_TRANSPORT)}, ${JSON.stringify(name)}, db, writer);`,
+        `await initializeAuthHttp(${JSON.stringify(options.authTransport ?? DEFAULT_AUTH_TRANSPORT)}, ${JSON.stringify(name)}, db, writer${options.google ? ", process.env, undefined, true" : ""});`,
       ]);
     }
     if (rbac && basename === "index")

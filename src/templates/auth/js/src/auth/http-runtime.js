@@ -134,6 +134,7 @@ export async function initializeAuthHttp(
   writer,
   env = process.env,
   denials = createAdminDenialBudget(env),
+  // @@INSERT:providerOption@@
 ) {
   const transport = createAuthHttpTransport(mode, cookieName, env);
   const passwordPolicy = parsePasswordPolicy(env);

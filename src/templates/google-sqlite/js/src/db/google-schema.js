@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { sqliteTable, text, integer, uniqueIndex, check } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, uniqueIndex, index, check } from "drizzle-orm/sqlite-core";
 import { users } from "./schema.js";
 
 const instant = (name) => integer(name, { mode: "timestamp_ms" });
@@ -20,6 +20,31 @@ export const externalIdentities = sqliteTable(
     check(
       "external_subject_format",
       sql`typeof(subject) = 'text' AND length(subject) BETWEEN 1 AND 255 AND subject NOT GLOB '*[^!-~]*' AND instr(subject, char(0)) = 0`,
+    ),
+  ],
+);
+
+export const attempts = sqliteTable(
+  "oidc_attempts",
+  {
+    stateHash: text("state_hash").primaryKey().notNull(),
+    browserHash: text("browser_hash").notNull(),
+    nonce: text("nonce").notNull(),
+    purpose: text("purpose", { enum: ["login", "link"] }).notNull(),
+    userId: text("user_id").references(() => users.id),
+    sessionHash: text("session_hash"),
+    expiresAt: instant("expires_at").notNull(),
+  },
+  (table) => [
+    index("oidc_expiry").on(table.expiresAt),
+    uniqueIndex("oidc_browser").on(table.browserHash),
+    check(
+      "oidc_purpose",
+      sql`(purpose = 'login' AND user_id IS NULL AND session_hash IS NULL) OR (purpose = 'link' AND user_id IS NOT NULL AND session_hash IS NOT NULL)`,
+    ),
+    check(
+      "oidc_hashes",
+      sql`length(state_hash) = 64 AND length(browser_hash) = 64 AND (session_hash IS NULL OR length(session_hash) = 64)`,
     ),
   ],
 );

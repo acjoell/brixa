@@ -2433,6 +2433,12 @@ Reutilizar CLI, overlays, fragmentos deterministas, puntos de inserción, deriva
 
 ---
 
+### D-137 — Google OpenID Connect opcional (T-025)
+
+**Aprobada.** Extensión de D-100 y D-136 bajo D-131/D-132. Solo Fullstack con cookies, mismo origen HTTPS y contraseña local disponible, con o sin RBAC y portada pública. Sin alta implícita. Una confirmación del CLI, desactivada por defecto. Backend independiente y Bearer quedan fuera.
+
+Cliente confidencial openid-client 6.9.1. Metadatos fijos de Google, JWKS remoto y verificación explícita de firma. Authorization Code con scope openid, S256, state y nonce. Retorno GET mínimo, finalización POST y sesión propia tras acreditar la identidad. No conservar tokens externos. Acreditación real con Google pendiente.
+
 ## 5. Cuestiones pendientes
 
 - P-002: confirmación definitiva de versiones de dependencias de proyectos generados. El baseline de Node.js `^24.0.0 || >=26.0.0` queda verificado en la CI con Node 24 y 26 (D-055). Ver además P-008 y D-066.

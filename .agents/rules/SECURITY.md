@@ -758,8 +758,15 @@ export async function getOrganizationInvoices(ctx: ActorContext, db: Database) {
 | **PostgreSQL RLS** | **Condicional** | Solo proyectos con Multitenancy | SQLite excluido (D-094, D-096). La separación de privilegios de auditoría PostgreSQL también se exige con Auth sin multitenancy (D-105). |
 | **RBAC dinámico con catálogo en código** | **Opcional** | Motor sobre Auth en SQLite y PostgreSQL (T-014b1) y panel en Fullstack (T-014b2) | Cinco variantes acreditadas sin multitenancy (D-053, D-127). |
 | **Registro público de usuarios** | **Opcional** | Solo Auth sin multitenancy | Administrado por defecto; público posterior y condicionado (D-086). |
-| **Federación OAuth / OIDC / SSO** | **Futura (fuera de v1)** | Evolución posterior | Desacoplada a nivel de arquitectura; sin código en v1 (D-100). |
+| **Federación OAuth / OIDC / SSO** | **Opcional tras v1** | Google (D-137) | Solo Fullstack HTTPS con cookies y vínculo previo (D-136). |
 | **Invitaciones organizacionales voluntarias** | **Futura (fuera de v1)** | Evolución posterior | Aprovisionamiento administrado en v1 (D-107). |
 | **Panel empresarial SIEM de auditoría** | **Futura (fuera de v1)** | Evolución posterior | Infraestructura de registros lista en v1; dashboard fuera (D-097). |
 | **Soporte de aplicaciones móviles (Capacitor)** | **Futura (Backlog)** | Evaluación técnica | Fuera del alcance actual de Brixa. |
 
+
+### Google OIDC (D-137)
+
+- Inicio y finalización por POST JSON con protección CSRF, Origin canónico y presupuesto por IP. La gestión del vínculo consume también el presupuesto de contraseña del titular. Separar intención de acceso y vinculación. Rechazar login con sesión vigente.
+- URI exacta de AUTH_PUBLIC_ORIGIN + /api/auth/google/callback. El GET no muta datos. CSP con nonce, no-store y no-referrer, retirada inmediata de la consulta y POST desde la ruta limpia. Excluir la consulta de logs en todos los proxies y agentes. Nunca usar Host ni el origen SEO.
+- Intento de cinco minutos en oidc_attempts. Resúmenes de state y del verificador PKCE en cookie temporal Secure, HttpOnly, SameSite=Lax con prefijo __Host-. Para vincular, fijar también cuenta y resumen de sesión. Consumo atómico antes de la red, limpieza de hasta 32 expirados por inicio. Fallo de canje obliga a reiniciar.
+- Verificar firma RS256, issuer exacto, audiencia única, azp si aparece, vigencia, nonce y subject. Rechazar parámetros duplicados o ambiguos. Revalidar bajo bloqueo antes del cambio o la emisión de sesión. No usar claims de correo, roles ni tokens externos como autoridad. Secretos solo en servidor.

@@ -209,6 +209,7 @@ export function createLoginAbuseService(database, env = process.env) {
   }
 
   return {
+    // @@INSERT:providerBudget@@
     consumeIp: (ip) => consume(digest("ip", canonicalIp(ip)), ipLimit),
     // Preserve the confirmation namespace of deployed projects.
     consumeActivationIp: (ip) =>
