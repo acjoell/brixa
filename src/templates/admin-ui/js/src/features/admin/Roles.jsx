@@ -167,7 +167,12 @@ export function RoleTable({ roles, grants, confirm }) {
     );
 
   return (
-    <div className="overflow-x-auto">
+    <div
+      className="overflow-x-auto focus-visible:-outline-offset-2"
+      tabIndex={0}
+      role="region"
+      aria-label={t("roles")}
+    >
       <table className="w-full min-w-[540px] border-collapse text-left">
         <thead className="bg-canvas text-xs text-muted">
           <tr>

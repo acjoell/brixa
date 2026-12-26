@@ -106,11 +106,9 @@ export function EmailField({ label, error }: { label: string; error?: string }) 
         aria-describedby={error ? `${id}-error` : undefined}
         className={inputClass}
       />
-      {error && (
-        <p id={`${id}-error`} className={`m-0 ${errorClass}`}>
-          {error}
-        </p>
-      )}
+      <p aria-live="polite" id={`${id}-error`} className={`m-0 empty:absolute ${errorClass}`}>
+        {error}
+      </p>
     </div>
   )
 }
@@ -186,11 +184,9 @@ export function PasswordField({
           {hint}
         </p>
       )}
-      {error && (
-        <p id={`${id}-error`} className={`m-0 ${errorClass}`}>
-          {error}
-        </p>
-      )}
+      <p aria-live="polite" id={`${id}-error`} className={`m-0 empty:absolute ${errorClass}`}>
+        {error}
+      </p>
     </div>
   )
 }

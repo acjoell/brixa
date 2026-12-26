@@ -95,11 +95,9 @@ export function EmailField({ label, error }) {
         className={inputClass}
       />
 
-      {error && (
-        <p id={`${id}-error`} className={`m-0 ${errorClass}`}>
-          {error}
-        </p>
-      )}
+      <p aria-live="polite" id={`${id}-error`} className={`m-0 empty:absolute ${errorClass}`}>
+        {error}
+      </p>
     </div>
   );
 }
@@ -160,11 +158,9 @@ export function PasswordField({ label, name, showLabel, hideLabel, autoComplete,
           {hint}
         </p>
       )}
-      {error && (
-        <p id={`${id}-error`} className={`m-0 ${errorClass}`}>
-          {error}
-        </p>
-      )}
+      <p aria-live="polite" id={`${id}-error`} className={`m-0 empty:absolute ${errorClass}`}>
+        {error}
+      </p>
     </div>
   );
 }

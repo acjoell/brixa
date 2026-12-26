@@ -37,7 +37,7 @@ export function AppFrame({
   const { LanguageSelector, t } = useAppContent()
 
   return (
-    <div className="flex min-h-svh flex-col">
+    <div className="flex min-h-svh flex-col [overflow-wrap:anywhere]">
       <header className={compact ? undefined : 'border-b border-line'}>
         <div
           className={
@@ -60,8 +60,8 @@ export function AppFrame({
             aria-label={t('nav.label')}
             className={
               compact
-                ? 'flex flex-wrap items-center justify-end gap-3 text-sm text-muted'
-                : 'flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-muted'
+                ? 'flex flex-wrap items-center justify-end gap-3 text-sm text-muted [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center'
+                : 'flex flex-wrap items-center gap-x-5 gap-y-3 text-sm text-muted [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center'
             }
           >
             {navigation ??

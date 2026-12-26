@@ -54,7 +54,7 @@ export function ThemeSelector({ t, initialPreference }) {
             onChange={() => selectTheme(theme)}
           />
 
-          <span className="flex size-8 items-center justify-center rounded-md text-muted peer-checked:bg-brand peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">
+          <span className="flex size-8 pointer-coarse:size-11 items-center justify-center rounded-md text-muted peer-checked:bg-brand peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">
             <svg
               aria-hidden="true"
               width="16"

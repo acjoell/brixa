@@ -8,7 +8,7 @@ export function LanguageSelector() {
       <label htmlFor="language-select">{t('selector.label')}</label>
       <select
         id="language-select"
-        className="min-h-9 rounded-md border border-control bg-panel px-2 py-1 text-sm text-heading"
+        className="min-h-9 pointer-coarse:min-h-11 rounded-md border border-control bg-panel px-2 py-1 text-base sm:text-sm text-heading"
         value={i18n.resolvedLanguage}
         onChange={(e) => {
           void i18n.changeLanguage(e.target.value)

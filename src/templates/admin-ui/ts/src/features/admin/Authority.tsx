@@ -214,7 +214,7 @@ export function Coverage({
         return (
           <input
             type="checkbox"
-            className="size-5 shrink-0 cursor-pointer accent-brand"
+            className="size-6 shrink-0 cursor-pointer pointer-coarse:size-8 accent-brand"
             checked={checked}
             aria-label={t(action) + ' · ' + target.name + ' · ' + item.description}
             onChange={() =>

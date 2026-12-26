@@ -73,7 +73,7 @@ function Results({
     return () => globalThis.clearTimeout(timer)
   }, [search, q])
   return (
-    <section className={card + ' p-0! overflow-hidden'} aria-label={t('users')}>
+    <section className={card + ' p-0! overflow-hidden'}>
       <div className="flex flex-wrap items-center gap-3 p-4 sm:px-5">
         <input
           className={input + ' flex-auto basis-full sm:max-w-[420px] sm:basis-48'}
@@ -198,7 +198,7 @@ export function Rows({
   const menu = items.some(canAct)
   const showRoles = grants.includes('roles.read')
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto focus-visible:-outline-offset-2" tabIndex={0} role="region" aria-label={t('users')}>
       <table className="w-full border-collapse text-left max-sm:[&_tr]:grid max-sm:[&_tr]:grid-cols-[1fr_auto] max-sm:[&_td]:min-w-0 max-sm:[&_td]:px-4 max-sm:[&_td]:py-2 max-sm:[&_tbody_tr]:py-2">
         <thead className="bg-canvas text-xs text-muted max-sm:sr-only">
           <tr>

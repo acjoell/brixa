@@ -140,7 +140,7 @@ it("muestra los errores por campo y el rechazo general debajo de la acción", ()
     />,
   );
   for (const errorId of [...markup.matchAll(/aria-invalid="true" aria-describedby="([^"]+)"/g)]) {
-    expect(markup).toContain(`id="${errorId[1]}"`);
+    expect(markup).toContain(`aria-live="polite" id="${errorId[1]}"`);
   }
   expect(markup.match(/aria-invalid="true"/g)).toHaveLength(2);
   expect(markup).toContain(messages.emailInvalid);

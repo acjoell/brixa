@@ -219,7 +219,9 @@ export function Operations({ children, onDeleted }) {
       <dialog
         ref={dialog}
         aria-labelledby="confirm-action"
-        className={card + " box-border w-full max-w-md text-heading backdrop:bg-black/60"}
+        className={
+          card + " box-border w-[calc(100%-2rem)] max-w-md text-heading backdrop:bg-black/60"
+        }
         onCancel={(e) => {
           if (sending.current) e.preventDefault();
           else {

@@ -90,7 +90,7 @@ export function Catalog() {
       <h1 className="m-0 text-3xl tracking-tight">{t('permissions')}</h1>
       <p className="mt-1 mb-6 text-muted">{t('catalogHelp')}</p>
       <Query resource="permissions" check={checks.permissions}>
-        {(items) => <PermissionList items={items} />}
+        {(items) => <PermissionList items={items} heading="h2" />}
       </Query>
     </>
   )
@@ -99,7 +99,9 @@ export function Catalog() {
 export function PermissionList<T extends ListedPermission>({
   items,
   control,
+  heading: Heading = 'h3',
 }: {
+  heading?: 'h2' | 'h3'
   items: T[]
   control?: (item: T) => ReactNode
 }) {
@@ -125,9 +127,9 @@ export function PermissionList<T extends ListedPermission>({
       )}
       {sections.map(([name, rows]) => (
         <div key={name}>
-          <h3 className={groupClass + ' m-0'}>
+          <Heading className={groupClass + ' m-0'}>
             <Category name={name} />
-          </h3>
+          </Heading>
           {rows.map((item) => (
             <div
               key={item.id}
@@ -164,7 +166,7 @@ export function PermissionToggle({
   return (
     <input
       type="checkbox"
-      className="m-0 size-5 shrink-0 cursor-pointer align-middle accent-brand disabled:cursor-default"
+      className="m-0 size-6 shrink-0 cursor-pointer pointer-coarse:size-8 align-middle accent-brand disabled:cursor-default"
       aria-label={item.description + ' · ' + role.name}
       title={allowed ? t(checked ? 'withdraw' : 'grant') : t('locked')}
       checked={checked}
@@ -202,16 +204,22 @@ export function Matrix({
   return (
     <>
       <div
-        className="max-h-[70dvh] overflow-auto scroll-pt-32"
+        className="max-h-[70dvh] overflow-auto scroll-pt-40 scroll-pl-36 focus-visible:-outline-offset-2 sm:scroll-pl-84"
         tabIndex={0}
         role="region"
         aria-label={t('matrix')}
       >
-        <table className="w-full border-collapse text-center">
+        <table
+          className="w-full border-collapse text-center [&_:focus-visible]:scroll-m-2"
+          onFocus={({ target }) => {
+            if (target.matches(':focus-visible'))
+              target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+          }}
+        >
           <thead className="sticky top-0 z-20 bg-canvas text-sm">
             <tr>
               <th
-                className="sticky left-0 z-10 w-44 min-w-40 bg-canvas px-3 py-4 text-left sm:min-w-80"
+                className="sticky left-0 z-10 w-32 min-w-28 bg-canvas px-2 py-4 text-left sm:min-w-80"
                 scope="col"
               >
                 {t('permission')}
@@ -228,6 +236,7 @@ export function Matrix({
                       canEdit && (
                         <button
                           className={button + ' min-h-9! aria-pressed:bg-hero'}
+                          aria-label={t(context?.id === role.id ? 'done' : 'edit') + ' · ' + role.name}
                           aria-pressed={context?.id === role.id}
                           onClick={() => select(context?.id === role.id ? '' : role.id)}
                         >
@@ -250,7 +259,7 @@ export function Matrix({
                 </tr>
                 {rows.map((item) => (
                   <tr className="border-0 border-t border-solid border-line" key={item.id}>
-                    <th scope="row" className="sticky left-0 bg-panel px-3 py-4 font-normal">
+                    <th scope="row" className="sticky left-0 bg-panel px-2 py-4 font-normal">
                       <Label item={item} />
                     </th>
                     {roles.map((role) => (
