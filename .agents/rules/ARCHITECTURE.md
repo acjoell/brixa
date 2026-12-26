@@ -41,7 +41,7 @@ La base común es un monolito modular evolutivo (bloque A, D-129). Organizar las
 
 Aplicar puertos y adaptadores de forma selectiva cuando el aislamiento, las pruebas o la sustitución de una dependencia aporten beneficios demostrables. Reutilizar la composición existente y corregir limitaciones comprobadas. Evitar imponer una arquitectura hexagonal estricta, carpetas uniformes o interfaces sin uso concreto.
 
-Mantener una sola arquitectura para JS y TS, sin selector en el CLI (D-098 y D-130). Los bloques B, C y D de T-030 estudiarán la estructura concreta, las fronteras, los contratos de extensión y la integración práctica. Siguen vigentes los mecanismos ya aprobados, incluido el catálogo de permisos de §7.
+Mantener una sola arquitectura para JS y TS, sin selector en el CLI (D-098 y D-130). Los bloques B, C y D de T-030 estudiaron la estructura concreta, las fronteras, los contratos de extensión y la integración práctica. Siguen vigentes los mecanismos ya aprobados, incluido el catálogo de permisos de §7.
 
 Ejemplos de módulos potenciales:
 
@@ -116,6 +116,10 @@ El usuario podrá seleccionar JavaScript o TypeScript.
 
 No se mantendrán dos arquitecturas independientes si las mismas plantillas y componentes pueden compartirse de manera clara y segura.
 
+En Fullstack con Auth, `src/navigation.tsx` o `.jsx` compone la bienvenida pública cuando procede, los enlaces del espacio de trabajo (`workspaceLinks`) y las rutas privadas (`protectedRoutes`). Cada funcionalidad aporta sus elementos de React Router. `AuthApp` conserva el proveedor de sesión, la entrada, la protección de las rutas, títulos y foco. Administración aporta el panel y sus controles cuando se selecciona RBAC. El servidor sigue autorizando cada operación.
+
+El transporte del overlay se comparte en `src/http.ts` o `.js`. `apiRequest` usa el mismo origen, cookies, cabecera de mutación, redirecciones rechazadas y cancelación. `readJson` comprueba el tipo de contenido y la lectura. Auth conserva la política de contraseña, el significado de 401 y los plazos y renovación de sesión. Los imports anteriores desde `authClient` siguen disponibles. El frontend sin Auth no recibe estos archivos.
+
 ### Backend
 
 La base inicial será Node.js con Express.
@@ -124,6 +128,8 @@ El usuario podrá seleccionar JavaScript o TypeScript.
 
 Las responsabilidades de rutas, validación, lógica de aplicación y persistencia deben organizarse de acuerdo con la complejidad real del proyecto.
 
+Con OpenAPI, registrar explícitamente los routers en `src/app` antes del manejador 404. La prueba de Express 5 observa `use` durante la importación, recorre los routers montados y coteja métodos y parámetros simples (`:id` equivale a `{id}`). Rechaza prefijos no representables como texto simple y montajes detectados sin prefijo verificable. Depende de la estructura interna de Express. No infiere rutas ocultas tras middleware ni inicializadas más tarde, como las que requieren inicializar Auth. Estas requieren sus propios contratos. La prueba no valida cuerpos ni respuestas.
+
 ### Persistencia
 
 La persistencia utiliza Drizzle ORM (D-035) con PostgreSQL o SQLite local mediante `better-sqlite3` (D-120).
@@ -131,6 +137,8 @@ La persistencia utiliza Drizzle ORM (D-035) con PostgreSQL o SQLite local median
 La elección de un ORM no garantiza que todas las bases de datos sean intercambiables sin modificaciones.
 
 Las particularidades de las bases de datos, sus migraciones, consultas y transacciones deben tenerse en cuenta.
+
+Con permisos PostgreSQL de INSERT por columna, revisar la lista emitida por Drizzle. Una columna nombrada con DEFAULT también exige INSERT. Cuando esa lista incluya columnas reservadas, usar `tx.execute` con la etiqueta `sql` de Drizzle, identificadores fijos y valores parametrizados, siguiendo el precedente de `rbac-write`. Limitar RETURNING a las columnas con SELECT que se necesiten. El tipo de la transacción de D-134 expone execute solo en PostgreSQL. Se conservan las ACL y la transacción raíz.
 
 ### Capacidades opcionales
 
