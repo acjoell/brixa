@@ -18,7 +18,33 @@ export type AuthOptionsError =
   | { kind: "invalid_auth_transport" }
   | { kind: "invalid_auth_app_mode" };
 
+export const originError =
+  "Se requiere una portada pública y un origen HTTPS sin credenciales, ruta, consulta ni fragmento.";
+
+export function offersPublicHome({
+  modality,
+  auth,
+  authAppMode,
+}: Pick<UserOptions, "modality" | "auth" | "authAppMode">) {
+  return (
+    modality === "frontend" || (modality === "fullstack" && (!auth || authAppMode === "public"))
+  );
+}
+
+export function validOrigin(value: string) {
+  if (typeof value !== "string" || !/^https:\/\/[a-z0-9.-]+(:[0-9]+)?\/?$/i.test(value))
+    return false;
+  if (!URL.canParse(value)) return false;
+  const { hostname, port } = new URL(value);
+  return (
+    port !== "0" &&
+    hostname.length <= 253 &&
+    hostname.split(".").every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label))
+  );
+}
+
 export type ValidationError =
+  | { kind: "invalid_public_origin" }
   | AuthOptionsError
   | { kind: "invalid_modality"; received: unknown }
   | { kind: "invalid_language"; received: unknown }
@@ -113,6 +139,9 @@ export function validateOptions(
   const authOptions = validateAuthOptions(raw);
   if (!authOptions.ok) return authOptions;
 
+  if (raw.publicOrigin !== undefined && (!offersPublicHome(raw) || !validOrigin(raw.publicOrigin)))
+    return { ok: false, error: { kind: "invalid_public_origin" } };
+
   const docker =
     raw.modality === "backend" || raw.modality === "fullstack" ? (raw.docker ?? false) : false;
 
@@ -130,6 +159,7 @@ export function validateOptions(
       database,
       docker,
       apiDocs,
+      ...(raw.publicOrigin ? { publicOrigin: new URL(raw.publicOrigin).origin } : {}),
       i18n,
       ...(raw.rbac ? { rbac: true } : {}),
       auth: raw.auth,
@@ -197,6 +227,8 @@ export function formatValidationError(error: ValidationError): string {
     case "rbac_requires_auth":
     case "invalid_auth_app_mode":
       return formatAuthOptionsError(error);
+    case "invalid_public_origin":
+      return originError;
     case "invalid_modality":
       return `Modalidad no válida: "${String(error.received)}". Las opciones son: frontend, backend, fullstack.`;
     case "invalid_language":

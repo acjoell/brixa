@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+
 import { ThemeSelector } from "./ThemeSelector.jsx";
 import { useAppContent } from "./useAppContent.jsx";
 
@@ -18,6 +20,8 @@ export function BrandMark({ alt = "" }) {
 
 export function AppFrame({
   projectName = "",
+  pageTitle,
+  landing = true,
   initialThemePreference,
   navigation,
   brand,
@@ -26,6 +30,29 @@ export function AppFrame({
   children,
 }) {
   const { LanguageSelector, t } = useAppContent();
+  const title = pageTitle ?? t("home.title");
+  const description = landing ? t("home.subtitle") : title;
+
+  useEffect(() => {
+    document.title = projectName ? `${title} · ${projectName}` : title;
+    const meta = document.querySelector('meta[name="description"]');
+    if (meta) meta.content = description;
+    const robots = document.querySelector('meta[name="robots"]');
+    const publicTags = Array.from(document.head.querySelectorAll("[data-landing]"));
+    if (!publicTags.length || !robots) return;
+    if (!landing || document.location.pathname !== "/") {
+      robots.content = "noindex, nofollow";
+      publicTags.forEach((tag) => tag.remove());
+      return () => {
+        document.head.append(...publicTags);
+      };
+    }
+    robots.content = "index, follow";
+    const ogTitle = document.querySelector('meta[data-landing][property="og:title"]');
+    const ogDescription = document.querySelector('meta[data-landing][property="og:description"]');
+    if (ogTitle) ogTitle.content = document.title;
+    if (ogDescription) ogDescription.content = description;
+  }, [title, projectName, description, landing]);
 
   return (
     <div className="flex min-h-svh flex-col [overflow-wrap:anywhere]">

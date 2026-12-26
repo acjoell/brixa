@@ -176,13 +176,15 @@ describe("runPrompts", () => {
         .mockResolvedValueOnce(false)
         .mockResolvedValueOnce(false)
         .mockResolvedValueOnce(true);
-      inputMock.mockResolvedValue("./my-app");
+      inputMock.mockResolvedValueOnce("./my-app").mockResolvedValueOnce("https://example.org");
 
-      await expect(runPrompts()).resolves.toMatchObject({
+      expect(await runPrompts()).toMatchObject({
         auth: true,
         authTransport: undefined,
+        ...(mode === "public" ? { publicOrigin: "https://example.org" } : {}),
         authAppMode: mode,
       });
+      expect(inputMock).toHaveBeenCalledTimes(mode === "public" ? 2 : 1);
       expect(selectMock).toHaveBeenCalledTimes(4);
       expect(selectMock).toHaveBeenLastCalledWith({
         message: "¿Cómo se accederá a la aplicación?",

@@ -6,6 +6,16 @@ export const adminRoot = '/admin'
 export const sections = ['users', 'roles', 'permissions'] as const
 export type Section = (typeof sections)[number]
 
+export function adminTitle(pathname: string, t: ReturnType<typeof useAppContent>['t']) {
+  if (!pathname.startsWith(adminRoot + '/')) return
+  const [, , section, id, action] = pathname.split('/')
+  const key = action === 'authority' ? 'authority'
+    : section === 'users' && id ? 'account'
+    : section === 'roles' && id ? 'global'
+    : sections.find(name => name === section) ?? 'admin'
+  return t(`auth.admin.${key}`, messages[key])
+}
+
 export function available(grants: string[]) {
   return sections.filter(
     (section) =>

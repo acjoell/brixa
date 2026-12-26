@@ -116,12 +116,8 @@ export function AuthRoutes({ projectName, initialThemePreference }: AppProps) {
   const title = Object.hasOwn(titles, path)
     ? titles[path as keyof typeof titles]
     : sessionRequired
-      ? app
+      ? navigation.pageTitle?.(path, t) ?? app
       : notFound
-
-  useEffect(() => {
-    document.title = projectName ? `${title} · ${projectName}` : title
-  }, [projectName, title])
 
   useEffect(() => {
     const heading =
@@ -138,6 +134,8 @@ export function AuthRoutes({ projectName, initialThemePreference }: AppProps) {
 
   return (
     <AppFrame
+      pageTitle={title}
+      landing={!!Welcome && path === '/'}
       compact={path === '/login' || path === '/activate'}
       projectName={projectName}
       initialThemePreference={initialThemePreference}

@@ -2,6 +2,9 @@ import { select, input, confirm } from "@inquirer/prompts";
 import type { RawOptions, Database } from "../types.js";
 import {
   canEnableAuth,
+  offersPublicHome,
+  originError,
+  validOrigin,
   DEFAULT_AUTH_APP_MODE,
   DEFAULT_AUTH_TRANSPORT,
 } from "../validation/options.js";
@@ -105,7 +108,15 @@ export async function runPrompts(): Promise<RawOptions | null> {
       default: DEFAULT_OUTPUT_DIR,
     });
 
+    const publicOrigin = offersPublicHome({ modality, auth, authAppMode })
+      ? await input({
+          message: "Origen HTTPS para indexar la portada (vacío para no indexar)",
+          validate: (value) => !value || validOrigin(value) || originError,
+        })
+      : undefined;
+
     return {
+      ...(publicOrigin ? { publicOrigin } : {}),
       modality,
       language,
       database,

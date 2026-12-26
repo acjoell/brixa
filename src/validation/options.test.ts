@@ -46,6 +46,37 @@ function makePermissionDenied(): FsAccess {
 // ---------------------------------------------------------------------------
 
 describe("validateOptions", () => {
+  it("normaliza solo orígenes HTTPS de portadas públicas", () => {
+    const input = {
+      modality: "frontend",
+      language: "ts",
+      outputDir: "demo",
+      publicOrigin: "https://EXAMPLE.org:443/",
+    } as const;
+    expect(validateOptions(input)).toMatchObject({
+      ok: true,
+      value: { publicOrigin: "https://example.org" },
+    });
+    for (const publicOrigin of [
+      "http://example.org",
+      "https://a@b.org",
+      "https://example.org/login",
+      "https://example.org?x",
+      "https://example.org#x",
+      "https://a..org",
+      'https://a.org"><script>',
+    ]) {
+      expect(validateOptions({ ...input, publicOrigin })).toEqual({
+        ok: false,
+        error: { kind: "invalid_public_origin" },
+      });
+    }
+    expect(validateOptions({ ...input, modality: "backend" })).toMatchObject({
+      ok: false,
+      error: { kind: "invalid_public_origin" },
+    });
+  });
+
   it("acepta combinación válida frontend+ts", () => {
     const result = validateOptions({
       modality: "frontend",

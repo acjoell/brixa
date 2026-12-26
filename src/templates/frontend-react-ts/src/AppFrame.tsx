@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { ThemeSelector } from './ThemeSelector.tsx'
 import { useAppContent } from './useAppContent.tsx'
@@ -19,6 +20,8 @@ export function BrandMark({ alt = '' }: { alt?: string }) {
 
 export function AppFrame({
   projectName = '',
+  pageTitle,
+  landing = true,
   initialThemePreference,
   navigation,
   brand,
@@ -27,6 +30,8 @@ export function AppFrame({
   children,
 }: {
   projectName?: string
+  pageTitle?: string
+  landing?: boolean
   initialThemePreference?: string
   navigation?: ReactNode
   brand?: ReactNode
@@ -35,6 +40,29 @@ export function AppFrame({
   children: ReactNode
 }) {
   const { LanguageSelector, t } = useAppContent()
+  const title = pageTitle ?? t('home.title')
+  const description = landing ? t('home.subtitle') : title
+
+  useEffect(() => {
+    document.title = projectName ? `${title} · ${projectName}` : title
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="description"]')
+    if (meta) meta.content = description
+    const robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
+    const publicTags = Array.from(document.head.querySelectorAll('[data-landing]'))
+    if (!publicTags.length || !robots) return
+    if (!landing || document.location.pathname !== '/') {
+      robots.content = 'noindex, nofollow'
+      publicTags.forEach(tag => tag.remove())
+      return () => {
+        document.head.append(...publicTags)
+      }
+    }
+    robots.content = 'index, follow'
+    const ogTitle = document.querySelector<HTMLMetaElement>('meta[data-landing][property="og:title"]')
+    const ogDescription = document.querySelector<HTMLMetaElement>('meta[data-landing][property="og:description"]')
+    if (ogTitle) ogTitle.content = document.title
+    if (ogDescription) ogDescription.content = description
+  }, [title, projectName, description, landing])
 
   return (
     <div className="flex min-h-svh flex-col [overflow-wrap:anywhere]">

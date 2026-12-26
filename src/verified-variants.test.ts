@@ -112,6 +112,16 @@ describe("VERIFIED_VARIANTS", () => {
 });
 
 describe("variantLabel", () => {
+  it("distingue una portada indexable sin acreditar variantes ni exponer el origen", () => {
+    const variant = {
+      modality: "frontend",
+      language: "ts",
+      publicOrigin: "https://example.org",
+    } as const;
+    expect(variantLabel(variant)).toBe("frontend+ts+seo");
+    expect(isVerified(variant)).toBe(false);
+  });
+
   it("genera etiqueta correcta para frontend+ts", () => {
     expect(variantLabel({ modality: "frontend", language: "ts" })).toBe("frontend+ts");
   });

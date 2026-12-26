@@ -69,6 +69,7 @@ export async function main(): Promise<number> {
       authTransport,
       authAppMode,
       rbac,
+      result.value.publicOrigin,
     ),
   );
   return 0;

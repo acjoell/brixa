@@ -689,6 +689,60 @@ afterEach(async () => {
   }
 });
 
+describe("metadatos de portada", () => {
+  it.each(["ts", "js"] as const)(
+    "solo publica la raíz con origen explícito en %s",
+    async (language) => {
+      const root = await mkTmp("seo");
+      const publicOrigin = "https://example.org";
+      const options = { modality: "fullstack", language, database: "sqlite", auth: true } as const;
+      const outputDir = path.join(root, "private");
+      expect(await generate({ ...options, outputDir, publicOrigin })).toEqual({
+        ok: false,
+        error: { kind: "invalid_public_origin" },
+      });
+      await expect(fs.stat(outputDir)).rejects.toMatchObject({ code: "ENOENT" });
+      for (const [name, mode] of [
+        ["private", undefined],
+        ["landing", "public"],
+        ["indexed", "public"],
+      ] as const) {
+        const indexed = name === "indexed";
+        const project = path.join(root, name);
+        expect(
+          await generate({
+            ...options,
+            outputDir: project,
+            authAppMode: mode,
+            publicOrigin: indexed ? publicOrigin : undefined,
+          }),
+        ).toEqual({ ok: true });
+        const read = (file: string) => fs.readFile(path.join(project, "frontend", file), "utf8");
+        const html = await read("index.html");
+        expect(html).not.toContain("@@INSERT:");
+        expect(html).toContain('name="description"');
+        expect(html).toContain(indexed ? 'content="index, follow"' : 'content="noindex, nofollow"');
+        if (indexed) {
+          expect(html).toContain('rel="canonical" href="https://example.org/"');
+          expect(html).toContain(
+            'property="og:image" content="https://example.org/brand/logo.png"',
+          );
+          expect(await read("public/robots.txt")).toContain(
+            "Sitemap: https://example.org/sitemap.xml",
+          );
+          expect((await read("public/sitemap.xml")).match(/<loc>.*?<\/loc>/g)).toEqual([
+            "<loc>https://example.org/</loc>",
+          ]);
+        } else {
+          expect(html).not.toMatch(/canonical|og:/);
+          for (const file of ["public/robots.txt", "public/sitemap.xml"])
+            await expect(read(file)).rejects.toMatchObject({ code: "ENOENT" });
+        }
+      }
+    },
+  );
+});
+
 describe("generate — frontend + ts", () => {
   it("crea los archivos clave en el directorio de destino", async () => {
     const dest = await mkTmp("my-app");

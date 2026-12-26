@@ -5,6 +5,20 @@ import messages from "./messages.json";
 export const adminRoot = "/admin";
 export const sections = ["users", "roles", "permissions"];
 
+export function adminTitle(pathname, t) {
+  if (!pathname.startsWith(adminRoot + "/")) return;
+  const [, , section, id, action] = pathname.split("/");
+  const key =
+    action === "authority"
+      ? "authority"
+      : section === "users" && id
+        ? "account"
+        : section === "roles" && id
+          ? "global"
+          : (sections.find((name) => name === section) ?? "admin");
+  return t(`auth.admin.${key}`, messages[key]);
+}
+
 export function available(grants) {
   return sections.filter(
     (section) =>

@@ -17,6 +17,9 @@ import {
   DEFAULT_AUTH_APP_MODE,
   DEFAULT_AUTH_TRANSPORT,
   formatAuthOptionsError,
+  offersPublicHome,
+  validOrigin,
+  originError,
   validateAuthOptions,
   type AuthOptionsError,
 } from "../validation/options.js";
@@ -32,6 +35,7 @@ import {
 // ---------------------------------------------------------------------------
 
 export type GenerateError =
+  | { kind: "invalid_public_origin" }
   | AuthOptionsError
   | { kind: "unsupported_combination"; modality: string; language: string; database?: string }
   | { kind: "copy_error"; message: string };
@@ -759,12 +763,13 @@ async function applyAuthUiOverlay(
       lines: [
         "import { Route } from 'react-router'",
         `import { AdminEntry, AdminPanel } from './features/admin/AdminPanel.${ext}'`,
-        "import { adminRoot } from './features/admin/navigation.js'",
+        "import { adminRoot, adminTitle } from './features/admin/navigation.js'",
       ],
     });
     insertions.landing.push({
       contributor: "admin-ui",
       lines: [
+        "pageTitle: adminTitle,",
         "workspaceLinks: <AdminEntry />,",
         'protectedRoutes: <Route path={adminRoot + "/*"} element={<AdminPanel />} />,',
       ],
@@ -1428,6 +1433,11 @@ export async function generate(input: UserOptions): Promise<GenerateResult> {
   const authOptions = validateAuthOptions(input);
   if (!authOptions.ok) return authOptions;
 
+  if (
+    input.publicOrigin !== undefined &&
+    (!offersPublicHome(input) || !validOrigin(input.publicOrigin))
+  )
+    return { ok: false, error: { kind: "invalid_public_origin" } };
   const options = { ...input, authAppMode: authOptions.value };
   const { modality, language, outputDir } = options;
   const database = options.database ?? "none";
@@ -2250,11 +2260,53 @@ export async function applyFullstackViteProxy(
   await fs.writeFile(vitePath, resolved, "utf-8");
 }
 
+async function composeMetadata(frontend: string, privateApp: boolean, publicOrigin?: string) {
+  const description = privateApp
+    ? "Sign in to access your workspace."
+    : "Your Brixa project is ready. Open the starter, make it yours, and build your first feature.";
+  const tags = [
+    `<meta name="description" content="${description}" />`,
+    `<meta name="robots" content="${publicOrigin ? "index, follow" : "noindex, nofollow"}" />`,
+  ];
+  if (publicOrigin) {
+    const origin = new URL(publicOrigin).origin;
+    tags.push(
+      `<link data-landing rel="canonical" href="${origin}/" />`,
+      '<meta data-landing property="og:type" content="website" />',
+      '<meta data-landing property="og:title" content="Build from a solid foundation." />',
+      `<meta data-landing property="og:description" content="${description}" />`,
+      `<meta data-landing property="og:url" content="${origin}/" />`,
+      `<meta data-landing property="og:image" content="${origin}/brand/logo.png" />`,
+    );
+    await fs.writeFile(
+      path.join(frontend, "public/robots.txt"),
+      `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`,
+    );
+    await fs.writeFile(
+      path.join(frontend, "public/sitemap.xml"),
+      `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>${origin}/</loc></url>
+</urlset>
+`,
+    );
+  }
+  const file = path.join(frontend, "index.html");
+  const html = await fs.readFile(file, "utf8");
+  const marker = "<!-- @@INSERT:metadata@@ -->";
+  if (!html.includes(marker)) throw new Error("Falta el marcador de metadatos en index.html.");
+  await fs.writeFile(
+    file,
+    html.replace(marker, () => tags.join("\n    ")),
+  );
+}
+
 async function composeFrontendInsertionPoints(
   frontendDir: string,
   language: Language,
-  { i18n, authAppMode }: Pick<UserOptions, "i18n" | "authAppMode">,
+  { i18n, authAppMode, publicOrigin }: Pick<UserOptions, "i18n" | "authAppMode" | "publicOrigin">,
 ): Promise<void> {
+  await composeMetadata(frontendDir, authAppMode === "private", publicOrigin);
   const mainExt = language === "ts" ? "tsx" : "jsx";
   const main = path.join(frontendDir, "src", `main.${mainExt}`);
   const entry = authAppMode ? "./features/auth/AuthApp" : "./App";
@@ -2286,6 +2338,8 @@ export function formatGenerateError(error: GenerateError): string {
     case "invalid_auth_transport":
     case "invalid_auth_app_mode":
       return formatAuthOptionsError(error);
+    case "invalid_public_origin":
+      return originError;
     case "unsupported_combination": {
       const supported = SUPPORTED_COMBINATIONS.map((k) => k.replace(/\+/g, " + ")).join(", ");
       const combo =
@@ -2318,6 +2372,7 @@ export function nextStepsMessage(
   authTransport?: UserOptions["authTransport"],
   authAppMode?: UserOptions["authAppMode"],
   rbac?: boolean,
+  publicOrigin?: string,
 ): string {
   const name = path.basename(outputDir);
 
@@ -2333,6 +2388,7 @@ export function nextStepsMessage(
           auth,
           authTransport,
           rbac,
+          publicOrigin,
           authAppMode:
             auth && modality === "fullstack" ? (authAppMode ?? DEFAULT_AUTH_APP_MODE) : undefined,
         }

@@ -110,11 +110,11 @@ export function AuthRoutes({ projectName, initialThemePreference }) {
   };
   const path = (pathname.replace(/\/+$/, "") || "/").toLowerCase();
   const sessionRequired = requiresSession(pathname);
-  const title = Object.hasOwn(titles, path) ? titles[path] : sessionRequired ? app : notFound;
-
-  useEffect(() => {
-    document.title = projectName ? `${title} · ${projectName}` : title;
-  }, [projectName, title]);
+  const title = Object.hasOwn(titles, path)
+    ? titles[path]
+    : sessionRequired
+      ? (navigation.pageTitle?.(path, t) ?? app)
+      : notFound;
 
   useEffect(() => {
     const heading =
@@ -131,6 +131,8 @@ export function AuthRoutes({ projectName, initialThemePreference }) {
 
   return (
     <AppFrame
+      pageTitle={title}
+      landing={!!Welcome && path === "/"}
       compact={path === "/login" || path === "/activate"}
       projectName={projectName}
       initialThemePreference={initialThemePreference}
