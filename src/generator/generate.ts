@@ -741,14 +741,12 @@ async function applyAuthUiOverlay(
 
   const ext = language === "ts" ? "tsx" : "jsx";
   const authDir = path.join(frontend, "src", "features", "auth");
-  const routes = path.join(authDir, `AuthApp.${ext}`);
+  const routes = path.join(frontend, "src", `navigation.${ext}`);
   const source = await fs.readFile(routes, "utf-8");
   const insertions =
     mode === "public"
       ? {
-          imports: [
-            { contributor: "auth-ui", lines: [`import { Welcome } from '../../App.${ext}'`] },
-          ],
+          imports: [{ contributor: "auth-ui", lines: [`import { Welcome } from './App.${ext}'`] }],
           landing: [{ contributor: "auth-ui", lines: ["Welcome,"] }],
         }
       : { imports: [], landing: [] };
@@ -759,15 +757,16 @@ async function applyAuthUiOverlay(
     insertions.imports.push({
       contributor: "admin-ui",
       lines: [
-        `import { AdminEntry, AdminPanel } from '../admin/AdminPanel.${ext}'`,
-        "import { adminRoot } from '../admin/navigation.js'",
+        "import { Route } from 'react-router'",
+        `import { AdminEntry, AdminPanel } from './features/admin/AdminPanel.${ext}'`,
+        "import { adminRoot } from './features/admin/navigation.js'",
       ],
     });
     insertions.landing.push({
       contributor: "admin-ui",
       lines: [
-        "access: <AdminEntry />,",
-        'panel: <Route path={adminRoot + "/*"} element={<AdminPanel />} />,',
+        "workspaceLinks: <AdminEntry />,",
+        'protectedRoutes: <Route path={adminRoot + "/*"} element={<AdminPanel />} />,',
       ],
     });
   }

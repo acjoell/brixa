@@ -1,4 +1,5 @@
-import { apiRequest, readJson, userIdPattern } from "../auth/authClient.js";
+import { apiRequest, readJson } from "../../http.js";
+import { userIdPattern } from "../auth/authClient.js";
 import { readActivationToken } from "../auth/activation.js";
 
 export const statuses = ["active", "pending_activation", "disabled"];

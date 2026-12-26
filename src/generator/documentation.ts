@@ -141,8 +141,10 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
           code(frontend + "src/") +
           ", coloca un componente React junto a la funcionalidad que lo usa. " +
           "Importa el componente desde " +
-          code(frontend + frontApp) +
-          (auth ? " y registra la pantalla dentro de sus rutas cuando corresponda" : "") +
+          code(frontend + (auth ? `src/navigation.${jsx}` : frontApp)) +
+          (auth
+            ? " y añade su Route de React Router a protectedRoutes y su enlace a workspaceLinks. Para combinar varias entradas, agrúpalas en un fragmento de React. Usa route-heading con tabIndex={-1} en el encabezado para recibir el foco"
+            : "") +
           ". Ejecuta los scripts desde la carpeta del frontend. Por ejemplo, guarda este componente en " +
           code("Estado." + (language === "ts" ? "tsx" : "jsx")) +
           " e impórtalo donde vayas a renderizar " +
@@ -154,6 +156,19 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
             "  return <p>Disponible</p>;",
             "}",
           )
+      : "",
+    full && auth
+      ? "Agrupa las vistas y llamadas de cada funcionalidad en " +
+          code("frontend/src/features/") +
+          ". Importa " +
+          code("apiRequest") +
+          " y " +
+          code("readJson") +
+          " de " +
+          code("frontend/src/http." + language) +
+          ". Usa rutas del mismo origen bajo " +
+          code("/api/") +
+          ". La sesión y su renovación siguen en Auth. Verifica los permisos en el servidor aunque el enlace esté oculto."
       : "",
     back
       ? "Registra rutas en " +
@@ -400,7 +415,20 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
       " valida sin renovar actividad. Habilita " +
       code("intentionalActivity: true") +
       " solo en mutaciones que representen actividad real. GET, HEAD y OPTIONS validan sin renovar. " +
-      "Cada controlador comprueba si el usuario puede leer o modificar el recurso solicitado. La plantilla no incluye RBAC.",
+      "Cada controlador comprueba si el usuario puede leer o modificar el recurso solicitado. " +
+      (options.rbac
+        ? "Añade requirePermission(db, permiso) después de requireAuth() cuando la ruta exija un permiso declarado."
+        : "Esta composición no incluye RBAC."),
+    "Para escrituras sensibles, usa " +
+      code(
+        "executeSensitiveOperation(req, " + (options.rbac ? "permiso" : "null") + ", operación)",
+      ) +
+      " de " +
+      code("src/auth/http-runtime." + language) +
+      ". Comprueba el recurso con el actor y usa solo tx dentro del callback. Si el cambio exige auditoría, espera recordBusinessAudit(evento, id) en ese mismo callback. Declara el evento en src/auth/business-events, conserva nombres retirados en retired y revisa la migración antes de aplicarla." +
+      (sqlite
+        ? " Al reconstruir audit_log_system, conserva WITHOUT ROWID, índices, claves externas y los tres triggers contra UPDATE, DELETE y REPLACE."
+        : ""),
     "## Administrador inicial y recuperación",
     "Aplica primero las migraciones. Sin contenedores, ejecuta " +
       code("npm run auth:bootstrap") +

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { apiRequest } from '../../http.js'
 import { activate, getSession, login, logout, validateActivation } from './authClient.js'
 
 const userId = 'fe042593-89a0-4373-9d31-f65c7f64eb62'
@@ -117,6 +118,17 @@ it.each([
   await expect(validateActivation(activation.token)).resolves.toEqual({
     kind: 'unexpected_response',
     status: 200,
+  })
+})
+
+it('el transporte común no interpreta códigos privados de Auth', async () => {
+  fetch.mockResolvedValueOnce(
+    globalThis.Response.json({ code: 'PASSWORD_POLICY' }, { status: 400 }),
+  )
+  await expect(apiRequest('/api/items', 'PATCH', [204])).resolves.toEqual({
+    kind: 'http',
+    status: 400,
+    retryAfter: null,
   })
 })
 

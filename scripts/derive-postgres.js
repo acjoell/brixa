@@ -266,6 +266,8 @@ const groups = {
   },
   "auth-ui": {
     files: [
+      "src/http.ts",
+      "src/navigation.tsx",
       "src/features/auth/AuthApp.tsx",
       "src/features/auth/AuthApp.test.tsx",
       "src/features/auth/AuthForm.tsx",

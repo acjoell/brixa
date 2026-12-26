@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-
+import { navigation } from "../../navigation.jsx";
 import {
   BrowserRouter,
   Link,
@@ -21,11 +21,6 @@ import { WorkspaceView } from "./WorkspaceView.jsx";
 import { SessionProvider } from "./SessionProvider.jsx";
 import { useSession } from "./sessionContext.js";
 import messages from "./messages.json";
-// @@INSERT:imports@@
-
-const entry = {
-  // @@INSERT:landing@@
-};
 
 function NotFound() {
   const { t } = useAppContent();
@@ -71,14 +66,16 @@ function PublicLanding({ Welcome }) {
 
 const routes = createRoutesFromElements(
   <>
-    {entry.Welcome && <Route path="/" element={<PublicLanding Welcome={entry.Welcome} />} />}
+    {navigation.Welcome && (
+      <Route path="/" element={<PublicLanding Welcome={navigation.Welcome} />} />
+    )}
     <Route id="session-required">
-      {!entry.Welcome && <Route path="/" element={<PrivateEntry />} />}
+      {!navigation.Welcome && <Route path="/" element={<PrivateEntry />} />}
       <Route path="/login" element={<LoginView />} />
       <Route element={<ProtectedRoute />}>
-        <Route path="/app" element={<WorkspaceView>{entry.access}</WorkspaceView>} />
+        <Route path="/app" element={<WorkspaceView>{navigation.workspaceLinks}</WorkspaceView>} />
         <Route path="/app/password" element={<PasswordView />} />
-        {entry.panel}
+        {navigation.protectedRoutes}
       </Route>
     </Route>
     <Route path="/activate" element={<ActivationView />} />
@@ -98,7 +95,7 @@ export function AuthRoutes({ projectName, initialThemePreference }) {
   const { t } = useAppContent();
   const content = useRoutes(routes);
   const translate = (key) => t(`auth.${key}`, messages[key]);
-  const { Welcome } = entry;
+  const { Welcome } = navigation;
   const home = Welcome || state.status !== "authenticated" ? "/" : "/app";
   const login = translate("loginTitle");
   const app = translate("appTitle");

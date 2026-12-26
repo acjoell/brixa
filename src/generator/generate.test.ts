@@ -2501,8 +2501,17 @@ describe("overlay frontend Auth", () => {
       const read = (file: string) =>
         fs.readFile(path.join(outputDir, "frontend/src", file), "utf8");
       const routes = await read("features/auth/AuthApp." + ext);
-      expect(routes).toContain("access: <AdminEntry />");
-      expect(routes).toMatch(/<Route element=\{<ProtectedRoute \/>\}>[\s\S]*\{entry.panel\}/);
+      const navigation = await read("navigation." + ext);
+      const guide = await fs.readFile(path.join(outputDir, "docs/authentication.md"), "utf8");
+      expect(guide).toContain("requirePermission(db, permiso)");
+      expect(guide).not.toContain("no incluye RBAC");
+      expect(navigation).toContain("workspaceLinks: <AdminEntry />");
+      expect(navigation).toContain("protectedRoutes: <Route path={adminRoot");
+      expect(routes).not.toContain("AdminPanel");
+      expect(await read("features/admin/client." + language)).toContain("../../http.js");
+      expect(routes).toMatch(
+        /<Route element=\{<ProtectedRoute \/>\}>[\s\S]*\{navigation.protectedRoutes\}/,
+      );
       expect(routes).not.toContain("@@INSERT:");
       const admin = await read("features/admin/AdminPanel." + ext);
       expect(admin).toContain("me/permissions");
@@ -2572,7 +2581,10 @@ describe("overlay frontend Auth", () => {
       "createSessionActions",
     );
     expect(routes).toContain('<Navigate to="/app" replace');
-    expect(routes.includes(`import { Welcome } from '../../App.${ext}'`)).toBe(publicMode);
+    const navigation = await read(`src/navigation.${ext}`);
+    expect(navigation.includes(`import { Welcome } from './App.${ext}'`)).toBe(publicMode);
+    expect(navigation).not.toMatch(/AdminEntry|AdminPanel|@@INSERT:/);
+    expect(await read("src/http." + options.language)).not.toMatch(/PASSWORD_POLICY|\/api\/auth/);
     for (const route of ["/", "/login", "/app", "/activate", "*"]) {
       expect(routes).toContain(`path="${route}"`);
     }
@@ -2630,6 +2642,10 @@ describe("overlay frontend Auth", () => {
         code: "ENOENT",
       });
       if (modality !== "backend") {
+        for (const file of ["navigation.jsx", "http.js"])
+          await expect(fs.access(path.join(target, "src", file))).rejects.toMatchObject({
+            code: "ENOENT",
+          });
         expect(manifest.devDependencies).not.toHaveProperty("vitest");
         expect(await fs.readFile(path.join(target, "src/main.jsx"), "utf8")).toContain(
           "import App from './App.jsx'",

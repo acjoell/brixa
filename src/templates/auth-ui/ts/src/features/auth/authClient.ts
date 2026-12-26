@@ -1,15 +1,12 @@
-export type AuthResult<T = undefined> =
-  | { kind: 'ok'; data: T }
-  | {
-      kind: 'http'
-      status: number
-      retryAfter: string | null
-      unauthorized?: 'invalid_credentials' | 'no_session'
-      code?: 'PASSWORD_POLICY'
-    }
-  | { kind: 'communication' }
-  | { kind: 'unexpected_response'; status: number }
-  | { kind: 'aborted' }
+import { apiRequest as send, readJson } from '../../http.js'
+import type { HttpResult } from '../../http.js'
+
+export { readJson }
+
+export type AuthResult<T = undefined> = HttpResult<T, {
+  unauthorized?: 'invalid_credentials' | 'no_session'
+  code?: 'PASSWORD_POLICY'
+}>
 
 type PostOperation =
   'password' | 'session/renew' | 'login' | 'logout' | 'activate' | 'activate/validate'
@@ -22,47 +19,19 @@ export type PasswordPolicy = { minLength: number; maxLength: number; maxBytes: n
 
 export const userIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-export async function apiRequest(
-  path: string,
-  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
-  expected: number[],
-  signal?: AbortSignal,
-  body?: object,
-): Promise<AuthResult<Response>> {
-  if (signal?.aborted) return { kind: 'aborted' }
+// Mantiene el contrato anterior para quienes importan desde Auth.
+export async function apiRequest(...args: Parameters<typeof send>): Promise<AuthResult<Response>> {
+  const [path, method, expected, signal, body] = args
+  if ((path !== '/api/auth/activate' && path !== '/api/auth/password') || expected.includes(400))
+    return send(...args)
 
-  const headers: Record<string, string> = { Accept: 'application/json' }
-  if (method !== 'GET') headers['X-Requested-With'] = 'XMLHttpRequest'
-  if (body) headers['Content-Type'] = 'application/json'
-
-  let response: Response
-  try {
-    response = await globalThis.fetch(path, {
-      method,
-      mode: 'same-origin',
-      referrerPolicy: 'same-origin',
-      credentials: 'same-origin',
-      redirect: 'error',
-      cache: 'no-store',
-      headers,
-      signal,
-      ...(body && { body: JSON.stringify(body) }),
-    })
-  } catch {
-    return { kind: signal?.aborted ? 'aborted' : 'communication' }
-  }
-
-  const { status } = response
-  if (expected.includes(status)) return { kind: 'ok', data: response }
-  if (status < 400 || status > 599) return { kind: 'unexpected_response', status }
-
-  const failure = { kind: 'http', status, retryAfter: response.headers.get('Retry-After') } as const
-  if ((path === '/api/auth/activate' || path === '/api/auth/password') && status === 400) {
-    const result = await readJson(response, signal)
-    if (result.kind === 'aborted' || result.kind === 'communication') return result
-    if (result.kind === 'ok' && isObject(result.data) && result.data.code === 'PASSWORD_POLICY')
-      return { ...failure, code: 'PASSWORD_POLICY' }
-  }
+  const response = await send(path, method, [...expected, 400], signal, body)
+  if (response.kind !== 'ok' || response.data.status !== 400) return response
+  const failure = { kind: 'http', status: 400, retryAfter: response.data.headers.get('Retry-After') } as const
+  const result = await readJson(response.data, signal)
+  if (result.kind === 'aborted' || result.kind === 'communication') return result
+  if (result.kind === 'ok' && isObject(result.data) && result.data.code === 'PASSWORD_POLICY')
+    return { ...failure, code: 'PASSWORD_POLICY' }
   return failure
 }
 
@@ -97,26 +66,6 @@ async function request(
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-export async function readJson(
-  response: Response,
-  signal?: AbortSignal,
-): Promise<AuthResult<unknown>> {
-  const unexpected = { kind: 'unexpected_response', status: response.status } as const
-  if (
-    response.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json'
-  ) {
-    return unexpected
-  }
-
-  try {
-    const payload: unknown = await response.json()
-    return signal?.aborted ? { kind: 'aborted' } : { kind: 'ok', data: payload }
-  } catch (error) {
-    if (signal?.aborted) return { kind: 'aborted' }
-    return error instanceof SyntaxError ? unexpected : { kind: 'communication' }
-  }
 }
 
 export function getSession(signal?: AbortSignal) {
