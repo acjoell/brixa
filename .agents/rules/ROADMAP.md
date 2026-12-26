@@ -31,7 +31,7 @@ Investigación A–D concluida. El incremento ① implementa operaciones sensibl
 
 ### 2. Calidad del frontend · T-031
 
-Reutilizar lo acreditado y corregir deficiencias observadas. Definir criterios verificables proporcionados a las vistas y composiciones afectadas.
+T-031 cerrada y aceptada con [verificación focalizada y límites documentados](TASKS_POST_MVP.md#t-031--calidad-del-frontend-generado). Se conserva la acreditación por variante de D-053. La portada con origen explícito sigue siendo experimental. El SEO avanzado queda fuera de este cierre.
 
 - **Responsive.** Comprobar móvil, tableta y escritorio, navegación lateral y móvil, interacción táctil, formularios, tablas y modales. Incluir Auth y panel RBAC. Evitar desbordamientos y pérdida de acceso a acciones o contenido.
 - **Accesibilidad.** Verificar teclado, foco, contraste claro y oscuro, semántica, etiquetas, errores de formularios y uso con tecnologías de asistencia. Incluir menús, tablas, modales y demás controles interactivos.

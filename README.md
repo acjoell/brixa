@@ -86,6 +86,8 @@ Elige JavaScript o TypeScript y añade las capacidades compatibles con la modali
 
 Con Auth, Fullstack permite elegir **aplicación privada** o **landing pública con aplicación protegida**. Ambas incluyen inicio de sesión, activación y un espacio de trabajo donde cambiar la contraseña o cerrar sesión. El cambio de contraseña cierra todas las sesiones de la cuenta. El alta sigue siendo por invitación del administrador.
 
+**Indexación de la portada.** En Frontend y Fullstack con portada pública puedes indicar un origen HTTPS como `https://example.org`. El generador añade URL canónica, Open Graph, `robots.txt` y un sitemap con la raíz. Esta configuración sigue siendo experimental. Si dejas el origen vacío o eliges aplicación privada, el HTML incluye `noindex, nofollow`. Consulta `docs/development.md` del proyecto para configurar las rutas internas al desplegar la SPA.
+
 **RBAC opcional.** Tras activar Auth con PostgreSQL o SQLite puedes elegir control de acceso por roles. Backend admite cookies o Bearer y Fullstack utiliza cookies. El asistente deja RBAC desactivado por defecto. Si lo seleccionas, el backend incluye la API administrativa de 19 operaciones y la guía de autenticación explica cómo sincronizar permisos mediante `npm run db:migrate`. En Fullstack, el área autenticada ofrece Administración según los permisos efectivos. Desde allí se gestionan cuentas, roles, permisos individuales y ámbitos de administración. La matriz permite comparar roles y el catálogo es de solo lectura.
 
 ## De cero a un entorno funcional

@@ -76,7 +76,7 @@ En v0.3.x, **aprobado** indica qué se autorizó, **implementado** exige código
 | INV-09 e INV-10 | COMPLETADAS | Revisión de v0.3.0 y comparación con Better Auth 1.7.31 |
 | T-024 a T-028 | PENDIENTES | T-014a completada. Alcance y relaciones específicas en §7 |
 | T-030 | COMPLETADA | A–D e incrementos ①–③ aceptados dentro del alcance verificado |
-| T-031 | PENDIENTE | T-029 completada. Independiente de las extensiones de Auth |
+| T-031 | COMPLETADA | T-029 completada. Independiente de las extensiones de Auth |
 | T-032 | PENDIENTE | Frontend. Diseño PWA pendiente de aprobación |
 | T-033 | PENDIENTE | Investigación pospuesta fuera de v0.3.x (D-133) |
 
@@ -1097,7 +1097,13 @@ Se comprobaron ambos órdenes frente a logout y retirada de permiso, identidad, 
 
 ### T-031 — Calidad del frontend generado
 
-**Estado:** PENDIENTE. Alcance aprobado en D-130 y D-133. Partir de T-029, T-014a-ui y T-014b2 ya completadas. Aplicar el grupo 2 del [roadmap](ROADMAP.md#consolidación-v03x). Identificar brechas por vista y modalidad, acordar criterios proporcionados y acreditar las correcciones en las variantes afectadas. Separar SEO avanzado opcional del básico intrínseco.
+**Estado:** COMPLETADA. El responsable aceptó la implementación, la evidencia focalizada y las limitaciones indicadas a continuación. Alcance de D-130 y D-133 según el grupo 2 del [roadmap](ROADMAP.md#consolidación-v03x). Se mantienen el diseño de T-029, las rutas y los controles de Auth y Administración.
+
+- **Responsive y accesibilidad.** Ajustes de controles táctiles, campos y diálogos. Regiones desplazables con nombre y acceso por teclado, jerarquía de encabezados y etiquetas por rol. La matriz desplaza el control enfocado a la vista. A 768 px, Tab dejaba el tercer enlace y su botón parcialmente fuera del área visible. Los errores asociados a los campos usan regiones de anuncio cortés para conservar la alerta general después del botón de envío.
+- **Metadatos.** Títulos y descripciones por vista e idioma. Sin origen explícito se genera `noindex, nofollow`. Solo para portadas públicas se ofrece un origen HTTPS opcional. Activa URL canónica, Open Graph, robots.txt y sitemap limitado a la raíz. La configuración `+seo` sigue siendo experimental según D-053. La SPA comparte HTML inicial. React retira los metadatos de portada y aplica `noindex` fuera de la raíz. La guía generada explica cómo complementar esta directiva mediante cabeceras del servidor para rastreadores sin JavaScript. La indexación no protege datos. El SEO avanzado queda separado.
+- **Evidencia local (Node 24.22.1).** Pasaron 73 pruebas de opciones, prompts, entrada y variantes, 32 de generación seleccionadas, tipos, lint y formato del CLI modificado y sincronización de React, i18n, Auth UI y Admin UI. Build y lint del frontend independiente TS con origen y JS sin origen, ambos sin i18n. En Fullstack se verificó solo el frontend de TS privado con PostgreSQL y JS con portada indexable y SQLite, ambos con Auth, cookies, RBAC, API Docs e i18n, sin Docker. Pasaron build, lint, claves i18n y 61 pruebas por lenguaje de AuthApp, admin y roles. Se reutilizaron dependencias temporales entre composiciones.
+- **Recorrido local con Chromium 159 y API simulada.** A 320, 768 y 1366 px se comparó el ancho desplazable del documento con su ancho útil en portada, acceso, activación sin token, usuarios, permisos, roles, diálogo y matriz. Sin desbordamiento global. Se verificaron cambio a español, títulos y directivas, temas, foco y errores de acceso, menú, Escape y retorno del foco del diálogo, y visibilidad del centro de diez controles de cabecera al tabular en la matriz. Contraste calculado en las combinaciones base de ambos temas para texto principal, secundario, acento y texto blanco sobre marca ≥ 5,4:1 y bordes de control ≥ 3,6:1.
+- **Límites.** Sin certificación de accesibilidad, lector de pantalla real, dispositivos físicos ni acreditación integral de nuevas variantes. La evidencia visual y de teclado es focalizada. No se ejecutaron matrices generales ni se cambió el inventario acreditado.
 
 ### T-032 — PWA opcional
 

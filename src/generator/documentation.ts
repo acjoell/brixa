@@ -351,6 +351,21 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
           code("npm run check:i18n") +
           " en la carpeta del frontend."
       : "",
+    front
+      ? "## Metadatos e indexación\n\nPersonaliza " +
+          code(frontend + "index.html") +
+          " y los textos de portada en " +
+          code(frontend + (i18n ? "src/locales/" : "src/useAppContent." + jsx)) +
+          " antes de publicar. " +
+          (options.publicOrigin
+            ? "Solo la portada en " +
+              code(new URL(options.publicOrigin).origin + "/") +
+              " figura en el sitemap. Revisa la URL canónica, Open Graph y los archivos robots.txt y sitemap.xml en " +
+              code(frontend + "public/") +
+              ". El servidor entrega el mismo HTML inicial en las rutas de la SPA. React aplica noindex fuera de la portada. Configura también X-Robots-Tag: noindex en el servidor para las rutas internas si un rastreador no ejecuta JavaScript."
+            : "El HTML incluye noindex, nofollow. No se genera un sitemap.") +
+          " Las directivas de indexación no controlan el acceso."
+      : "",
     "## Diagnóstico y personalización",
     (full
       ? "Si falla una petición a /api, comprueba primero la salud de Express y después el destino del proxy Vite. Si el puerto está ocupado, detén el proceso que lo usa o ajusta los orígenes y los puertos de forma coherente."
