@@ -27,7 +27,7 @@ Por decisión D-044, la Fase 6 (publicación) se ejecuta antes que la Fase 5 (se
 
 ### 1. Consolidación arquitectónica · T-030
 
-Investigación A–D concluida. T-030 sigue abierta y conserva sus criterios de cierre. El dominio del ejercicio queda fuera de la plantilla predeterminada.
+Investigación A–D concluida. El incremento ① implementa operaciones sensibles y auditoría extensible (D-134 y D-135). T-030 sigue abierta y conserva sus criterios de cierre. El dominio del ejercicio queda fuera de la plantilla predeterminada.
 
 ### 2. Calidad del frontend · T-031
 

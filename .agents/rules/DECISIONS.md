@@ -2343,7 +2343,7 @@ Reutilizar CLI, overlays, fragmentos deterministas, puntos de inserción, deriva
 
 ### D-129 — Arquitectura común de las aplicaciones generadas (bloque A)
 
-**Estado:** Confirmada tras INV-09. Los bloques B, C y D de T-030 concluyeron la investigación.
+**Estado:** Confirmada tras INV-09. Los bloques B, C y D de T-030 concluyeron la investigación. Véanse D-134 y D-135.
 
 **Decisión:** Mantener un monolito modular evolutivo con separación explícita entre negocio e infraestructura transversal. Aplicar los mismos criterios de responsabilidad y límites a módulos de distinta complejidad. Usar puertos y adaptadores solo donde demuestren utilidad. Conservar el stack y la paridad JS/TS de D-098.
 
@@ -2400,6 +2400,26 @@ Reutilizar CLI, overlays, fragmentos deterministas, puntos de inserción, deriva
 **Decisión y motivo:** Acotar la consolidación a los cinco grupos y criterios de salida del [roadmap](ROADMAP.md#consolidación-v03x). Priorizar estabilidad y experiencia de desarrollo (DX) en todos los grupos. Posponer archivos e imágenes (T-033) y passkeys fuera de v0.3.x, sin exigirlos para el cierre. La validación con productos puede comenzar antes del cierre, incluso con T-015 bloqueada. Cada release se decidirá según su alcance, sin calendario prefijado.
 
 **Consecuencias:** El objetivo provisional de D-128 no activa multitenancy automáticamente. Retomar T-014c y T-014d exige necesidad justificada de producto, cliente o evolución del proyecto y aprobación expresa del responsable. Se mantienen estados técnicos, dependencias y contratos.
+
+---
+
+### D-134 — Escrituras sensibles de negocio (T-030 ①, C3)
+
+**Estado:** Contrato aprobado e implementado. Verificación focalizada en TASKS_POST_MVP. Complementa D-101 y D-124 a D-126.
+
+**Decisión:** Selección por operación tras los guards HTTP. Auth liga la petición a la sesión concreta y al actor interno. Una transacción raíz de `withSessionWrite` comprueba cuenta activa, identidad y vigencia sin renovar la sesión. Con RBAC exige un permiso declarado y efectivo mediante `hasPermission`. Sin RBAC solo admite `null`. El módulo comprueba el recurso y escribe mediante la transacción recibida.
+
+**Motivo:** En D, una sesión revocada después del guard permitió terminar con 204. La comprobación protegida ordena las escrituras frente a cambios de autoridad sin bloquear la institución para todas las operaciones. La revocación posterior no deshace un commit.
+
+---
+
+### D-135 — Eventos globales declarados por el negocio (T-030 ①, C4)
+
+**Estado:** Contrato aprobado e implementado. Amplía D-105 y D-126 en aplicaciones con Auth sin multitenancy.
+
+**Decisión:** Componer explícitamente nombres `business.<recurso>.<acción>` en código. Mantener el catálogo interno, la tabla global, los controles SQL y el escritor transaccional. Solo se añade `resource_id`, obligatorio para estos eventos y nulo en los internos. La referencia es un UUID textual canónico en minúsculas. El módulo decide cuándo se produjo un cambio auditable. El servidor aporta actor, correlación, fecha e identificador de evento.
+
+**Motivo:** El catálogo cerrado rechazó el evento de D. Se conservan las restricciones con migraciones versionadas. Al retirar o renombrar, mover el nombre anterior a `retired` para preservar el historial del CHECK y excluirlo de nuevas emisiones por la aplicación. Sin registro dinámico ni sincronización adicional.
 
 ---
 

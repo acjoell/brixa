@@ -169,6 +169,7 @@ describe("persistencia de Auth", () => {
               "0008_login_reservations",
               "0009_platform_admin_abuse_audit",
               "0010_password_change_abuse_audit",
+              "0011_business_audit",
             ]);
             await fs.access(path.join(outputDir, "drizzle/meta/0010_snapshot.json"));
             await fs.access(path.join(outputDir, "drizzle/meta/0009_snapshot.json"));

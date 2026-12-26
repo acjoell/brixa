@@ -75,7 +75,7 @@ En v0.3.x, **aprobado** indica qué se autorizó, **implementado** exige código
 | T-014d | BLOQUEADA | T-014b1, T-014c |
 | INV-09 e INV-10 | COMPLETADAS | Revisión de v0.3.0 y comparación con Better Auth 1.7.31 |
 | T-024 a T-028 | PENDIENTES | T-014a completada. Alcance y relaciones específicas en §7 |
-| T-030 | EN PROGRESO | A–D investigados. |
+| T-030 | EN PROGRESO | A–D investigados. Incremento ① implementado (D-134 y D-135) |
 | T-031 | PENDIENTE | T-029 completada. Independiente de las extensiones de Auth |
 | T-032 | PENDIENTE | Frontend. Diseño PWA pendiente de aprobación |
 | T-033 | PENDIENTE | Investigación pospuesta fuera de v0.3.x (D-133) |
@@ -1065,7 +1065,13 @@ Se generaron y validaron cuatro muestras aisladas sin instalar dependencias: ful
 
 ### T-030 — Consolidación modular y ejercicio de extensión
 
-**Estado:** EN PROGRESO. Investigación A–D concluida según el responsable. El ejercicio de D reprodujo un 204 tras revocar solo la sesión, un 403 al retirar permiso y rollback ante un evento ajeno al catálogo.
+**Estado:** EN PROGRESO. Investigación A–D concluida según el responsable. El ejercicio de D reprodujo un 204 tras revocar solo la sesión, un 403 al retirar permiso y rollback ante un evento ajeno al catálogo. El incremento ① implementa exclusivamente C3 y C4 (D-134 y D-135).
+
+**Evidencia focalizada de ① (2026-12-26).** Node 24.22.1. En backends desechables con RBAC se verificaron PostgreSQL 17 y SQLite en JS y TS. Sin RBAC se probaron PostgreSQL TS y SQLite JS. Ambos transportes en cada backend con los guards del servidor. Compilación de los tres TS, lint focal de los seis y derivación sincronizada. 30 pruebas del repositorio (14 de composición, rutas e inventario y 16 seleccionadas del generador). En la revisión final pasaron 25 pruebas SQLite TS de sesiones, HTTP, administración, auditoría y migración y una de HTTP RBAC PostgreSQL JS con `app_exec`.
+
+Para reproducir el contrato en un backend temporal, declarar `business.demo.saved` según ARCHITECTURE, generar y revisar la migración y copiar `scripts/fixtures/business-operations.js` a la raíz del backend. Ejecutar `node --import tsx business-operations.js` en TS o `node business-operations.js` en JS. La prueba migra una base vacía. PostgreSQL requiere `BRIXA_TEST_BUSINESS_POSTGRES_URL` de `table_owner` y `BRIXA_TEST_RBAC_APP_PASSWORD` para la misma base desechable aprovisionada. SQLite usa un archivo nuevo. Usa una fila de prueba como recurso y aísla la retirada de permiso bajo `lockAffected` para distinguirla de la invalidación simultánea de sesiones.
+
+Se comprobaron ambos órdenes frente a logout y retirada de permiso, identidad, expiración, cuenta deshabilitada, idempotencia, rollback y restricciones SQL. Una migración adicional TS retiró el evento y añadió otro conservando las 21 filas previas en cada motor. SQLite rechazó el SQL de reconstrucción sin protecciones. El ejercicio no incorpora dominio permanente, no amplía D-127 ni acredita combinaciones de extremo a extremo. Quedan fuera CI, matrices generales y la incidencia de INSERT de D. T-030 sigue abierta.
 
 - **B · Organización y límites.** Contrastar la organización existente y los puntos de extensión con las necesidades de un módulo nuevo. Identificar qué archivos del núcleo habría que tocar, dependencias necesarias y evitables, límites comprobables y carencias demostradas. Entregar un mapa y propuestas mínimas para revisión, sin fijar de antemano carpetas, interfaces, persistencia ni registro de módulos.
 - **C · Integración.** Distinguir declaración y sincronización de permisos de la protección efectiva de las rutas. Examinar el paso explícito de `ActorContext`, autorización del recurso, persistencia, revalidación y auditoría transaccional. Aprovechar los contratos de Auth y RBAC sin duplicar controles ni exponer detalles innecesarios al negocio.

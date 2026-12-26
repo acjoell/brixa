@@ -1,3 +1,8 @@
+import { randomUUID } from "node:crypto";
+
+import { withSessionWrite } from "../db/session-write.js";
+import { parseSessionConfig } from "./session-config.js";
+import { businessAudit } from "./system-audit.js";
 import { URL, URLSearchParams } from "node:url";
 import express from "express";
 
@@ -14,15 +19,19 @@ import { createLoginService } from "./login.js";
 import { createLoginAbuseService } from "./login-abuse.js";
 import { createManagedActivationService } from "./managed-activation.js";
 import { parsePasswordPolicy } from "./password-policy.js";
-import { createSessionService } from "./sessions.js";
+import { createSessionService, isSessionValid, readSession, tokenDigest } from "./sessions.js";
 
 export const authRoutes = express();
 authRoutes.disable("x-powered-by");
 let businessAuth;
 
+// La prueba es privada y pertenece a esta petición y a esta instancia de Auth.
+const proofs = new WeakMap();
+
 export function requireAuth({ intentionalActivity = false } = {}) {
   return (req, res, next) => {
     res.set("Cache-Control", "no-store");
+    proofs.delete(req);
     const runtime = businessAuth;
     if (!runtime) {
       res.status(503).json({ error: "Service Unavailable" });
@@ -32,20 +41,28 @@ export function requireAuth({ intentionalActivity = false } = {}) {
     const internalError = () => res.status(500).json({ error: "Internal Server Error" });
     const authenticate = async () => {
       let userId;
+      let hash;
       try {
+        const token = runtime.transport.readToken(req);
+        hash = tokenDigest(token);
         userId = await runtime.sessions.validateSession(
-          runtime.transport.readToken(req),
+          token,
           intentionalActivity === true && isMutableMethod(req.method),
         );
       } catch {
         internalError();
         return;
       }
-      if (!userId) {
+      if (!userId || !hash) {
         res.status(401).json({ error: "Unauthorized" });
         return;
       }
-      req.auth = { userId };
+      const identity = Object.freeze({ userId });
+      const actor = Object.freeze({ userId, requestId: randomUUID() });
+      req.auth = identity;
+      res.set("X-Request-Id", actor.requestId);
+      proofs.set(req, { identity, actor, hash, runtime });
+      res.once("close", () => proofs.delete(req));
       next();
     };
 
@@ -61,6 +78,29 @@ export function requireAuth({ intentionalActivity = false } = {}) {
       internalError();
     }
   };
+}
+
+// Tras los guards HTTP. Las reglas del recurso y sus escrituras pertenecen al callback.
+export async function executeSensitiveOperation(req, permission, operation) {
+  const proof = proofs.get(req);
+  const unauthorized = { status: 401 };
+  if (!proof || req.auth !== proof.identity || proof.runtime !== businessAuth) return unauthorized;
+  const { actor, runtime, hash } = proof;
+  try {
+    return await withSessionWrite(runtime.database, actor.userId, hash, async (tx) => {
+      const [session] = await readSession(tx, hash);
+      if (!isSessionValid(runtime.config, session, Date.now()) || session.userId !== actor.userId)
+        return unauthorized;
+      // @@INSERT:permissionCheck@@
+      if (proofs.get(req) !== proof || req.auth !== proof.identity || runtime !== businessAuth)
+        return unauthorized;
+      const value = await operation({ actor, tx, recordBusinessAudit: businessAudit(tx, actor) });
+      return { status: 200, value };
+    });
+  } catch {
+    // Ni el error del driver (puede incluir la prueba) ni los datos de negocio salen al log.
+    throw new Error("SENSITIVE_OPERATION_FAILED");
+  }
 }
 
 export const protectApiDocs = (req, res, next) => {
@@ -132,6 +172,6 @@ export async function initializeAuthHttp(
       passwordPolicy,
     ),
   );
-  businessAuth = { transport, sessions };
+  businessAuth = { transport, sessions, database, config: parseSessionConfig(env) };
   // @@INSERT:docsGuard@@
 }

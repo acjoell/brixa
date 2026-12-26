@@ -292,6 +292,14 @@ La información personal debe tratarse con criterios de minimización y protecci
    - **Proyectos sin multitenancy:** La auditoría opera únicamente en el ámbito global (`audit_log_system`) sin generar infraestructura de tablas ni políticas RLS organizacionales.
    - **Limitación documentada:** La inmutabilidad relacional protege a nivel de aplicación; no se promete inmutabilidad absoluta frente a superusuarios del motor de base de datos PostgreSQL. En v1 no se incluye panel visual empresarial de auditoría ni integración SIEM obligatoria.
 
+### Operaciones sensibles y eventos de negocio (D-134 y D-135)
+
+La prueba permanece en Auth, asociada a la petición mediante WeakMap y eliminada al cerrarse la respuesta. El actor inmutable contiene solo `userId` y `requestId`. Reemplazar la identidad o reutilizarla en otra petición no acredita sesión. No tomar actor, correlación, fecha, permiso ni nombre de evento del cuerpo o cabeceras del cliente.
+
+PostgreSQL adquiere `FOR SHARE` sobre la cuenta y después `FOR UPDATE` sobre la sesión. El primero entra en conflicto con la deshabilitación y con `FOR NO KEY UPDATE` de `lockAffected` o del bloqueo institucional para el principal. Logout y renovación siguen cuenta → sesión y una revocación directa actualiza la misma sesión. SQLite reserva la escritura mediante `BEGIN IMMEDIATE` y reintenta de forma acotada antes del callback. Releer tras bloquear devuelve 401 ante sesión no vigente, actor discrepante o cuenta inactiva y 403 ante permiso insuficiente con sesión válida. Si se revocaron ambos prevalece 401. Estos contratos requieren que los cambios de autoridad pasen por los escritores coordinados de Brixa.
+
+El evento de éxito se espera en la misma transacción que la mutación efectiva. Omitirlo en operaciones sin cambio. Se conserva la vía independiente de denegaciones auditables. Los eventos de negocio exigen actor y recurso y no admiten campos de gobierno RBAC. El CHECK incluye nombres retirados para conservar filas históricas. El escritor de aplicación impide reutilizarlos. Las garantías de procedencia presuponen código de servidor confiable y no protegen frente a SQL arbitrario con privilegio de inserción.
+
 ## 10. Dependencias y cadena de suministro
 
 Las dependencias deben elegirse considerando su mantenimiento, reputación, licencia y necesidad real.

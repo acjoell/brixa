@@ -1,3 +1,5 @@
+import { businessEvents } from "./business-events.js";
+
 import { randomUUID } from "node:crypto";
 
 import { auditLogSystem } from "../db/schema.js";
@@ -5,9 +7,27 @@ import { isDenialEvent, systemAuditEvents } from "./audit-events.js";
 
 // Petición HTTP o invocación CLI: el llamador aporta la correlación de confianza.
 export async function recordSystemAudit(database, input) {
-  const { event, actorId, requestId } = input;
+  if (!systemAuditEvents.includes(input.event)) throw new Error("Evento de auditoría no válido.");
+  await insertAudit(database, input, input.event, null);
+}
+
+// El contexto procede de Auth. El módulo solo aporta el nombre y el UUID del recurso.
+export function businessAudit(tx, actor) {
+  const context = { actorId: actor.userId, requestId: actor.requestId };
+  return async (event, resourceId) => {
+    if (
+      !businessEvents.current.includes(event) ||
+      typeof resourceId !== "string" ||
+      !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(resourceId)
+    )
+      throw new Error("Evento o recurso de negocio no válido.");
+    await insertAudit(tx, context, event, resourceId);
+  };
+}
+
+async function insertAudit(database, input, event, resourceId) {
+  const { actorId, requestId } = input;
   if (
-    !systemAuditEvents.includes(event) ||
     typeof requestId !== "string" ||
     requestId.length === 0 ||
     requestId.length > 128 ||
@@ -25,6 +45,7 @@ export async function recordSystemAudit(database, input) {
     // @@INSERT:details@@
     id: randomUUID(),
     event,
+    resourceId,
     actorId,
     requestId,
     createdAt: new Date(),

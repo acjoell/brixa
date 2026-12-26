@@ -1760,6 +1760,7 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
       tag: "0015_local_account",
       breakpoints: true,
     });
+
     await fs.writeFile(journalFile, JSON.stringify(journal, null, 2) + "\n");
     for (const folder of [overlay, path.join(templatesDir(), "rbac")])
       await copyDir(path.join(folder, language), backend, path.basename(backend));
@@ -1800,29 +1801,81 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
     });
   }
 
-  await compose("db/migrate", {
-    requireHistory: [
-      "if (",
-      '  !sqlFiles.includes("0011_rbac.sql") ||',
-      '  !sqlFiles.includes("0012_role_created.sql") ||',
-      '  !sqlFiles.includes("0013_role_governance.sql") ||',
-      '  !sqlFiles.includes("0014_user_status.sql") ||',
-      '  !sqlFiles.includes("0015_local_account.sql")',
-      ")",
-      '  throw new Error("Falta la migración RBAC.");',
-    ],
-    beforeMigrate: [
-      'const { checkInstallation, synchronize } = await import("./rbac-migrate.js");',
-      (postgres ? "await " : "") + "checkInstallation(client);",
-    ],
-    afterMigrate: [
-      "try {",
-      "  await synchronize(client);",
-      "} catch {",
-      '  throw new Error("Esquema migrado. Falló la sincronización RBAC.");',
-      "}",
-    ],
-  });
+  if (options.auth) {
+    const history = path.join(backend, "drizzle");
+    const journalFile = path.join(history, "meta/_journal.json");
+    const journal = JSON.parse(await fs.readFile(journalFile, "utf8")) as {
+      entries: { idx: number; version: string; when: number; tag: string; breakpoints: boolean }[];
+    };
+    const auditIndex = rbac ? 16 : 11;
+    const prefix = String(auditIndex).padStart(4, "0");
+    const tag = prefix + "_business_audit";
+    const source = path.join(
+      templatesDir(),
+      (rbac ? "rbac-" : "auth-") + database,
+      "business-audit",
+    );
+    const previous = journal.entries.at(-1);
+    if (!previous || previous.idx !== auditIndex - 1 || previous.when >= 1798000000000)
+      throw new Error("Historial incompatible con la auditoría de negocio.");
+    for (const file of [tag + ".sql", "meta/" + prefix + "_snapshot.json"])
+      await fs.copyFile(
+        path.join(source, file),
+        path.join(history, file),
+        fs.constants.COPYFILE_EXCL,
+      );
+    journal.entries.push({
+      idx: auditIndex,
+      version: previous.version,
+      when: 1798000000000,
+      tag,
+      breakpoints: true,
+    });
+    await fs.writeFile(journalFile, JSON.stringify(journal, null, 2) + "\n");
+  }
+
+  // Drizzle Kit no conserva WITHOUT ROWID ni triggers al reconstruir SQLite.
+  const auditHistory =
+    options.auth && !postgres
+      ? [
+          "for (const file of sqlFiles) {",
+          '  const migration = fs.readFileSync(path.join(migrationsFolder, file), "utf8");',
+          '  if (!migration.includes("__new_audit_log_system")) continue;',
+          '  if (!migration.includes("WITHOUT ROWID") ||',
+          '      ["update", "delete", "replace"].some((op) => !migration.includes("CREATE TRIGGER audit_system_no_" + op)))',
+          '    throw new Error("Revisar protección append-only de audit_log_system en " + file);',
+          "}",
+        ]
+      : [];
+  await compose(
+    "db/migrate",
+    {
+      requireHistory: [
+        "if (",
+        '  !sqlFiles.includes("0011_rbac.sql") ||',
+        '  !sqlFiles.includes("0012_role_created.sql") ||',
+        '  !sqlFiles.includes("0013_role_governance.sql") ||',
+        '  !sqlFiles.includes("0014_user_status.sql") ||',
+        '  !sqlFiles.includes("0015_local_account.sql")',
+        ")",
+        '  throw new Error("Falta la migración RBAC.");',
+        ...auditHistory,
+      ],
+      beforeMigrate: [
+        'const { checkInstallation, synchronize } = await import("./rbac-migrate.js");',
+        (postgres ? "await " : "") + "checkInstallation(client);",
+      ],
+      afterMigrate: [
+        "try {",
+        "  await synchronize(client);",
+        "} catch {",
+        '  throw new Error("Esquema migrado. Falló la sincronización RBAC.");',
+        "}",
+      ],
+    },
+    "src",
+    { requireHistory: auditHistory },
+  );
   if (!postgres)
     await compose(
       "sqlite-files.test",
@@ -1851,6 +1904,9 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
   ];
   await compose("db/schema", {
     tables: ['export * from "./rbac-schema.js";'],
+    businessFields: [
+      '"role_id IS NULL AND target_role_id IS NULL AND permission_id IS NULL AND target_user_id IS NULL AND previous_value IS NULL AND new_value IS NULL AND " +',
+    ],
     auditFields: fields.map((key) => {
       const column = key.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase());
       const type = postgres && key.endsWith("Id") && key !== "permissionId" ? "uuid" : "text";
@@ -1891,6 +1947,9 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
   await compose(
     "auth/http-runtime",
     {
+      permissionCheck: [
+        "if (!permission || !(await hasPermission(tx, actor, permission))) return { status: 403 };",
+      ],
       administration: ['const { createRoleService } = await import("../rbac/administration.js");'],
       accounts: [
         "accounts: createRoleService(writer, denials, env),",
@@ -1902,6 +1961,7 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
         "},",
       ],
       docsImport: [
+        'import { hasPermission } from "../rbac/effective-permissions.js";',
         'import { createRoleQueries } from "../rbac/queries.js";',
         "export const rbacRoutes = express.Router();",
         ...(options.apiDocs
@@ -1918,6 +1978,7 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
     },
     "src",
     {
+      permissionCheck: ["if (permission !== null) return { status: 403 };"],
       docsImport: ['import { isInitialAdministrator } from "./initial-administrator.js";'],
       docsGuard: await readFragment(path.join(templatesDir(), "auth", language), "http.docs-guard"),
     },

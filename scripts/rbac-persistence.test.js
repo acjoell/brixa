@@ -21,6 +21,7 @@ it.each(["postgres", "sqlite"])(
         expect(await file("ordinary", name)).not.toMatch(/rbac|@@INSERT:/i);
       const journal = "drizzle/meta/_journal.json";
       const previous = JSON.parse(await file("ordinary", journal));
+      expect(previous.entries.pop()).toMatchObject({ idx: 11, tag: "0011_business_audit" });
       for (const language of ["ts", "js"]) {
         const apiDocs = language === "ts";
         expect(
@@ -33,6 +34,7 @@ it.each(["postgres", "sqlite"])(
           }),
         ).toEqual({ ok: true });
         const history = JSON.parse(await file(language, journal));
+        expect(history.entries.pop()).toMatchObject({ idx: 16, tag: "0016_business_audit" });
         expect(history.entries.slice(0, -5)).toEqual(previous.entries);
         expect(history.entries.at(-5)).toMatchObject({ idx: 11, tag: "0011_rbac" });
         expect(history.entries.at(-4)).toMatchObject({ idx: 12, tag: "0012_role_created" });
@@ -46,6 +48,7 @@ it.each(["postgres", "sqlite"])(
         }
         const json = async (n) =>
           JSON.parse(await file(language, "drizzle/meta/" + n + "_snapshot.json"));
+        expect((await json("0016")).prevId).toBe((await json("0015")).id);
         expect((await json("0015")).prevId).toBe((await json("0014")).id);
         expect((await json("0014")).prevId).toBe((await json("0013")).id);
         expect((await json("0013")).prevId).toBe((await json("0012")).id);
@@ -80,6 +83,12 @@ it.each(["postgres", "sqlite"])(
           db.exec(await file("ts", "drizzle/0013_role_governance.sql"));
           db.exec(await file("ts", "drizzle/0014_user_status.sql"));
           db.exec(await file("ts", "drizzle/0015_local_account.sql"));
+          db.exec(await file("ts", "drizzle/0016_business_audit.sql"));
+          expect(() =>
+            db.exec(
+              "INSERT INTO audit_log_system(id,event,resource_id,request_id,created_at) VALUES('bad','logout','fake','req',1)",
+            ),
+          ).toThrow(/audit_system_resource/);
           expect(
             db.prepare("SELECT role_id,new_value FROM audit_log_system WHERE id='prior2'").get(),
           ).toEqual({ role_id: "role", new_value: "Principal" });

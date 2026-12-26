@@ -61,6 +61,7 @@ it("persiste solo los campos de auditoría permitidos y conserva la correlación
     const rows = await db.select().from(schema.auditLogSystem);
     expect(rows).toHaveLength(2);
     expect(rows).toContainEqual({
+      resourceId: null,
       // @@INSERT:logoutFields@@
       event: "logout",
       actorId: id,
@@ -69,6 +70,7 @@ it("persiste solo los campos de auditoría permitidos y conserva la correlación
       createdAt: expect.any(Date),
     });
     expect(rows).toContainEqual({
+      resourceId: null,
       // @@INSERT:bootstrapFields@@
       event: "bootstrap",
       actorId: null,

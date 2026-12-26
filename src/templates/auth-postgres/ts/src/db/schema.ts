@@ -1,3 +1,5 @@
+import { businessEvents } from "../auth/business-events.js";
+import type { BusinessEvent } from "../auth/business-events.js";
 import { systemAuditEvents } from "../auth/audit-events.js";
 import type { SystemAuditEventName } from "../auth/audit-events.js";
 import { sql } from "drizzle-orm";
@@ -50,11 +52,20 @@ export const sessions = pgTable(
   ],
 );
 
+// Los nombres se validan antes de interpolarlos en el CHECK de la migración.
+const auditNames = [...systemAuditEvents, ...businessEvents.history];
+const businessResource = businessEvents.history.length
+  ? "(event LIKE 'business.%' AND actor_id IS NOT NULL AND resource_id IS NOT NULL AND resource_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' AND " +
+    // @@INSERT:businessFields@@
+    "1=1) OR "
+  : "";
+
 export const auditLogSystem = pgTable(
   "audit_log_system",
   {
     id: uuid("id").notNull().primaryKey(),
-    event: text("event").$type<SystemAuditEventName>().notNull(),
+    event: text("event").$type<SystemAuditEventName | BusinessEvent>().notNull(),
+    resourceId: text("resource_id"),
     // @@INSERT:auditFields@@
     actorId: uuid("actor_id").references(() => users.id),
     requestId: text("request_id").notNull(),
@@ -62,8 +73,12 @@ export const auditLogSystem = pgTable(
   },
   (table) => [
     check(
+      "audit_system_resource",
+      sql.raw(businessResource + "(event NOT LIKE 'business.%' AND resource_id IS NULL)"),
+    ),
+    check(
       "audit_system_event",
-      sql.raw("event IN (" + systemAuditEvents.map((name) => "'" + name + "'").join(",") + ")"),
+      sql.raw("event IN (" + auditNames.map((name) => "'" + name + "'").join(",") + ")"),
     ),
     check("audit_system_correlation", sql`request_id ~ '^[A-Za-z0-9._:-]{1,128}$'`),
     index("audit_system_request_idx").on(table.requestId),

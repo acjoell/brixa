@@ -1,3 +1,6 @@
+import { businessEvents } from "./business-events.js";
+import type { BusinessEvent } from "./business-events.js";
+import type { ActorContext } from "./managed-activation.js";
 import { randomUUID } from "node:crypto";
 import type { AuthDatabase } from "../db/session-write.js";
 import { auditLogSystem } from "../db/schema.js";
@@ -21,9 +24,32 @@ export async function recordSystemAudit(
   database: Pick<AuthDatabase, "insert">,
   input: SystemAuditEvent,
 ) {
-  const { event, actorId, requestId } = input;
+  if (!systemAuditEvents.includes(input.event)) throw new Error("Evento de auditoría no válido.");
+  await insertAudit(database, input, input.event, null);
+}
+
+// El contexto procede de Auth. El módulo solo aporta el nombre y el UUID del recurso.
+export function businessAudit(tx: Pick<AuthDatabase, "insert">, actor: ActorContext) {
+  const context = { actorId: actor.userId, requestId: actor.requestId };
+  return async (event: BusinessEvent, resourceId: string) => {
+    if (
+      !businessEvents.current.includes(event) ||
+      typeof resourceId !== "string" ||
+      !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(resourceId)
+    )
+      throw new Error("Evento o recurso de negocio no válido.");
+    await insertAudit(tx, context, event, resourceId);
+  };
+}
+
+async function insertAudit(
+  database: Pick<AuthDatabase, "insert">,
+  input: AuditContext,
+  event: SystemAuditEventName | BusinessEvent,
+  resourceId: string | null,
+) {
+  const { actorId, requestId } = input;
   if (
-    !systemAuditEvents.includes(event) ||
     typeof requestId !== "string" ||
     requestId.length === 0 ||
     requestId.length > 128 ||
@@ -41,6 +67,7 @@ export async function recordSystemAudit(
     // @@INSERT:details@@
     id: randomUUID(),
     event,
+    resourceId,
     actorId,
     requestId,
     createdAt: new Date(),

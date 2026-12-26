@@ -45,7 +45,7 @@ it.runIf(Boolean(url))(
       await migrate(second, { migrationsFolder: "drizzle" });
       expect(
         (await a.query("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations")).rows[0].n,
-      ).toBe(16);
+      ).toBe(17);
       expect(
         (
           await a.query(

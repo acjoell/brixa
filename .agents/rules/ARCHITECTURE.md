@@ -150,6 +150,24 @@ Los contratos compartidos deben limitarse a los tipos, funciones o interfaces qu
 
 No se deben crear directorios de código compartido que terminen convirtiéndose en un depósito de utilidades sin cohesión.
 
+### Escritura y auditoría de negocio (T-030 ①)
+
+Tras `requireAuth()` y, con RBAC, `requirePermission(db, permiso)`, importar `executeSensitiveOperation` de `auth/http-runtime`. El permiso es una constante de servidor, o `null` en Auth solo. Ejemplo ilustrativo dentro de un handler con RBAC:
+
+```ts
+const result = await executeSensitiveOperation(req, "sales.approve", async ({ actor, tx, recordBusinessAudit }) => {
+  const sale = await approveIfAllowed(tx, actor, saleId);
+  if (sale.changed) await recordBusinessAudit("business.sales.approved", sale.id);
+  return sale;
+});
+```
+
+El handler traduce `status` 401/403 con los errores HTTP vigentes. Con 200 recibe `value` y elige la respuesta de negocio. El módulo aplica titularidad, ámbito, estado, disponibilidad e integridad dentro de `tx`. Debe esperar cada escritura y propagar fallos para revertir. Las excepciones salen como `SENSITIVE_OPERATION_FAILED`. No abrir otra transacción, retener el callback ni hacer E/S externa bajo bloqueo. El adaptador interno `businessAudit(tx, actor)` de `auth/system-audit` liga el registro a un ActorContext de confianza en una transacción existente.
+
+Para extender el catálogo, importar listas estáticas en `auth/business-events` y agregarlas a `modules`. Usar dos segmentos de letras ASCII minúsculas o dígitos con guiones interiores simples tras `business.` y un máximo total de 128 caracteres. Mover las bajas a `retired`. El historial ordenado alimenta el esquema y solo los nombres activos habilitan el registro. La migración base 0011 (Auth) o 0016 (RBAC) añade la columna con el catálogo de negocio vacío.
+
+Ejecutar `npm run db:generate`, revisar y versionar el SQL y snapshot antes de `npm run db:migrate`. En PostgreSQL revisar ambos CHECK y aplicar como `table_owner`. Si Drizzle reconstruye SQLite, eliminar los PRAGMA que desactivan claves externas, conservar `WITHOUT ROWID`, copiar todas las columnas, índices y FK y reponer los tres triggers con sus separadores desde 0010 (Auth) o 0015 (RBAC). El migrador detecta la reconstrucción estándar de Drizzle sin esas marcas. Es una comprobación textual. Revisar el SQL y probar sobre una copia desechable con historial sigue siendo necesario.
+
 ### RBAC de aplicación (T-014b1, implementada y aceptada)
 
 El CLI ofrece RBAC desactivado por defecto con Auth y persistencia (D-127). Sin selección, el generador omite los overlays, tablas, rutas y permisos RBAC. Con RBAC, `npm run db:migrate` sincroniza el catálogo incluso sin cambios de esquema. El arranque solo comprueba compatibilidad. Auth acredita la identidad y propaga `ActorContext`. El evaluador resuelve por petición la unión de permisos activos de los roles asignados. Las mutaciones revalidan la autoridad tras bloquear y confirman revocaciones y auditoría en la misma transacción (D-124 a D-126).

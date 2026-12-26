@@ -6,7 +6,7 @@ export function withSessionWrite<T>(
   database: typeof db,
   userId: string,
   hash: string | null,
-  operation: (tx: Pick<typeof db, "select" | "insert" | "update">) => Promise<T>,
+  operation: (tx: Pick<typeof db, "select" | "insert" | "update" | "delete">) => Promise<T>,
 ) {
   return database.transaction(async (tx) => {
     await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("share");

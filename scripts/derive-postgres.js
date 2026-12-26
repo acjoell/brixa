@@ -191,6 +191,7 @@ const groups = {
     overlays: ["auth-postgres", "auth-sqlite"],
     files: [
       "src/auth/audit-events.ts",
+      "src/auth/business-events.ts",
       "src/auth/admin-denial-budget.ts",
       "src/auth/initial-administrator.ts",
       "src/auth/bootstrap.ts",

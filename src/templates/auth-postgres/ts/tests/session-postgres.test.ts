@@ -252,6 +252,7 @@ describe.runIf(enabled)("sesiones PostgreSQL aisladas", () => {
         JSON.stringify({ ...journal, entries: [...journal.entries.slice(0, 2), platformAudit] }),
       );
       await migrate(database, { migrationsFolder });
+      await first.query("ALTER TABLE audit_log_system ADD resource_id text");
       // @@INSERT:auditColumns@@
     } finally {
       await rm(migrationsFolder, { recursive: true, force: true });

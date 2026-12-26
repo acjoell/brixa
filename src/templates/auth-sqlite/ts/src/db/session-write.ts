@@ -6,7 +6,7 @@ export function withSessionWrite<T>(
   database: AuthDatabase,
   _userId: string,
   _hash: string | null,
-  operation: (tx: Pick<AuthDatabase, "select" | "insert" | "update">) => Promise<T>,
+  operation: (tx: Pick<AuthDatabase, "select" | "insert" | "update" | "delete">) => Promise<T>,
 ) {
   return database.transaction(operation);
 }

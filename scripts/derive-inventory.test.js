@@ -23,7 +23,7 @@ it("restaura exactamente todos los pares y fragmentos desde sus fuentes y es ide
     ["frontend-react-js", 7],
     ["database-sqlite/js", 7],
     ["api-docs/js", 7],
-    ["auth/js", 50],
+    ["auth/js", 51],
     ["rbac/js", 22],
     ["rbac-postgres/js", 8],
     ["rbac-sqlite/js", 9],

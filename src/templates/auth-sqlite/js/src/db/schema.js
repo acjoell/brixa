@@ -1,3 +1,5 @@
+import { businessEvents } from "../auth/business-events.js";
+
 import { systemAuditEvents } from "../auth/audit-events.js";
 
 import { sql } from "drizzle-orm";
@@ -50,11 +52,20 @@ export const sessions = sqliteTable(
   ],
 );
 
+// Los nombres se validan antes de interpolarlos en el CHECK de la migración.
+const auditNames = [...systemAuditEvents, ...businessEvents.history];
+const businessResource = businessEvents.history.length
+  ? "(event LIKE 'business.%' AND actor_id IS NOT NULL AND resource_id IS NOT NULL AND typeof(resource_id) = 'text' AND length(resource_id) = 36 AND instr(resource_id,char(0)) = 0 AND resource_id GLOB '????????-????-????-????-????????????' AND length(replace(resource_id,'-','')) = 32 AND resource_id NOT GLOB '*[^0-9a-f-]*' AND " +
+    // @@INSERT:businessFields@@
+    "1=1) OR "
+  : "";
+
 export const auditLogSystem = sqliteTable(
   "audit_log_system",
   {
     id: text("id").notNull().primaryKey(),
     event: text("event").$type().notNull(),
+    resourceId: text("resource_id"),
     // @@INSERT:auditFields@@
     actorId: text("actor_id").references(() => users.id),
     requestId: text("request_id").notNull(),
@@ -62,8 +73,12 @@ export const auditLogSystem = sqliteTable(
   },
   (table) => [
     check(
+      "audit_system_resource",
+      sql.raw(businessResource + "(event NOT LIKE 'business.%' AND resource_id IS NULL)"),
+    ),
+    check(
       "audit_system_event",
-      sql.raw("event IN (" + systemAuditEvents.map((name) => "'" + name + "'").join(",") + ")"),
+      sql.raw("event IN (" + auditNames.map((name) => "'" + name + "'").join(",") + ")"),
     ),
     check(
       "audit_system_correlation",
