@@ -9,6 +9,80 @@ const block = (language: string, ...lines: string[]) =>
 const shell = (...lines: string[]) => block("bash", ...lines);
 const doc = (...sections: string[]) => sections.filter(Boolean).join("\n\n") + "\n";
 
+function reservationExample({ language, database, modality, apiDocs }: UserOptions) {
+  const postgres = database === "postgres";
+  return doc(
+    "## Ejemplo de módulo protegido",
+    "El ejemplo permite crear, consultar y cancelar reservas propias. Crea los archivos del módulo en tu proyecto. Las rutas de archivos de los pasos siguientes son relativas al backend.",
+    "### Declaraciones y migración",
+    "En `src/rbac/catalog." +
+      language +
+      '`, añade a `modules` una lista con un recurso `reservations`. En `actions` incluye una entrada como `{ action: "cancel", description: "Cancelar reservas propias", principalOnly: false }` por acción (read, create y cancel). La sincronización registra los permisos. Comprueba la asignación efectiva antes de probar con una cuenta ordinaria.',
+    "En `src/auth/business-events." +
+      language +
+      "`, añade a `modules` la lista " +
+      code('["business.reservations.created", "business.reservations.cancelled"]') +
+      ". Si retiras un evento, mueve su nombre a `retired` para conservar el historial.",
+    "Exporta `reservations` desde `src/db/schema." +
+      language +
+      "`. Define `id` como clave primaria, `ownerId` como columna `owner_id` que referencia `users.id` y `state` como texto con DEFAULT 'active' y CHECK limitado a 'active' y 'cancelled'. Usa NOT NULL y UUID en minúsculas para ambos identificadores. " +
+      (postgres
+        ? "Usa uuid. Añade a la migración `GRANT SELECT, INSERT(id, owner_id), UPDATE(state) ON reservations TO app_exec;`. Revisa los CHECK de auditoría."
+        : "Usa text para los UUID. Si Drizzle reconstruye audit_log_system, quita los PRAGMA que desactivan claves externas. Conserva WITHOUT ROWID, filas, índices, CHECK y claves externas. Repón los tres triggers de 0015_local_account.sql con sus separadores y comprueba foreign_key_check y el rechazo de UPDATE, DELETE y REPLACE."),
+    "Ejecuta `npm run db:generate`, revisa y versiona la migración y aplica `npm run db:migrate` antes de arrancar. Este último comando también sincroniza permisos.",
+    "### Rutas y reglas del recurso",
+    "En `src/modules/reservations/routes." +
+      language +
+      '` crea dos routers de Express, exporta `api` y monta `api.use("/reservations", routes)`. En `src/app.' +
+      language +
+      '` importa el router y registra `app.use("/v1", api)` después de express.json y antes de los manejadores finales.',
+    "Usa `routes.use(requireAuth())` y después `requirePermission(db, permiso)` en cada ruta. Importa requireAuth y executeSensitiveOperation de `../../auth/http-runtime.js`, requirePermission de `../../rbac/require-permission.js` y db de `../../db/client.js`. Fija el permiso en el servidor. Rechaza intentos de enviar propietario o estado.",
+    "- GET / con `reservations.read` filtra por `req.auth.userId` y devuelve solo id y state.\n" +
+      '- POST / con `reservations.create` usa executeSensitiveOperation con ese mismo permiso. Genera id con randomUUID de node:crypto, inserta en tx y espera `recordBusinessAudit("business.reservations.created", id)` antes de devolver el id. Responde 201 tras confirmar.\n' +
+      "- POST /:id/cancel con `reservations.cancel` valida el UUID y cancela solo una reserva propia activa. Importa reservations como r desde `../../db/schema.js` y and, eq" +
+      (postgres ? ", sql" : "") +
+      " desde drizzle-orm.",
+    "Dentro del callback de creación, omite state para aplicar el valor predeterminado del motor.",
+    block(
+      language,
+      postgres
+        ? "await tx.execute(sql`INSERT INTO reservations (id, owner_id) VALUES (${id}, ${actor.userId})`);"
+        : "await tx.insert(r).values({ id, ownerId: actor.userId });",
+    ),
+    "En el handler de cancelación, después de validar `req.params.id` como cadena UUID en minúsculas y guardarla en id, aplica la transición de forma atómica.",
+    block(
+      language,
+      'const result = await executeSensitiveOperation(req, "reservations.cancel",',
+      "  async ({ actor, tx, recordBusinessAudit }) => {",
+      '    const [changed] = await tx.update(r).set({ state: "cancelled" })',
+      '      .where(and(eq(r.id, id), eq(r.ownerId, actor.userId), eq(r.state, "active")))',
+      "      .returning({ id: r.id });",
+      "    if (!changed) return 404;",
+      '    await recordBusinessAudit("business.reservations.cancelled", id);',
+      "    return 204;",
+      "  },",
+      ");",
+      "res.sendStatus(result.status === 200 ? result.value : result.status);",
+    ),
+    "Selecciona esta utilidad cuando una escritura deba revalidar sesión y permiso tras esperar bloqueos. El ActorContext contiene userId y requestId del servidor. El registro usa ese actor, la correlación y la fecha del servidor. Pasa actor y tx explícitamente a tus reglas. Usa solo tx, propaga los errores para revertir y evita llamadas externas durante la transacción. " +
+      (postgres
+        ? "PostgreSQL bloquea cuenta y sesión."
+        : "SQLite reserva la escritura con BEGIN IMMEDIATE y reintentos acotados.") +
+      " El resultado distingue 401 por sesión inválida y 403 por permiso insuficiente. Con status 200, value contiene el resultado del callback. Una revocación posterior al cambio confirmado no lo deshace.",
+    apiDocs
+      ? "En `src/docs/openapi.json` documenta GET y POST en `/v1/reservations` y POST en `/v1/reservations/{id}/cancel` con id obligatorio en path. Si importas db al montar el router, configura DATABASE_URL para una base de prueba aislada. Ejecuta `npm test -- tests/docs.test." +
+          language +
+          "` y comprueba que quitar una operación hace fallar la cobertura."
+      : "",
+    modality === "fullstack"
+      ? "### Vista y navegación\n\nEn el frontend crea la vista en `src/features/reservations/`. En `src/navigation." +
+          (language === "ts" ? "tsx" : "jsx") +
+          '` añade la Route de `/app/reservations` a protectedRoutes y un Link a workspaceLinks, conservando las entradas administrativas. Desde la vista importa apiRequest y readJson de `../../http.js`. Consulta con `apiRequest("/api/v1/reservations", "GET", [200])`. Si kind es ok, usa readJson con data y valida el resultado. Crea con POST y [201]. Cancela con POST en la URL del recurso seguida de /cancel y [204], sin leer JSON. Muestra errores y vuelve a consultar después de cada cambio.'
+      : "",
+    "Prueba dos cuentas. Sin sesión espera 401 y sin permiso 403. Con permiso, una reserva ajena debe quedar fuera de la lista. En este ejemplo cancelarla o repetir una cancelación devuelve 404 sin otro evento. Fuerza un fallo de auditoría en una base desechable y verifica que la reserva permanece activa.",
+  ).trimEnd();
+}
+
 export async function writeProjectDocs(options: UserOptions): Promise<void> {
   const { outputDir, modality, language, auth, i18n, apiDocs } = options;
   const front = modality !== "backend";
@@ -136,6 +210,11 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
       ? "En el host, Vite y Express pueden trabajar por HTTP en desarrollo local con el origen y proxy indicados en la guía. En la topología completa de Docker con Auth, Nginx es el punto de entrada HTTPS y Express y la base permanecen internos. Si aplazas HTTPS, queda pendiente la preparación con Docker. El procedimiento de host usa una base accesible desde el host; el servicio PostgreSQL de Compose no publica su puerto."
       : "",
     "## Estructura y primera funcionalidad",
+    back
+      ? "Agrupa cada funcionalidad en " +
+          code(backend + "src/modules/") +
+          ". Empieza con su router y sus reglas. Separa validación, casos de uso o consultas cuando crezcan o se reutilicen. Mantén las decisiones de negocio en el módulo y la composición en app."
+      : "",
     front
       ? "En " +
           code(frontend + "src/") +
@@ -240,6 +319,7 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
           ) +
           "\n\nOmite RETURNING si no necesitas el resultado. Cada columna devuelta requiere SELECT. Conserva los privilegios mínimos de app_exec."
       : "",
+    options.rbac ? reservationExample(options) : "",
     "## Comprobaciones",
     front
       ? (full ? "Frontend: " : "") +

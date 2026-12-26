@@ -2731,6 +2731,16 @@ describe("appContent.types.ts — archivo de tipos compartido (TS)", () => {
 
 describe("documentación por variante", () => {
   it.each([
+    ...(["ts", "js"] as const).map((language) => ({
+      modality: "fullstack" as const,
+      language,
+      database: language === "ts" ? ("postgres" as const) : ("sqlite" as const),
+      auth: true,
+      authAppMode: "private" as const,
+      authTransport: "cookie" as const,
+      apiDocs: true,
+      rbac: true,
+    })),
     {
       modality: "fullstack",
       language: "js",
@@ -2787,6 +2797,12 @@ describe("documentación por variante", () => {
         ).children.filter((node) => node.type === "code");
         expect(content.match(/```/g)?.length ?? 0, file).toBe(codeBlocks.length * 2);
         if (file === path.join("docs", "development.md")) {
+          expect(content.includes("## Ejemplo de módulo protegido")).toBe("rbac" in options);
+          if ("rbac" in options) {
+            expect(content).toContain("business.reservations.cancelled");
+            expect(content).toContain(sqlite ? "await tx.insert(r)" : "INSERT INTO reservations");
+            expect(content).toContain("/v1/reservations/{id}/cancel");
+          }
           expect(content.includes("### Errores de carga de better-sqlite3")).toBe(sqlite);
           expect(content.includes('"better-sqlite3": false')).toBe(sqlite);
           expect(codeBlocks.some((block) => block.value?.includes("--force_build=1"))).toBe(sqlite);

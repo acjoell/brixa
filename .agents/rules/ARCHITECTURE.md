@@ -43,6 +43,17 @@ Aplicar puertos y adaptadores de forma selectiva cuando el aislamiento, las prue
 
 Mantener una sola arquitectura para JS y TS, sin selector en el CLI (D-098 y D-130). Los bloques B, C y D de T-030 estudiaron la estructura concreta, las fronteras, los contratos de extensión y la integración práctica. Siguen vigentes los mecanismos ya aprobados, incluido el catálogo de permisos de §7.
 
+### Incorporación de una funcionalidad (T-030)
+
+El recorrido reproducible está en `docs/development.md` de los proyectos con RBAC. Comenzar con `backend/src/modules/<nombre>/` y `frontend/src/features/<nombre>/` en fullstack. En backend independiente se omite el prefijo de aplicación. Separar reglas, consultas o validaciones cuando su tamaño o reutilización lo justifiquen.
+
+En el ejercicio de reservas se modificaron seis puntos de composición bajo los respectivos directorios `src`, además de versionar la migración y sus metadatos.
+
+- El backend monta el router en `app`, incorpora permisos en `rbac/catalog`, nombres de eventos en `auth/business-events` y tablas en `db/schema`. Con API Docs declara los métodos y rutas en `docs/openapi.json`.
+- El frontend compone enlaces y rutas privadas en `navigation`. La vista consume `http` y usa el encabezado de foco de la aplicación. El proxy elimina `/api` antes de Express.
+
+Frente al bloque D, la revalidación y el registro se resuelven con §7. La vista deja de importar el cliente de Auth y el registro de rutas deja de requerir cambios en AuthApp. Persisten la revisión manual del SQL por motor y la declaración explícita de los catálogos. El ciclo entre esquemas no bloqueó el ejercicio y sigue pospuesto.
+
 Ejemplos de módulos potenciales:
 
 - `users`
