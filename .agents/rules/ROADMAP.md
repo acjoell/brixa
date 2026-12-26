@@ -6,7 +6,7 @@ Este documento define la evolución prevista de Brixa, un generador de proyectos
 
 El roadmap establece prioridades y dependencias. No implica que una funcionalidad esté implementada ni que una fecha de entrega esté garantizada.
 
-El estado real del proyecto debe verificarse en el repositorio y contrastarse con `TASKS.md`.
+El estado de ejecución se registra en `TASKS.md` y, después del MVP, en `TASKS_POST_MVP.md`.
 
 Por decisión D-044, la Fase 6 (publicación) se ejecuta antes que la Fase 5 (seguridad y autorización), de modo que la versión `0.1.0` se publica sin autenticación, RBAC ni multitenancy.
 
@@ -20,6 +20,53 @@ Por decisión D-044, la Fase 6 (publicación) se ejecuta antes que la Fase 5 (se
 - No introducir dependencias o abstracciones sin una justificación concreta.
 - Posponer las funcionalidades de seguridad avanzadas hasta disponer de una base de generación estable.
 - Actualizar el roadmap cuando las pruebas o la experiencia de desarrollo justifiquen cambios.
+
+## Consolidación v0.3.x
+
+**Dirección aprobada tras INV-09 e INV-10 (D-128 a D-133).** v0.3.0 está publicada en GitHub. La etapa busca reducir el trabajo de crear y mantener aplicaciones reales. La estabilidad y la experiencia de desarrollo (DX) son prioritarias desde el primer incremento. Los grupos son orientativos y pueden combinarse con aprobación. Las mejoras independientes del frontend pueden avanzar sin esperar a todas las extensiones de Auth. D-017 rige cada release según su alcance, sin versiones individuales ni plazos prefijados.
+
+### 1. Consolidación arquitectónica · T-030
+
+Investigación A–D concluida. T-030 sigue abierta y conserva sus criterios de cierre. El dominio del ejercicio queda fuera de la plantilla predeterminada.
+
+### 2. Calidad del frontend · T-031
+
+Reutilizar lo acreditado y corregir deficiencias observadas. Definir criterios verificables proporcionados a las vistas y composiciones afectadas.
+
+- **Responsive.** Comprobar móvil, tableta y escritorio, navegación lateral y móvil, interacción táctil, formularios, tablas y modales. Incluir Auth y panel RBAC. Evitar desbordamientos y pérdida de acceso a acciones o contenido.
+- **Accesibilidad.** Verificar teclado, foco, contraste claro y oscuro, semántica, etiquetas, errores de formularios y uso con tecnologías de asistencia. Incluir menús, tablas, modales y demás controles interactivos.
+- **SEO técnico básico intrínseco.** Cuidar HTML semántico, títulos por página, idioma, descripciones, metadatos e indexación. Aplicar Open Graph, sitemap y `robots.txt` cuando proceda. Adaptar contenido público a i18n si se selecciona. Mantener privado el contenido protegido. Los controles de indexación como `noindex` nunca sustituyen autenticación ni autorización.
+- **SEO avanzado opcional.** Solo para contenido público con necesidad demostrada. Investigar su alcance sin introducir por defecto SSR, prerenderizado ni cambios de stack.
+
+### 3. Ampliación funcional de Auth · T-024 a T-028
+
+Aplicar [el alcance actualizado de D-111](TASKS_POST_MVP.md#extensiones-futuras-de-auth-d-111) según D-131 y D-132. Conservar Auth y RBAC propios. Priorizar identidad y vinculación, Google por OAuth/OpenID Connect y registro público condicionado. Investigar recuperación administrada y MFA opcional, empezando por TOTP. Evaluar y aprobar componentes especializados antes de integrarlos.
+
+### 4. PWA opcional · T-032
+
+Planificar un manifiesto web, iconos, instalación y actualización segura. Delimitar el alcance del service worker y preservar las garantías de sesión. Excluir por defecto el almacenamiento offline de respuestas privadas. Sin sincronización offline compleja ni generación nativa.
+La investigación de almacenamiento de archivos e imágenes (T-033) y las passkeys (T-025) quedan pospuestas fuera de v0.3.x. Ninguna condiciona el cierre.
+
+### 5. Estabilidad, experiencia de desarrollo y distribución
+
+Resolver pendientes relevantes de T-020 y T-021 contrastando la evidencia más reciente. Revisar T-013e cuando corresponda. Mejorar preparación y documentación de desarrollo, extensión y despliegue. Conservar el inventario acreditado y verificar las nuevas combinaciones (D-053 y D-098). Mantener la revisión periódica de dependencias e imágenes. Revisar criterios de cierre y publicación. Reanudar T-015 al resolverse el bloqueo externo de npm.
+
+### Método y límites de la etapa
+
+Para intervenciones de riesgo bajo o moderado con alcance aprobado, agrupar análisis focalizado, implementación y validación cuando sea útil. Evitar repetir investigaciones resueltas. Identidad, credenciales, sesiones, autorización, recuperación, concurrencia y aislamiento mantienen la investigación, aprobación y pruebas negativas que exige su riesgo.
+
+Se posponen microservicios, reescritura hexagonal estricta, frameworks u ORM sin necesidad demostrada, aplicaciones nativas y de escritorio e incorporación automática de capacidades a proyectos existentes. Tampoco se persigue competir por amplitud tecnológica con Better-T-Stack. Aplican las exclusiones de D-132 sobre teléfono, SMS, SMTP, correo transaccional, recuperación autónoma por comunicaciones externas y entrega automatizada.
+
+T-014c continúa habilitada y sin iniciar, con PostgreSQL RLS y sus contratos intactos. T-014d conserva la dependencia de T-014b1 y T-014c. Ambas se posponen por prioridad. Retomarlas requiere una necesidad justificada y aprobación expresa (D-133).
+
+### Criterios de cierre
+
+- Comprobar en productos reales que las aplicaciones funcionan y que la guía de extensión permite separar negocio e infraestructura. Documentar configuración, preparación, persistencia y despliegue.
+- Preservar las garantías de Auth y RBAC, acreditar los métodos aprobados y la recuperación dentro del modelo administrado vigente. Registrar la resolución de las investigaciones sin convertir cada candidata en obligación.
+- Acreditar calidad visual y funcional, responsive, accesibilidad y SEO aplicable y PWA opcional.
+- Contar con evidencia por variante declarada, sin bloqueantes relevantes y con las limitaciones explícitas. Revisar el cierre contra este alcance sin añadir requisitos hipotéticos.
+
+Se puede desarrollar productos antes del cierre y mientras npm siga bloqueado. Comunicaciones externas, multitenancy y aplicaciones nativas no son requisitos de salida.
 
 ## 3. Fases de desarrollo
 
@@ -156,6 +203,8 @@ Estas capacidades no deben tratarse como simples fragmentos de código. Cada una
 
 **Evolución de Auth después de T-014a:** D-111 establece la dirección de las extensiones [T-024 a T-028](TASKS_POST_MVP.md#extensiones-futuras-de-auth-d-111). El alcance y estado de cada tarea se mantienen en ese registro.
 
+**Prioridad tras v0.3.0 ([D-128](DECISIONS.md#d-128--consolidación-antes-de-multitenancy)).** Consolidar arquitectura y extensibilidad, corregir deficiencias y mejorar la utilidad y la experiencia de desarrolladores y usuarios. Validar con productos reales en incrementos sujetos a aprobación y evidencia. v0.3.x es la familia prevista, sujeta a D-017. T-014c y T-014d se difieren por prioridad, con v0.4.0 como objetivo provisional. T-014d sigue dependiendo de T-014c.
+
 ### Fase 6 — Publicación y mantenimiento
 
 **Objetivo:** distribuir Brixa de forma reproducible y facilitar su evolución.
@@ -206,7 +255,7 @@ No forman parte del MVP inicial, salvo que se apruebe expresamente:
 
 ### Propuestas de backlog en evaluación (sin implementación aprobada)
 
-- **Generación de aplicaciones móviles y evaluación PWA:** se registra en el backlog la posibilidad de reutilizar las plantillas de frontend React y Vite junto con Capacitor para la generación de aplicaciones móviles, orientadas inicialmente a Android y con iOS como posibilidad posterior, así como la evaluación de Progressive Web Apps (PWA). Deberán analizarse en su momento la arquitectura de autenticación móvil, el almacenamiento seguro en dispositivo, la comunicación con el backend y las capacidades offline. **Brixa no soporta actualmente aplicaciones móviles ni PWA; se trata únicamente de una propuesta exploratoria de backlog sin implementación aprobada.**
+- **Aplicaciones móviles.** Sigue pospuesta la propuesta de reutilizar React y Vite mediante Capacitor para Android y eventualmente iOS. Quedan por estudiar autenticación, almacenamiento seguro en dispositivo, comunicación con el backend y capacidades offline. La PWA web tiene planificación independiente en T-032.
 
 ## 6. Gestión de cambios
 

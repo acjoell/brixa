@@ -1,6 +1,6 @@
 # Brixa — Tasks post-MVP
 
-**Estado del documento:** actualizado el 2026-11-07 tras crear el tag `v0.1.0`, incorporar la inspección estática de Antigravity (HEAD `fc1949068373220cc1048deb6f0f6eb0ac88870f`) y contrastarlo con la propuesta de revisión v3. Las decisiones aprobadas están registradas en `DECISIONS.md` (D-060 a D-065). Lo marcado «propuesto» o «pendiente» no debe copiarse a `DECISIONS.md` como confirmado.
+**Antecedente del documento:** actualizado el 2026-11-07 tras crear el tag `v0.1.0`, incorporar la inspección estática de Antigravity (HEAD `fc1949068373220cc1048deb6f0f6eb0ac88870f`) y contrastarlo con la propuesta de revisión v3. Las decisiones aprobadas están registradas en `DECISIONS.md` (D-060 a D-065). Lo marcado «propuesto» o «pendiente» no debe copiarse a `DECISIONS.md` como confirmado.
 **Base:** `TASKS.md`, `DECISIONS.md` (hasta D-065 y P-017), `ROADMAP.md`, el modelo de amenazas de T-014 (borrador, aún fuera del repositorio), las respuestas del responsable del 2026-11-04 y 2026-11-07, y los informes INV-01 a INV-06 (resultados reportados por Antigravity; no reproducidos).
 **Ubicación y nombre:** junto a `TASKS.md`, en `.agents/rules/`. El nombre sigue la convención de los documentos existentes (mayúsculas con guion bajo: `AI_RULES`, `CODE_STANDARDS`, `CHANGE_POLICY`, `PROJECT_VISION`). Si prefieres otro nombre, hay que cambiar las referencias.
 
@@ -31,6 +31,8 @@ Se mantienen los estados de `TASKS.md` (`PENDIENTE`, `EN PROGRESO`, `BLOQUEADA`,
 | **Pendiente de decisión** | Necesita decisión del responsable. |
 
 Una tarea aprobada en alcance conserva detalles propuestos o pendientes de evidencia. Se indican dentro de cada tarea.
+
+En v0.3.x, **aprobado** indica qué se autorizó, **implementado** exige código existente y **acreditado** exige evidencia para la combinación exacta (D-053). El trabajo **planificado** o **pendiente de investigación** sigue PENDIENTE. **Pospuesto** conserva su alcance futuro sin cambiar dependencias técnicas. **Descartado** identifica una alternativa excluida del alcance indicado.
 
 ## 3. Reglas específicas de esta etapa
 
@@ -71,8 +73,16 @@ Una tarea aprobada en alcance conserva detalles propuestos o pendientes de evide
 | T-014b2 | COMPLETADA | T-014b1, T-014a-ui |
 | T-014c | HABILITADA (sin iniciar) | T-014a, T-014-0 (diseño completado), T-018; decisiones de arquitectura RLS consolidadas en D-094 a D-097 y D-104 (comprobación de sintaxis Drizzle Kit pendiente en implementación) |
 | T-014d | BLOQUEADA | T-014b1, T-014c |
+| INV-09 e INV-10 | COMPLETADAS | Revisión de v0.3.0 y comparación con Better Auth 1.7.31 |
+| T-024 a T-028 | PENDIENTES | T-014a completada. Alcance y relaciones específicas en §7 |
+| T-030 | EN PROGRESO | A–D investigados. |
+| T-031 | PENDIENTE | T-029 completada. Independiente de las extensiones de Auth |
+| T-032 | PENDIENTE | Frontend. Diseño PWA pendiente de aprobación |
+| T-033 | PENDIENTE | Investigación pospuesta fuera de v0.3.x (D-133) |
 
-**Orden de ejecución propuesto (actualizado):**
+**Prioridad vigente tras v0.3.0 (D-128 a D-133).** Consolidación y validación con productos reales antes de multitenancy. T-014c y T-014d quedan diferidas por prioridad. Se mantienen los estados técnicos y dependencias de la tabla. T-030 continúa por incrementos sujetos a aprobación. El [roadmap](ROADMAP.md#consolidación-v03x) agrupa el alcance y los criterios de cierre.
+
+**Orden propuesto anterior a D-128 (histórico):**
 
 T-019 ✔ → T-020 y T-021 (en paralelo, sin tocar código) → decisiones P-008, P-012 y P-013 (aprobada en D-098 tras INV-08) → T-017a ✔ → T-017a-ui ✔ → T-017b ✔ → T-018 y T-023 (derivador JS/TS y verify:sync en verde antes de implementar plantillas de Auth/RBAC) → T-014-0 (diseño de identidad, organización y modelo de amenazas sin código) → T-014a ✔ → T-029 ✔ → T-014a-ui ✔ → T-014b1 ✔ → T-014b2 ✔ → T-014c → T-014d.
 
@@ -102,6 +112,8 @@ Cada ficha indica qué pregunta resuelve, qué condiciona, qué evidencia debe e
 | INV-06 | ¿Cómo se construye un arnés de mutaciones sostenible y cómo se prueba el frontend? | T-018, T-014a-ui | Análisis del arnés actual, prototipo de mutaciones, presupuesto de CI, opciones de pruebas de componentes | Sí | Diseño de `verify:security`, nombres de scripts, pruebas del frontend |
 | INV-07 | ¿`crypto.argon2` es estable en cada versión del rango de Node admitido? ¿Qué formato PHC produce o consume la alternativa externa? | T-014a | Páginas oficiales de Node por versión (con URL y fecha), especificación PHC, salida real de la librería candidata | Ligera | Hash: API nativa con `engines` propio o librería externa |
 | INV-08 | ¿Se puede derivar JavaScript de TypeScript con diffs legibles y sin dependencias frágiles? | T-023, T-014a | Piloto sobre un overlay (por ejemplo base de datos), comparación contra el JavaScript existente, `check:sync`, lint del JavaScript derivado | Sí | Completada (D-098) |
+| INV-09 | ¿Qué consolidar tras v0.3.0 para acelerar el desarrollo de aplicaciones reales y extensibles sin perder garantías? | Priorización previa a T-014c y T-014d | Contraste estático del tag, contratos, plantillas, derivación, matriz y evidencia histórica | No | Análisis completado. D-128 aprobó la prioridad. La revisión posterior aprobó el bloque A y el alcance de consolidación (D-129 a D-133). |
+| INV-10 | ¿Conservar o sustituir Auth y RBAC, o reutilizar componentes de Better Auth? | Estrategia de seguridad y T-024 a T-028 | Comparación estática de Brixa v0.3.0 con Better Auth 1.7.31, documentación, código, pruebas publicadas y avisos. Evidencia y límites en D-131 | No | COMPLETADA. A + D aprobadas. B y C descartadas para v0.3.x. Sin dependencia seleccionada. |
 
 ### Seguimiento tras las investigaciones ejecutadas
 
@@ -1030,15 +1042,48 @@ Se generaron y validaron cuatro muestras aisladas sin instalar dependencias: ful
 
 ### Extensiones futuras de Auth (D-111)
 
-Todas están **PENDIENTES**, con dirección aprobada y diseño específico por concretar después de T-014a. Los identificadores corresponden a la numeración global vigente. La sección 13 conserva la equivalencia histórica de los IDs provisionales de la propuesta v3.
+**Dirección aprobada en D-111, D-131 y D-132.** T-024 a T-028 siguen PENDIENTES. T-014a está completada. Conservar las garantías de Auth v1 y reutilizar sesiones y auditoría. Cada ampliación requiere diseño aprobado y evidencia por variante. La numeración identifica tareas, sin imponer una cadena lineal.
 
-| Tarea | Alcance |
+| Tarea | Alcance de v0.3.x y decisiones pendientes |
 |---|---|
-| T-024 | Identificadores y vinculación. Incorporar email, teléfono y username como identificadores de una identidad interna estable, independiente de métodos y concesiones. Acreditar titularidad al vincular métodos y evitar fusiones automáticas por coincidencia de email. |
-| T-025 | Métodos seleccionables y combinables. Incorporar OAuth/OIDC, OTP y passkeys junto con contraseña. Aplicar el contrato de vinculación de T-024 y reutilizar sesiones y auditoría. |
-| T-026 | Modalidades de registro. Seleccionar registro administrado, público o ambos durante la generación. Mantener el administrado por defecto y aplicar D-086 al habilitar el público. |
-| T-027 | Recuperación autónoma y comunicaciones opcionales. Usar canales verificados y contemplar proveedores opcionales de correo y SMS, sin convertirlos en un requisito del núcleo. |
-| T-028 | MFA opcional. Incorporar un segundo factor seleccionable con los métodos compatibles, reutilizando sesiones y auditoría. |
+| T-024 | **Identidad y vinculación.** Mantener la identidad interna estable, independiente de identificadores, métodos y concesiones. Preservar el gobierno de sesiones y permisos de Brixa. Verificar titularidad antes de vincular, prevenir colisiones y apropiación de cuentas y rechazar fusiones automáticas por coincidencia de correo. Sin requisito telefónico. |
+| T-025 | **Métodos.** Conservar correo y contraseña e incorporar Google por OAuth/OpenID Connect con el contrato de T-024. Investigar primero bibliotecas especializadas (D-131). Integrar con identidad, sesiones y RBAC propios, sin sustituir sesiones por tokens del proveedor. Facilitar extensiones futuras sin añadir otras redes sociales sin demanda justificada. La evaluación de passkeys queda pospuesta fuera de v0.3.x. |
+| T-026 | **Registro público opcional.** Mantener el administrado por defecto, sin multitenancy ni privilegios administrativos automáticos (D-086). Investigar primero proveedores de identidad verificados, especialmente Google con T-024/T-025. Aprobar las modalidades tras resolver verificación de identidad, titularidad, abuso y activación. Registro público por correo y contraseña sin aprobar. No incorporar SMTP ni servicios de correo. |
+| T-027 | **Recuperación administrada.** Conservar la recuperación privilegiada local acreditada. Solo se aprueba investigar enlaces administrados bajo los criterios siguientes. Se posponen la recuperación autónoma y las comunicaciones opcionales previstas en D-111. |
+| T-028 | **MFA opcional.** Priorizar la investigación de TOTP, su compatibilidad con los métodos de T-025 y la recuperación sin correo ni SMS. WebAuthn queda como alternativa a evaluar según necesidad, sin adelantar passkeys. Preservar sesiones, revocación y auditoría. Distinguir un método de inicio de sesión de un segundo factor. Mecanismos, bibliotecas y configuración pendientes de aprobación. |
+
+**T-027 · Condiciones de investigación.** Contrastar D-107, D-109, D-121 y D-123 a D-126 antes de aprobar diseño alguno. Evaluar qué componentes de activación inicial se pueden reutilizar distinguiendo los fines de ambos flujos. La investigación no habilita un endpoint ni una acción remota del panel.
+
+- Verificar la identidad mediante el procedimiento administrativo y exigir autoridad explícita para solicitar una recuperación. El administrador entregaría el enlace por un canal externo privado, sin automatización de Brixa ni contraseñas temporales predeterminadas.
+- Proteger al principal y a cuentas de mayor autoridad contra apropiación y escalamiento. Conservar identidad, roles, permisos y restricciones de estado. Impedir restaurar acceso o autoridad retirados, incluso si cambian entre emisión y consumo.
+- Evaluar tokens criptográficamente seguros con persistencia por resumen, caducidad, invalidación de enlaces anteriores, consumo único incluso en concurrencia, prevención de replay y controles de abuso.
+- Definir cuándo revocar sesiones y cómo confirmar cambios y auditoría en la misma transacción. Exigir pruebas negativas de estos límites antes de acreditar la capacidad. Si el coste resulta desproporcionado, mantener el mecanismo actual y presentar al responsable el beneficio y el coste de la ampliación.
+
+**Alcance diferido de D-111.** Se conserva el historial de identificadores (correo, teléfono y nombre de usuario), OTP y canales opcionales. En v0.3.x quedan fuera inicio de sesión y verificación por teléfono, OTP por SMS, proveedores SMS, recuperación autónoma por correo o SMS, SMTP, correo transaccional y comunicaciones automatizadas. Las aplicaciones pueden usar teléfonos y correos como datos de negocio.
+
+---
+
+### T-030 — Consolidación modular y ejercicio de extensión
+
+**Estado:** EN PROGRESO. Investigación A–D concluida según el responsable. El ejercicio de D reprodujo un 204 tras revocar solo la sesión, un 403 al retirar permiso y rollback ante un evento ajeno al catálogo.
+
+- **B · Organización y límites.** Contrastar la organización existente y los puntos de extensión con las necesidades de un módulo nuevo. Identificar qué archivos del núcleo habría que tocar, dependencias necesarias y evitables, límites comprobables y carencias demostradas. Entregar un mapa y propuestas mínimas para revisión, sin fijar de antemano carpetas, interfaces, persistencia ni registro de módulos.
+- **C · Integración.** Distinguir declaración y sincronización de permisos de la protección efectiva de las rutas. Examinar el paso explícito de `ActorContext`, autorización del recurso, persistencia, revalidación y auditoría transaccional. Aprovechar los contratos de Auth y RBAC sin duplicar controles ni exponer detalles innecesarios al negocio.
+- **D · Ejercicio práctico.** Tras aprobar el alcance, validar un módulo protegido ilustrativo fuera de la generación predeterminada. Documentar el recorrido, cambios manuales, tiempo hasta la primera operación y evidencia positiva y negativa, incluida la reversión ante un fallo de auditoría. Registrar limitaciones y comprobar que las variantes afectadas conservan sus garantías.
+
+**Cierre:** Poder explicar y reproducir la incorporación de un módulo de negocio sin convertirlo en requisito de Brixa. Justificar con el ejercicio cualquier cambio arquitectónico propuesto.
+
+### T-031 — Calidad del frontend generado
+
+**Estado:** PENDIENTE. Alcance aprobado en D-130 y D-133. Partir de T-029, T-014a-ui y T-014b2 ya completadas. Aplicar el grupo 2 del [roadmap](ROADMAP.md#consolidación-v03x). Identificar brechas por vista y modalidad, acordar criterios proporcionados y acreditar las correcciones en las variantes afectadas. Separar SEO avanzado opcional del básico intrínseco.
+
+### T-032 — PWA opcional
+
+**Estado:** PENDIENTE. Planificada según el grupo 4 del roadmap. Diseño por aprobar. Acreditar instalación, actualización segura, límites de caché y comportamiento con sesión vigente, caducada o revocada. Comprobar la ausencia de artefactos PWA al omitirla.
+
+### T-033 — Archivos e imágenes
+
+**Estado:** PENDIENTE, pospuesta fuera de v0.3.x (D-133). Se conserva el alcance de investigación para cuando se retome. Comparar alternativas sencillas y económicas para carga, descarga, validación de tipos y tamaños, autorización, almacenamiento, ciclo de vida y límites operativos. Evaluar contratos selectivos si aportan valor. Sin proveedor elegido ni diseño distribuido anticipado.
 
 ### Tarea recurrente — Revisión periódica de dependencias e imágenes
 
@@ -1086,6 +1131,10 @@ Se rechaza con mensaje claro y no se fuerzan valores en silencio (PROJECT_VISION
 - Panel de administración requiere aplicación completa y RBAC.
 
 ## 9. Fuera del alcance de esta etapa
+
+En v0.3.x rigen los [límites de consolidación](ROADMAP.md#consolidación-v03x) y D-132. Se mantienen diferidas la auditoría avanzada y la integración general de proveedores adicionales sin necesidad justificada.
+
+**Antecedente de la etapa anterior a la consolidación.** Se conserva la lista original para trazabilidad. Google, registro público, MFA y SEO pasan a tener el alcance definido en §7 y el roadmap.
 
 - MFA, OAuth/SSO, auditoría avanzada y SEO.
 - Registro público según D-086 y recuperación autónoma según D-111, planificados después de T-014a.

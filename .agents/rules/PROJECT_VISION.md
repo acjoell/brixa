@@ -3,7 +3,9 @@
 
 ## 1. Propósito
 
-Crear una herramienta CLI que permita generar la base de aplicaciones web mediante la selección de tecnologías y capacidades funcionales.
+Brixa es un producto independiente, horizontal y de código abierto. Su CLI genera una base web segura, modular y personalizable para desarrollar productos reales de distintos dominios.
+
+Investigar soluciones existentes antes de implementar componentes propios. Reutilizarlas e integrarlas cuando preserven las garantías requeridas y reduzcan el esfuerzo o el mantenimiento con dependencias proporcionadas (D-131).
 
 El objetivo es reducir el tiempo dedicado a configurar proyectos nuevos sin imponer una plantilla monolítica, una arquitectura innecesariamente compleja o funcionalidades que el usuario no necesita.
 
@@ -32,24 +34,7 @@ La herramienta debe ser accesible para desarrolladores que están aprendiendo, s
 
 ## 4. Experiencia de uso
 
-### Modo simple
-
-Será la modalidad disponible en el MVP.
-
-La CLI guiará al usuario mediante preguntas claras, opciones comprensibles y valores predeterminados razonables.
-
-El usuario podrá seleccionar el tipo de proyecto, el lenguaje y las capacidades compatibles con la generación elegida.
-
-Antes de generar archivos, la CLI validará las selecciones y mostrará un resumen de lo que va a crear.
-
-### Modo avanzado
-
-Se incorporará en una etapa posterior.
-
-Permitirá personalizar más detalles técnicos una vez que el flujo básico de generación sea funcional, estable y verificable.
-
-No forma parte del alcance inicial.
-
+Durante v0.3.x la CLI mantiene un flujo interactivo único con preguntas condicionales, valores predeterminados razonables y un resumen antes de generar. El usuario selecciona modalidad, lenguaje y capacidades compatibles. Solo se solicita configuración pertinente, sin repetir preguntas ni separar modos simple y avanzado (D-130).
 
 
 ## 5. Tecnologías y capacidades potenciales
@@ -70,24 +55,9 @@ No forma parte del alcance inicial.
 
 - PostgreSQL.
 - SQLite.
-- Un ORM o mecanismo de persistencia que se seleccionará después de una prueba técnica.
+- Drizzle ORM (D-035).
 
-### Capacidades opcionales
-
-- Autenticación y gestión de sesiones.
-- Autorización mediante roles y permisos (RBAC).
-- Multitenancy.
-- Registro público de usuarios.
-- Internacionalización (i18n).
-- Docker y Docker Compose.
-- Pruebas automatizadas.
-- Documentación de API.
-
-Esta lista define la dirección prevista del producto, no significa que todas las opciones estarán disponibles en el MVP.
-
-Next.js, otros frameworks backend y bases de datos adicionales se evaluarán en versiones posteriores.
-
-Auth y RBAC ya se ofrecen como opciones tras validar la generación base. Multitenancy sigue pendiente.
+La etapa de consolidación mantiene el stack actual y la paridad JavaScript/TypeScript. La prioridad es facilitar la construcción de aplicaciones mantenibles, sin ampliar el catálogo tecnológico por competencia con otros generadores.
 
 ## 5.1 Modalidades de generación
 
@@ -105,6 +75,17 @@ El generador no debe presentar una modalidad como disponible hasta que pueda gen
 
 
 ## 6. Generación por capacidades
+
+La clasificación de D-130 distingue qué recibe cada proyecto y qué debe elegir el usuario.
+
+| Categoría | Tratamiento y alcance |
+|---|---|
+| A. Infraestructura base | Inherente al proyecto. Arquitectura, composición, organización modular, configuración, contratos compartidos, validación, tratamiento de errores y herramientas de desarrollo pertinentes. |
+| B. Calidad intrínseca | Incorporar por defecto donde aplique seguridad, responsive, accesibilidad, rendimiento, HTML semántico, SEO técnico básico y consistencia visual y funcional. Sin preguntas individuales. |
+| C. Capacidades opcionales | Según modalidad y dependencias. Persistencia, Auth, RBAC, i18n, Docker y OpenAPI cuentan con implementaciones. PWA y SEO avanzado para contenido público tienen alcance futuro. Se posponen archivos e imágenes y multitenancy. |
+| D. Configuración de capacidades | Preguntar solo cuando proceda por métodos de autenticación, modalidad de registro u otros ajustes de una capacidad elegida. El proveedor de almacenamiento solo aplicaría al retomar T-033. |
+
+Estas categorías definen el tratamiento del producto. Consultar el [roadmap](ROADMAP.md#consolidación-v03x) para el trabajo pendiente y D-053 para la acreditación exacta. La verificación de calidad acompaña a cada capacidad.
 
 Cada capacidad seleccionada debe producir una implementación coherente y funcional.
 
@@ -175,7 +156,7 @@ La lista anterior no impide diseñar el generador para facilitar futuras ampliac
 
 La primera versión debe demostrar que el proceso de selección, composición, generación y ejecución funciona de principio a fin.
 
-La primera versión pública (`0.1.0`) incluye además Docker y Docker Compose, documentación de API e internacionalización, como capacidades opcionales (D-044). Autenticación, RBAC y multitenancy se publican en una versión posterior.
+La primera versión pública (`0.1.0`) incluye además Docker y Docker Compose, documentación de API e internacionalización, como capacidades opcionales (D-044). Auth y RBAC de aplicación están disponibles en v0.3.0. Multitenancy permanece pospuesta (D-128 y D-133).
 
 
 ## 9. Criterios de éxito
@@ -191,13 +172,11 @@ El generador debería:
 - Explicar qué se generó, qué configuración requiere el usuario y qué limitaciones existen.
 
 
-## 10. Decisiones pendientes
+## 10. Seguimiento de decisiones
 
-- Confirmar el nombre definitivo y comprobar disponibilidad antes de publicar.
-- Seleccionar el ORM después de una prueba técnica.
-- Definir las versiones estables y combinaciones exactas de Node.js, React, Vite, Express y las herramientas asociadas.
-- Definir la matriz inicial de combinaciones soportadas.
-- Determinar las herramientas y el proceso para verificar cada combinación generada.
+El nombre Brixa y Drizzle ORM están definidos. T-015 conserva el bloqueo externo de publicación en npm. Mantener actualizadas versiones, herramientas y variantes acreditadas conforme a D-053 y al seguimiento posterior al MVP.
+
+
 - Licencia: AGPL-3.0 con concesión sobre el código generado (D-042, provisional). Revisión legal recomendada.
 - Contribuciones: DCO sin CLA (D-043, temporal).
 

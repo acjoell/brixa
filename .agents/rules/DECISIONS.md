@@ -124,6 +124,8 @@ El MVP incluirá una experiencia interactiva de modo simple.
 
 El modo avanzado se añadirá después de validar que el proceso de generación base es funcional y estable.
 
+**Actualización para v0.3.x:** D-130 mantiene un solo flujo condicional y pospone la división de modos contemplada en D-004 y D-014.
+
 ### D-015 — Autenticación, RBAC y multitenancy fuera del MVP inicial
 
 **Estado:** Confirmada.
@@ -2078,6 +2080,8 @@ Estas ejecuciones cubren únicamente esas dos configuraciones en sus topologías
 - Contemplar recuperación autónoma mediante canales verificados, proveedores opcionales de correo y SMS y MFA opcional.
 - Reutilizar las sesiones y la auditoría existentes. Diferir migraciones y abstracciones hasta que una extensión las requiera. D-100 sigue delimitando la identidad interna exclusiva de Auth v1.
 
+**Alcance vigente en v0.3.x:** D-131 y D-132 precisan la estrategia y las extensiones priorizadas. Se conserva aquí la dirección histórica.
+
 ---
 
 ### D-112 — Stack y diseño del frontend React generado
@@ -2327,6 +2331,78 @@ Reutilizar CLI, overlays, fragmentos deterministas, puntos de inserción, deriva
 
 ---
 
+### D-128 — Consolidación antes de multitenancy
+
+**Estado:** Confirmada por el responsable tras la publicación de v0.3.0.
+
+**Decisión y motivo:** Priorizar la extensibilidad, estabilidad, utilidad funcional y experiencia de desarrollo y uso. Validar en productos reales si Brixa reduce el trabajo necesario para crear y mantener aplicaciones seguras y comercializables.
+
+**Consecuencias:** T-014c sigue habilitada y sin iniciar. T-014d sigue dependiendo de T-014b1 y T-014c. Ambas se difieren por prioridad, conservando sus contratos y decisiones. La consolidación se orienta a v0.3.x y multitenancy con RBAC a v0.4.0 como objetivo provisional. Cada entrega requiere evaluar D-017. El avance depende de aprobación y evidencia, sin calendario comprometido. INV-09 no aprueba diseños ni funcionalidades.
+
+---
+
+### D-129 — Arquitectura común de las aplicaciones generadas (bloque A)
+
+**Estado:** Confirmada tras INV-09. Los bloques B, C y D de T-030 concluyeron la investigación.
+
+**Decisión:** Mantener un monolito modular evolutivo con separación explícita entre negocio e infraestructura transversal. Aplicar los mismos criterios de responsabilidad y límites a módulos de distinta complejidad. Usar puertos y adaptadores solo donde demuestren utilidad. Conservar el stack y la paridad JS/TS de D-098.
+
+**Motivo:** Facilitar la extensión de productos reales aprovechando lo que ya funciona. Corregir limitaciones demostradas sin exigir arquitectura hexagonal estricta, capas vacías ni reescrituras generales. La estructura y los contratos concretos se decidirán con evidencia.
+
+---
+
+### D-130 — Experiencia única y clasificación de capacidades
+
+**Estado:** Confirmada. Durante v0.3.x precisa D-004 y D-014. Se conserva el historial del MVP.
+
+**Decisión:** Un único flujo de generación con preguntas condicionales, sin modos simple y avanzado, selector de arquitectura ni motores alternativos de seguridad. Aplicar la clasificación de [PROJECT_VISION §6](PROJECT_VISION.md#6-generación-por-capacidades).
+
+- **A. Infraestructura base** y **B. Calidad intrínseca** se incluyen cuando aplican, sin preguntar.
+- **C. Capacidades opcionales** se ofrecen según modalidad, compatibilidad y dependencias.
+- **D. Configuración de capacidades** se solicita solo para selecciones previas que la requieran.
+
+**Motivo:** Mantener el CLI comprensible y evitar preguntas duplicadas o combinaciones innecesarias. Clasificar una capacidad futura no habilita su generación ni la acredita (D-053).
+
+---
+
+### D-131 — Auth y RBAC propios con reutilización selectiva (INV-10)
+
+**Estado:** Confirmada la estrategia A + D. Se mantiene lo acreditado en v0.3.0.
+
+**A.** Conservar los motores de identidad, autenticación, sesiones y autorización de Brixa, el catálogo declarativo, el principal institucional, la delegación, la revocación, la auditoría, la API y el panel. Preservar controles transaccionales, privilegios SQL y contratos vigentes, incluidas D-121 a D-127.
+
+**D.** Como principio permanente, investigar primero las soluciones existentes y reutilizarlas e integrarlas si preservan o mejoran las garantías requeridas. Exigir interfaces públicas soportadas, compatibilidad con el stack, dependencias proporcionadas y una reducción demostrable de complejidad, esfuerzo o mantenimiento. Evitar duplicar identidad, sesiones o autorización. Evaluar según la tarea `openid-client`, `oauth4webapi`, componentes independientes de `@better-auth/core`, SimpleWebAuthn u otras alternativas justificadas. Ninguna biblioteca queda seleccionada.
+
+**Motivo y evidencia de INV-10.** La comparación estática con [Better Auth 1.7.31](https://github.com/better-auth/better-auth/tree/4428f08025f4183537a6c29fc924d994a9f974a1) no demostró un beneficio de sustitución suficiente frente a la adaptación, mantenimiento y reacreditación necesarios.
+
+- **Diferencias documentadas.** La [renovación de sesiones](https://better-auth.com/docs/concepts/session-management) requiere contrastar por separado inactividad, actividad intencionada y límite absoluto de D-101. [Admin](https://better-auth.com/docs/plugins/admin) y [Organization](https://better-auth.com/docs/plugins/organization) no acreditan el gobierno del principal ni la delegación por origen, destino y permiso de Brixa.
+- **Deducciones del código estándar.** El [adaptador interno](https://github.com/better-auth/better-auth/blob/v1.7.31/packages/better-auth/src/db/internal-adapter.ts#L652) guarda y consulta el token original. La [revocación sin almacén secundario](https://github.com/better-auth/better-auth/blob/v1.7.31/packages/better-auth/src/db/internal-adapter.ts#L1080) elimina sesiones. Brixa persiste el resumen y deniega ese borrado a `app_exec`. Los [hooks posteriores al commit](https://github.com/better-auth/better-auth/blob/v1.7.31/packages/core/src/context/transaction.ts#L240) no garantizan rollback conjunto de mutación, revocación y auditoría.
+- **Compatibilidad inferida.** El [callback asíncrono](https://github.com/better-auth/better-auth/blob/v1.7.31/packages/core/src/context/transaction.ts#L160) del camino transaccional con [adaptador Drizzle](https://github.com/better-auth/better-auth/blob/v1.7.31/packages/drizzle-adapter/src/drizzle-adapter.ts#L1307) llega por [Drizzle 0.45.4](https://github.com/drizzle-team/drizzle-orm/blob/0.45.4/drizzle-orm/src/better-sqlite3/session.ts#L75) a [better-sqlite3 13.2.0](https://github.com/WiseLibs/better-sqlite3/blob/v13.2.0/lib/methods/transaction.js#L65), que rechaza promesas.
+
+**Alternativas descartadas para v0.3.x.** B, sustituir Auth conservando RBAC, y C, sustituir además autorización mediante plugins. No se ejecutó una integración ni se verificaron experimentalmente adaptadores alternativos. La decisión trata del encaje con Brixa, sin juicio general sobre seguridad o superioridad. No se hará una prueba de sustitución integral.
+
+---
+
+### D-132 — Alcance de Auth durante la consolidación
+
+**Estado:** Dirección aprobada. Precisa D-111 para v0.3.x y conserva D-100 para Auth v1. Los diseños, bibliotecas y variantes nuevos requieren aprobación y acreditación propias.
+
+**Decisión:** Mantener correo y contraseña. Priorizar vinculación con titularidad acreditada y Google por OAuth/OpenID Connect sobre la identidad interna. Mantener sesiones y autoridad propias. Investigar el registro público opcional bajo D-086, los enlaces de recuperación administrada y MFA con prioridad para TOTP conforme a [T-024 a T-028](TASKS_POST_MVP.md#extensiones-futuras-de-auth-d-111).
+
+**Motivo:** Ampliar métodos útiles sin exigir infraestructura de comunicaciones ni abrir vías de apropiación de cuentas. Se posponen teléfono, verificación telefónica, OTP por SMS, SMS, SMTP, correo transaccional, recuperación autónoma por correo o SMS y entrega automatizada. D-111 conserva la dirección futura. La recuperación privilegiada vigente permanece intacta. Investigar enlaces no autoriza recuperación remota desde el panel.
+
+---
+
+### D-133 — Alcance y cierre de la consolidación v0.3.x
+
+**Estado:** Confirmada. Complementa D-128 sin alterar SemVer (D-017).
+
+**Decisión y motivo:** Acotar la consolidación a los cinco grupos y criterios de salida del [roadmap](ROADMAP.md#consolidación-v03x). Priorizar estabilidad y experiencia de desarrollo (DX) en todos los grupos. Posponer archivos e imágenes (T-033) y passkeys fuera de v0.3.x, sin exigirlos para el cierre. La validación con productos puede comenzar antes del cierre, incluso con T-015 bloqueada. Cada release se decidirá según su alcance, sin calendario prefijado.
+
+**Consecuencias:** El objetivo provisional de D-128 no activa multitenancy automáticamente. Retomar T-014c y T-014d exige necesidad justificada de producto, cliente o evolución del proyecto y aprobación expresa del responsable. Se mantienen estados técnicos, dependencias y contratos.
+
+---
+
 ## 5. Cuestiones pendientes
 
 - P-002: confirmación definitiva de versiones de dependencias de proyectos generados. El baseline de Node.js `^24.0.0 || >=26.0.0` queda verificado en la CI con Node 24 y 26 (D-055). Ver además P-008 y D-066.
@@ -2345,7 +2421,7 @@ Reutilizar CLI, overlays, fragmentos deterministas, puntos de inserción, deriva
 - Versiones transitivas sin fijar en proyectos generados (las plantillas no contienen lockfile, D-049, D-066).
 - Node 26: no probado en la ejecución local P1 (probado localmente en P1 solo con Node v24.22.1; la CI sí lo cubre en la matriz de `.github/workflows/ci.yml`).
 - Cuestiones técnicas abiertas posteriores a 0.1.0: P-008 a P-017 (salvo P-009, resuelta en D-091 a D-093; P-010, resuelta en D-087 a D-090 y D-101; P-011, resuelta en D-080 a D-086 y D-106; RLS/multitenancy/auditorías resueltas en D-094 a D-097, D-104 y D-105; estrategia JS/TS P-013 resuelta en D-098 tras INV-08 con implementación pendiente en T-023; pruebas en navegador real P-017 resueltas en D-090; y cuestiones A-1, A-2 y B-1 a B-8 de T-014-0 resueltas formalmente en D-099 a D-107). Permanecen abiertas como validaciones de implementación: la comprobación de soporte de sintaxis de políticas RLS en Drizzle Kit 0.31.x sobre PostgreSQL real (T-014c) y la verificación del flujo de activación según D-107 (T-014a).
-- Propuesta de backlog en evaluación (sin implementación aprobada): generación de aplicaciones móviles reutilizando React y Vite mediante Capacitor y evaluación de Progressive Web Apps (PWA), con soporte inicial propuesto para Android y posterior evaluación de iOS; requiere análisis futuro de autenticación móvil, almacenamiento seguro en dispositivo, comunicación con backend y modo offline (Brixa no soporta actualmente aplicaciones móviles).
+- La exploración inicial de Capacitor (Android y posible iOS posterior) sigue pospuesta. D-130 y D-133 separan de esa propuesta la PWA web opcional planificada en T-032, aún sin implementar.
 - `tsconfig.json` de `api-docs`: resuelto por D-077 (eliminada la duplicación añadiendo `resolveJsonModule: true` a la plantilla base).
 - Composición de archivos compartidos: resuelta en backend y frontend por D-077, D-078 y D-079 (`.env.example`, Compose, `main`, `App`, `vite.config`). Queda pendiente únicamente la combinación de rutas OpenAPI cuando una segunda capacidad aporte especificaciones (T-014a/b).
 - Orden explícito entre overlays: la ordenación por punto de código del nombre del contribuyente (`compareCodePoints`) es determinista pero arbitraria si un overlay depende semánticamente de otro.

@@ -162,7 +162,7 @@ El CLI identifica como **experimentales** las combinaciones que carecen de acred
 
 - **Implementado** · Generador interactivo, Frontend, Backend y Fullstack, persistencia y migraciones, Docker y preparación asistida, Auth de backend, vistas de Auth, API y panel de administración de usuarios, roles, permisos y delegación.
 - **Hito v0.3.0** · [Administración RBAC de aplicación](https://github.com/acjoell/brixa/releases/tag/v0.3.0).
-- **Planificado** · Multitenancy en PostgreSQL y su integración con RBAC en un hito posterior.
+- **Prioridad actual** · Priorizar estabilidad y experiencia de desarrollo al consolidar la extensibilidad, el frontend y Auth con productos reales. Multitenancy en PostgreSQL y su integración con RBAC quedan pospuestas hasta que exista una necesidad justificada y se apruebe retomarlas.
 
 Consulta el [roadmap](.agents/rules/ROADMAP.md) y el [seguimiento posterior al MVP](.agents/rules/TASKS_POST_MVP.md).
 

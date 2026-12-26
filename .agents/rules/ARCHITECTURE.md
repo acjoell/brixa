@@ -37,7 +37,11 @@ Los módulos no deben depender de detalles internos de otros módulos si existe 
 
 ## 3. Organización por módulos
 
-Cuando el tamaño y las funcionalidades lo justifiquen, se preferirá una organización por módulos funcionales o dominios.
+La base común es un monolito modular evolutivo (bloque A, D-129). Organizar las aplicaciones por responsabilidades funcionales y separar explícitamente la infraestructura transversal de la lógica de negocio. Mantener límites coherentes aunque la profundidad de cada módulo varíe. La lógica de negocio debe utilizar los controles de autorización y auditoría aplicables sin duplicarlos ni eludirlos.
+
+Aplicar puertos y adaptadores de forma selectiva cuando el aislamiento, las pruebas o la sustitución de una dependencia aporten beneficios demostrables. Reutilizar la composición existente y corregir limitaciones comprobadas. Evitar imponer una arquitectura hexagonal estricta, carpetas uniformes o interfaces sin uso concreto.
+
+Mantener una sola arquitectura para JS y TS, sin selector en el CLI (D-098 y D-130). Los bloques B, C y D de T-030 estudiarán la estructura concreta, las fronteras, los contratos de extensión y la integración práctica. Siguen vigentes los mecanismos ya aprobados, incluido el catálogo de permisos de §7.
 
 Ejemplos de módulos potenciales:
 
@@ -122,9 +126,7 @@ Las responsabilidades de rutas, validación, lógica de aplicación y persistenc
 
 ### Persistencia
 
-PostgreSQL y SQLite son los objetivos iniciales de soporte.
-
-La integración con cada base de datos debe utilizar un mecanismo de persistencia seleccionado después de una prueba técnica.
+La persistencia utiliza Drizzle ORM (D-035) con PostgreSQL o SQLite local mediante `better-sqlite3` (D-120).
 
 La elección de un ORM no garantiza que todas las bases de datos sean intercambiables sin modificaciones.
 
