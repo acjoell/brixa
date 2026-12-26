@@ -309,7 +309,7 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
     apiDocs
       ? "## OpenAPI\n\nMantén " +
           code(backend + "src/docs/openapi.json") +
-          " sincronizado con métodos, rutas, cuerpos, códigos y transporte. Activa " +
+          " sincronizado con métodos, rutas, cuerpos, códigos y transporte. Registra los routers de negocio al cargar src/app, antes de los manejadores finales. La prueba de cobertura sigue montajes use de Express, incluidos los anidados. Para /items/:id documenta /items/{id} con el mismo método. Usa prefijos de texto y parámetros simples. Los patrones no admitidos fallan. Las rutas creadas después de importar app o escondidas en middleware requieren una prueba explícita. Activa " +
           code("ENABLE_API_DOCS=true") +
           " en el entorno del backend para servir Swagger UI en " +
           code(api + "/docs/") +

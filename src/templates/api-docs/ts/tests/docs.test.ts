@@ -1,37 +1,95 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import type { AddressInfo } from "node:net";
 import express from "express";
-import { app } from "../src/app.js";
 import { openapiSpec, setupApiDocs } from "../src/docs/swagger.js";
 
+type Router = {
+  router?: Router;
+  stack?: Array<{
+    route?: { path: unknown; methods: Record<string, boolean> };
+    handle: { stack?: unknown; name: string };
+  }>;
+};
+
+// Express 5 compila los prefijos. Observar use antes de cargar app evita inferirlos de matchers.
+function observeRoutes() {
+  const applications = vi.spyOn(express.application, "use");
+  const routers = vi.spyOn(express.Router.prototype, "use");
+
+  function pathOf(prefix: string, path: unknown) {
+    if (typeof path !== "string" || !/^\/(?:[\w./-]|:[A-Za-z_]\w*)*$/.test(path))
+      throw new Error("Ruta o montaje no comprobable en OpenAPI: " + String(path));
+    return ((prefix + path).replace(/\/+$/, "") || "/").replace(/:(\w+)/g, "{$1}");
+  }
+
+  function visit(node: Router, prefix: string, parents: Router[]): string[] {
+    if (parents.includes(node)) throw new Error("Montaje circular de routers");
+    const stack = (node.router ?? node).stack;
+    if (!stack) throw new Error("Router Express no inspeccionable");
+    const routes: string[] = [];
+    for (const { route } of stack) {
+      if (!route) continue;
+      const path = pathOf(prefix, route.path);
+      for (const method of Object.keys(route.methods)) {
+        if (path !== "/docs" || method !== "get") routes.push(method + " " + path);
+      }
+    }
+    const { contexts, calls } = node.router ? applications.mock : routers.mock;
+    let mounts = 0;
+    calls.forEach((args: unknown[], index: number) => {
+      if (contexts[index] !== node) return;
+      const [first] = args;
+      const implicit =
+        typeof first === "function" ||
+        (Array.isArray(first) && typeof first.flat(Infinity)[0] === "function");
+      for (const handler of (implicit ? args : args.slice(1)).flat(Infinity)) {
+        if (typeof handler !== "function" || !("stack" in handler || "mountpath" in handler))
+          continue;
+        mounts++;
+        const base = implicit ? prefix : pathOf(prefix, first);
+        routes.push(...visit(handler as Router, base === "/" ? "" : base, [...parents, node]));
+      }
+    });
+    const mounted = stack.filter(({ handle }) => handle.stack || handle.name === "mounted_app");
+    if (mounted.length !== mounts) throw new Error("Montaje Express sin prefijo verificable");
+    return routes;
+  }
+
+  return (app: express.Express, paths: typeof openapiSpec.paths) => {
+    const registered = visit(app as unknown as Router, "", []);
+    expect(registered.length).toBeGreaterThan(0);
+    return registered.filter((route) => {
+      const [method, path] = route.split(" ");
+      return !paths[path]?.[method];
+    });
+  };
+}
+
 describe("Documentación de API", () => {
-  // Nota: app.router.stack (o app._router.stack) es una propiedad interna de Express para inspeccionar capas de enrutamiento.
-  it("las rutas registradas en Express coinciden con las documentadas en la especificación", () => {
-    const router = (
-      app as unknown as {
-        router?: { stack: Array<{ route?: { path: string; methods: Record<string, boolean> } }> };
-      }
-    ).router;
-    const stack = router?.stack ?? [];
-    const registeredRoutes: Array<{ path: string; method: string }> = [];
+  afterEach(() => vi.restoreAllMocks());
 
-    for (const layer of stack) {
-      if (layer.route && layer.route.path !== "/docs") {
-        for (const method of Object.keys(layer.route.methods)) {
-          registeredRoutes.push({ path: layer.route.path, method: method.toLowerCase() });
-        }
-      }
-    }
+  it("las rutas registradas en Express coinciden con las documentadas en la especificación", async () => {
+    const missing = observeRoutes();
+    const { app } = await import("../src/app.js");
+    expect(missing(app, openapiSpec.paths)).toEqual([]);
+  });
 
-    expect(registeredRoutes.length).toBeGreaterThan(0);
-    for (const route of registeredRoutes) {
-      const docPath = openapiSpec.paths[route.path] as Record<string, unknown> | undefined;
-      expect(docPath, `Ruta "${route.path}" no está documentada en openapi.json`).toBeDefined();
-      expect(
-        docPath?.[route.method],
-        `Método "${route.method.toUpperCase()} ${route.path}" no está documentado en openapi.json`,
-      ).toBeDefined();
-    }
+  it("comprueba prefijos, subrouters, parámetros y métodos", () => {
+    const missing = observeRoutes();
+    const app = express();
+    const api = express.Router();
+    const items = express.Router();
+    app.get("/health", (_req, res) => res.end());
+    app.use("/api", api);
+    api.use("/items", items);
+    items.patch("/:id", (_req, res) => res.end());
+    const paths = { "/health": { get: {} } };
+    const path = "/api/items/{id}";
+    expect(missing(app, paths)).toEqual(["patch " + path]);
+    expect(missing(app, { ...paths, [path]: { get: {} } })).toEqual(["patch " + path]);
+    expect(missing(app, { ...paths, [path]: { patch: {} } })).toEqual([]);
+    app.use(/^\/dynamic/, items);
+    expect(() => missing(app, paths)).toThrow("no comprobable");
   });
 
   it("con ENABLE_API_DOCS=false devuelve 404 en /docs y /docs/", async () => {
