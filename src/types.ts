@@ -29,6 +29,7 @@ export interface RawOptions extends Pick<
 
 /** Opciones validadas y normalizadas listas para la generación. */
 export interface UserOptions {
+  google?: boolean | undefined;
   /** Origen HTTPS de la portada indexable. */
   publicOrigin?: string | undefined;
   /** Activa el overlay de Auth al componer el backend. */

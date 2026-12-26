@@ -36,6 +36,7 @@ import {
 
 export type GenerateError =
   | { kind: "invalid_public_origin" }
+  | { kind: "invalid_google" }
   | AuthOptionsError
   | { kind: "unsupported_combination"; modality: string; language: string; database?: string }
   | { kind: "copy_error"; message: string };
@@ -1429,6 +1430,15 @@ async function applySetup(options: UserOptions): Promise<void> {
 const SETUP_DIRECTORY_MODE = 0o755;
 
 export async function generate(input: UserOptions): Promise<GenerateResult> {
+  if (
+    input.google !== undefined &&
+    (typeof input.google !== "boolean" ||
+      (input.google &&
+        (input.modality !== "fullstack" ||
+          input.auth !== true ||
+          (input.authTransport ?? "cookie") !== "cookie")))
+  )
+    return { ok: false, error: { kind: "invalid_google" } };
   const rbac = input.rbac === true;
   const authOptions = validateAuthOptions(input);
   if (!authOptions.ok) return authOptions;
@@ -1687,6 +1697,7 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
   const { database, language } = options;
   if (!database || database === "none") return;
   const postgres = database === "postgres";
+  const google = options.google === true;
   async function compose(
     file: string,
     points: Record<string, string[]>,
@@ -1698,6 +1709,47 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
     const contributions: InsertionMap = {};
     for (const [point, lines] of Object.entries(rbac ? points : authOnly))
       contributions[point] = [{ contributor: rbac ? "rbac" : "auth", lines }];
+    if (google) {
+      const add = (key: string, ...lines: string[]) =>
+        (contributions[key] ??= []).push({ contributor: "google", lines });
+      if (file === "db/schema" && postgres)
+        add(
+          "localMethod",
+          "check(\"active_local_method\", sql`status <> 'active' OR (password_hash IS NOT NULL AND length(trim(password_hash)) > 0)`),",
+        );
+      if (file === "db/schema") add("tables", 'export * from "./google-schema.js";');
+      if (file === "auth/audit-events")
+        add(
+          "identityEvents",
+          'external_identity_linked: { category: "identity", severity: "high" },',
+          'external_identity_removed: { category: "identity", severity: "high" },',
+          'external_identity_denied: { category: "security", severity: "warning", denial: true },',
+        );
+      if (file === "db/check-auth-privileges") {
+        const names = ["external_identities"];
+        const tables = names.map((name) => "'public." + name + "'::regclass").join(",");
+        add(
+          "readPrivileges",
+          "const external = await pool.query(`SELECT bool_and(",
+          "relowner = 'table_owner'::regrole AND relkind = 'r'",
+          "AND has_table_privilege(oid,'SELECT') AND has_table_privilege(oid,'INSERT')",
+          "AND has_table_privilege(oid,'DELETE') AND NOT has_table_privilege(oid,'DELETE WITH GRANT OPTION')",
+          "AND NOT has_any_column_privilege(oid,'UPDATE,REFERENCES,SELECT WITH GRANT OPTION,INSERT WITH GRANT OPTION')",
+          ") AS allowed FROM pg_class WHERE oid IN (" + tables + ")`);",
+          'if (external.rows[0]?.allowed !== true) throw new Error("Privilegios de identidad externa incompatibles.");',
+        );
+        for (const key of ["writableTriggers", "deleteTriggers"]) add(key, ", " + tables);
+        add(
+          "authorityRoots",
+          "UNION SELECT oid, false, true FROM pg_class WHERE oid IN (" + tables + ")",
+        );
+        if (!rbac)
+          add(
+            "authorityRoutines",
+            "OR EXISTS (SELECT FROM protected_views a WHERE a.authority AND (has_table_privilege(p.proowner,a.relid,'DELETE,TRUNCATE,TRIGGER') OR has_any_column_privilege(p.proowner,a.relid,'INSERT,UPDATE')))",
+          );
+      }
+    }
     await fs.writeFile(target, resolveInsertionPoints(content, contributions));
   }
 
@@ -1790,6 +1842,18 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
       "rbac",
     );
     await fs.writeFile(manifest, JSON.stringify(pkg, null, 2) + "\n");
+    await compose(
+      "auth/recover-admin",
+      google
+        ? {
+            identityImport: ['import { removeExternal } from "./external-identity.js";'],
+            identityRecovery: [
+              "if (await removeExternal(tx,candidate.id))",
+              '  await recordSystemAudit(tx,{ event:"external_identity_removed", actorId:null, targetUserId:candidate.id, requestId });',
+            ],
+          }
+        : {},
+    );
     await compose("auth/local-account-cli", {
       administrator: [
         postgres
@@ -1840,6 +1904,29 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
       tag,
       breakpoints: true,
     });
+    if (google) {
+      const source = path.join(templatesDir(), "google-" + database);
+      await copyDir(path.join(source, language), backend, path.basename(backend));
+      await copyDir(path.join(templatesDir(), "google", language), backend, path.basename(backend));
+      for (const name of ["external_identity"]) {
+        const idx = journal.entries.length;
+        const prefix = String(idx).padStart(4, "0");
+        const tag = prefix + "_" + name;
+        for (const file of [tag + ".sql", "meta/" + prefix + "_snapshot.json"])
+          await fs.copyFile(
+            path.join(source, rbac ? "rbac" : "auth", file),
+            path.join(history, file),
+            fs.constants.COPYFILE_EXCL,
+          );
+        journal.entries.push({
+          idx,
+          version: previous.version,
+          when: 1798000000000 + idx,
+          tag,
+          breakpoints: true,
+        });
+      }
+    }
     await fs.writeFile(journalFile, JSON.stringify(journal, null, 2) + "\n");
   }
 
@@ -2338,6 +2425,8 @@ export function formatGenerateError(error: GenerateError): string {
     case "invalid_auth_transport":
     case "invalid_auth_app_mode":
       return formatAuthOptionsError(error);
+    case "invalid_google":
+      return "Google requiere Fullstack con Auth y cookies.";
     case "invalid_public_origin":
       return originError;
     case "unsupported_combination": {

@@ -29,6 +29,7 @@ export const users = pgTable(
     updatedAt: instant("updated_at").notNull(),
   },
   () => [
+    // @@INSERT:localMethod@@
     check("users_status", sql`status IN ('pending_activation', 'active', 'disabled')`),
     check("users_identifier_nonempty", sql`length(trim(canonical_identifier)) > 0`),
   ],

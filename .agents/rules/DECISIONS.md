@@ -2423,6 +2423,16 @@ Reutilizar CLI, overlays, fragmentos deterministas, puntos de inserción, deriva
 
 ---
 
+### D-136 — Identidad externa y titularidad (T-024)
+
+**Aprobada.** Extensión opcional de D-100 según D-111, D-131 y D-132. Conservar UUID, correo canónico, estado, sesiones y concesiones locales. La pareja emisor y subject identifica una única cuenta, con un vínculo por emisor y usuario ordinario. El correo externo no acredita titularidad. El principal institucional sigue siendo local.
+
+**Invariante.** Toda cuenta activa necesita al menos un método válido habilitado. Por ahora el alta y la recuperación requieren contraseña. El modelo permite evolucionar hacia cuentas ordinarias exclusivamente Google al aprobar y acreditar ese ciclo de vida. El estado se lee de status, nunca se deduce de un hash ausente.
+
+**Garantías.** Vincular exige sesión concreta vigente, contraseña reciente y control externo validado. Retirar requiere reautenticación local y conservar un método válido. Cambios efectivos de método revocan todas las sesiones y se auditan atómicamente. Recuperación privilegiada y cambio efectivo de correo local retiran el vínculo. El cambio ordinario de contraseña conserva el vínculo y revoca sesiones. Sin altas, transferencias ni fusiones implícitas.
+
+---
+
 ## 5. Cuestiones pendientes
 
 - P-002: confirmación definitiva de versiones de dependencias de proyectos generados. El baseline de Node.js `^24.0.0 || >=26.0.0` queda verificado en la CI con Node 24 y 26 (D-055). Ver además P-008 y D-066.

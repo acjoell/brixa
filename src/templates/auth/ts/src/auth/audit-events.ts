@@ -5,6 +5,7 @@ type AuditMetadata = {
 };
 
 export const systemAuditCatalog = Object.freeze({
+  // @@INSERT:identityEvents@@
   login_succeeded: { category: "authentication", severity: "info" },
   login_failed: { category: "authentication", severity: "warning", denial: true },
   logout: { category: "session", severity: "info" },

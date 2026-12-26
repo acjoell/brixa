@@ -11,6 +11,7 @@ import { acceptsNewPassword, parsePasswordPolicy } from "./password-policy.js";
 import { revokeUserSessions } from "./sessions.js";
 import { recordSystemAudit } from "./system-audit.js";
 
+// @@INSERT:identityImport@@
 export class AdminRecoveryError extends Error {
   code = "ADMIN_RECOVERY_FAILED";
   constructor() {
@@ -78,6 +79,7 @@ export async function updateLocalAccount(database, currentEmail, change, request
       }
       if ((await checkCatalog(tx))?.userId !== identity.userId) throw new AdminRecoveryError();
       if (unchanged) return true;
+      // @@INSERT:identityRecovery@@
       await revokeUserSessions(tx, candidate.id, timestamp);
       await recordSystemAudit(tx, {
         event: emailChange

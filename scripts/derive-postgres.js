@@ -71,6 +71,21 @@ const groups = {
     modules: ["swagger-ui-express"],
     fragments: ["app.imports", "app.routes", "index.imports", "index.startup"],
   },
+  "google-sqlite": {
+    files: ["src/db/google-schema.ts"],
+    overlays: ["auth-sqlite"],
+    modules: ["drizzle-orm", "drizzle-orm/sqlite-core"],
+  },
+  "google-postgres": {
+    files: ["src/db/google-schema.ts"],
+    overlays: ["auth-postgres"],
+    modules: ["drizzle-orm", "drizzle-orm/pg-core"],
+  },
+  google: {
+    files: ["src/auth/external-identity.ts"],
+    overlays: ["auth", "auth-postgres", "auth-sqlite", "google-postgres", "google-sqlite"],
+    modules: ["drizzle-orm"],
+  },
   "auth-postgres": {
     overlays: ["auth", "database-postgres"],
     files: [

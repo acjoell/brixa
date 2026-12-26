@@ -32,6 +32,10 @@ Si se selecciona autenticación, la implementación debe incluir un flujo funcio
 - **Autoridad server-side (D-101):** Para Auth sin multitenancy, la BD persistente seleccionada es autoridad de sesiones. PostgreSQL y SQLite en archivo conservan las garantías esenciales de expiración, actividad y revocación, con verificación en BD por petición. `:memory:` no persiste entre reinicios o procesos. D-120 exige un archivo SQLite para Auth y rechaza las URL remotas y la memoria compartida.
 - **Transportes de autenticación (D-089):** Fullstack utiliza **exclusivamente cookies** de sesión. Backend independiente permite seleccionar entre cookies o Bearer (sin mezcla simultánea). En Bearer se utiliza la cabecera estándar `Authorization: Bearer <token>`.
 
+### Identidad externa opcional (D-136)
+
+En la composición ampliada, external_identities identifica por issuer fijo y subject opaco. La contraseña sigue siendo obligatoria temporalmente para activar y mantener activa una cuenta. Validar titularidad antes de escribir, bloquear cuenta y después sesión y releer estado y vigencia. La cuenta institucional no puede vincular. No retirar el último método. La recuperación local y el cambio efectivo de correo invalidan el vínculo en su transacción. Cambiar la contraseña desde la sesión conserva Google. Todo cambio efectivo de método revoca sesiones y registra eventos internos D-105 en la misma transacción. No utilizar eventos de negocio ni almacenar perfiles o tokens externos.
+
 ### Ciclo de vida y expiración de sesiones (D-088, D-101)
 
 - **Doble control temporal:**
