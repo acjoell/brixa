@@ -2,11 +2,13 @@ import { eq } from "drizzle-orm";
 import { users, sessions, initialAdministrator } from "./schema.js";
 import type { db } from "./client.js";
 
+export type SessionWrite = Pick<typeof db, "select" | "insert" | "update" | "delete" | "execute">;
+
 export function withSessionWrite<T>(
   database: typeof db,
   userId: string,
   hash: string | null,
-  operation: (tx: Pick<typeof db, "select" | "insert" | "update" | "delete">) => Promise<T>,
+  operation: (tx: SessionWrite) => Promise<T>,
 ) {
   return database.transaction(async (tx) => {
     await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("share");

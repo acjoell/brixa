@@ -211,6 +211,20 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
           language +
           "`. Mantén las credenciales fuera del frontend y deja el cliente de migración fuera del proceso de Express."
       : "",
+    postgres
+      ? "### INSERT con privilegios por columna\n\nDrizzle puede incluir una columna omitida con " +
+          code("DEFAULT") +
+          ". PostgreSQL exige INSERT en cada columna nombrada. Si la tabla reserva columnas al servidor, usa la etiqueta " +
+          code("sql") +
+          " de " +
+          code("drizzle-orm") +
+          " con una lista fija de columnas permitidas y valores parametrizados dentro de la transacción. Por ejemplo, si solo puedes insertar id y name y leer id:\n\n" +
+          block(
+            language,
+            "await tx.execute(sql`INSERT INTO public.items (id, name) VALUES (${id}, ${name}) RETURNING id`);",
+          ) +
+          "\n\nOmite RETURNING si no necesitas el resultado. Cada columna devuelta requiere SELECT. Conserva los privilegios mínimos de app_exec."
+      : "",
     "## Comprobaciones",
     front
       ? (full ? "Frontend: " : "") +

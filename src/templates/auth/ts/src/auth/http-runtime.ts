@@ -6,7 +6,7 @@ import { parseSessionConfig } from "./session-config.js";
 import { businessAudit } from "./system-audit.js";
 import { URL, URLSearchParams } from "node:url";
 import express from "express";
-import type { AuthDatabase } from "../db/session-write.js";
+import type { AuthDatabase, SessionWrite } from "../db/session-write.js";
 import type { ActivationDatabase } from "../db/activation-write.js";
 import {
   createAccountActivationService,
@@ -107,7 +107,6 @@ export function requireAuth({
 }
 
 type SensitiveResult<T> = { status: 401 | 403 } | { status: 200; value: T };
-type BusinessWrite = Pick<AuthDatabase, "select" | "insert" | "update" | "delete">;
 
 // Tras los guards HTTP. Las reglas del recurso y sus escrituras pertenecen al callback.
 export async function executeSensitiveOperation<T>(
@@ -115,7 +114,7 @@ export async function executeSensitiveOperation<T>(
   permission: string | null,
   operation: (context: {
     actor: ActorContext;
-    tx: BusinessWrite;
+    tx: SessionWrite;
     recordBusinessAudit: ReturnType<typeof businessAudit>;
   }) => Promise<T>,
 ) {
