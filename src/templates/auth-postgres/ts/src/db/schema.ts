@@ -16,7 +16,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 const instant = (name: string) => timestamp(name, { withTimezone: true });
-const states = ["pending_activation", "active", "disabled"] as const;
+const states = ["pending_activation", "pending_recovery", "active", "disabled"] as const;
 
 export const users = pgTable(
   "users",
@@ -24,13 +24,17 @@ export const users = pgTable(
     id: uuid("id").notNull().primaryKey(),
     canonicalIdentifier: text("canonical_identifier").notNull().unique(),
     status: text("status", { enum: states }).notNull().default("pending_activation"),
+    recoveryMethod: text("recovery_method"),
     passwordHash: text("password_hash"),
     createdAt: instant("created_at").notNull(),
     updatedAt: instant("updated_at").notNull(),
   },
   () => [
     // @@INSERT:localMethod@@
-    check("users_status", sql`status IN ('pending_activation', 'active', 'disabled')`),
+    check(
+      "users_status",
+      sql`status IN ('pending_activation', 'pending_recovery', 'active', 'disabled')`,
+    ),
     check("users_identifier_nonempty", sql`length(trim(canonical_identifier)) > 0`),
   ],
 );
@@ -103,6 +107,9 @@ const activationStates = ["open", "consumed", "revoked", "expired"] as const;
 export const activationTokens = pgTable(
   "activation_tokens",
   {
+    purpose: text("purpose").notNull().default("activation"),
+    issuedBy: text("issued_by"),
+    method: text("method").notNull().default("password"),
     tokenDigest: text("token_digest").notNull().primaryKey(),
     userId: uuid("user_id")
       .notNull()

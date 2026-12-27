@@ -219,6 +219,7 @@ const groups = {
       "src/auth/managed-activation.ts",
       "src/auth/activation-authority.ts",
       "tests/activation-actors.ts",
+      "src/auth/managed-recovery.ts",
       "src/auth/activate-account.ts",
       "src/auth/email.ts",
       "src/auth/login.ts",

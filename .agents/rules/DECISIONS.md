@@ -2492,3 +2492,7 @@ Cuando se apruebe una decisión importante, se debe añadir una entrada con este
 **Alternativas consideradas:** Otras opciones relevantes y por qué no se eligieron.
 
 No es obligatorio completar todos los campos si no aportan valor, pero deben quedar claros la decisión y su justificación.
+
+### D-138 — Recuperación administrada (INV-11, T-027)
+
+Aprobada la extensión de D-121 y D-126 en Fullstack. Solo el principal institucional con reautenticación local y, con RBAC, permiso reservado users.recover. Verificación independiente del titular y confirmación obligatorias. Sin delegación, autoservicio ni recuperación HTTP del principal. El CLI privilegiado se conserva. Ver [contrato](../../docs/t026-t027.md).

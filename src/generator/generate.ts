@@ -1891,6 +1891,15 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
     const contributions: InsertionMap = {};
     for (const [point, lines] of Object.entries(rbac ? points : authOnly))
       contributions[point] = [{ contributor: rbac ? "rbac" : "auth", lines }];
+    if (file === "auth/http-runtime" && options.modality === "fullstack") {
+      (contributions.docsImport ??= []).push({
+        contributor: "auth-recovery",
+        lines: ['import {managedRecovery} from "./managed-recovery.js";'],
+      });
+      contributions.recovery = [
+        { contributor: "auth-recovery", lines: ["recovery: managedRecovery(database,abuse,env),"] },
+      ];
+    }
     if (google) {
       const add = (key: string, ...lines: string[]) =>
         (contributions[key] ??= []).push({ contributor: "google", lines });
@@ -1907,6 +1916,18 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
           'external_identity_removed: { category: "identity", severity: "high" },',
           'external_identity_denied: { category: "security", severity: "warning", denial: true },',
         );
+      if (file === "auth/managed-recovery") {
+        add(
+          "imports",
+          'import {removeExternal} from "./external-identity.js";',
+          'import {attempts} from "../db/google-schema.js";',
+        );
+        add(
+          "invalidate",
+          "await tx.delete(attempts).where(eq(attempts.userId,userId));",
+          'if(await removeExternal(tx,userId))await recordSystemAudit(tx,{...audit,event:"external_identity_removed"});',
+        );
+      }
       if (file === "auth/http-runtime") {
         add("docsImport", 'import { googleRoutes } from "./google-http.js";');
         add("providerOption", "enableGoogle = false,");
@@ -2068,6 +2089,12 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
       ],
     });
     await compose("rbac/catalog", {
+      recovery:
+        options.modality === "fullstack"
+          ? [
+              '{action:"recover", description:"Emitir recuperación administrada", principalOnly:true},',
+            ]
+          : [],
       docs: options.apiDocs
         ? [
             "{",
@@ -2132,6 +2159,25 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
         });
       }
     }
+    const recovery = google
+      ? path.join(templatesDir(), "google-" + database, rbac ? "rbac" : "auth", "recovery")
+      : path.join(source, "recovery");
+    const idx = journal.entries.length;
+    const number = String(idx).padStart(4, "0");
+    const recoveryTag = number + "_managed_recovery";
+    for (const file of [recoveryTag + ".sql", "meta/" + number + "_snapshot.json"])
+      await fs.copyFile(
+        path.join(recovery, file),
+        path.join(history, file),
+        fs.constants.COPYFILE_EXCL,
+      );
+    journal.entries.push({
+      idx,
+      version: previous.version,
+      when: 1798000000000 + idx,
+      tag: recoveryTag,
+      breakpoints: true,
+    });
     await fs.writeFile(journalFile, JSON.stringify(journal, null, 2) + "\n");
   }
 
@@ -2301,6 +2347,11 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
       "accounts?: Parameters<typeof mountRoleRoutes>[1];",
       "rbac?: Parameters<typeof mountRoleRoutes>[0];",
     ];
+  await compose("auth/managed-recovery", {
+    imports: ['import {hasPermission} from "../rbac/effective-permissions.js";'],
+    authority: ['if(!await hasPermission(tx,{userId:id,requestId},"users.recover"))return false;'],
+    target: ["targetUserId:userId,"],
+  });
   await compose("auth/login-abuse", {});
   await compose("auth/http", http);
   await compose("auth/bootstrap", {

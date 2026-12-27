@@ -32,6 +32,7 @@ export async function lockAccount(tx: Pick<Write, "select">, userId: string) {
   const [user] = await tx
     .select({
       status: users.status,
+      recoveryMethod: users.recoveryMethod,
       passwordHash: users.passwordHash,
       canonicalIdentifier: users.canonicalIdentifier,
     })

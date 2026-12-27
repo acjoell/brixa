@@ -20,7 +20,7 @@ const directory = z.strictObject({
     .max(254)
     .refine((value) => !value.includes("\0"))
     .optional(),
-  status: z.enum(["pending_activation", "active", "disabled"]).optional(),
+  status: z.enum(["pending_activation", "pending_recovery", "active", "disabled"]).optional(),
   roleId: uuid.optional(),
   after: uuid.optional(),
   limit: z

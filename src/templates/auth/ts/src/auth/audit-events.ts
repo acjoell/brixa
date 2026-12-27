@@ -6,6 +6,10 @@ type AuditMetadata = {
 
 export const systemAuditCatalog = Object.freeze({
   // @@INSERT:identityEvents@@
+  recovery_issued: { category: "security", severity: "high" },
+  recovery_invalidated: { category: "security", severity: "high" },
+  recovery_completed: { category: "security", severity: "high" },
+  recovery_denied: { category: "security", severity: "warning", denial: true },
   login_succeeded: { category: "authentication", severity: "info" },
   login_failed: { category: "authentication", severity: "warning", denial: true },
   logout: { category: "session", severity: "info" },

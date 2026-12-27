@@ -147,6 +147,7 @@ export async function initializeAuthHttp(
   const changePassword = createPasswordChangeService(writer, env);
   // @@INSERT:administration@@
   const activation = {
+    // @@INSERT:recovery@@
     managed: createManagedActivationService(writer, env, Date.now, denials),
     activateAccount: createAccountActivationService(writer, Date.now, passwordPolicy),
     validateToken: createActivationValidationService(writer),

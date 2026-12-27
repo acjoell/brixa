@@ -225,6 +225,44 @@ export function createAuthHttpApp(
   }
 
   // @@INSERT:accountRoutes@@
+  const recovery = activation.recovery;
+  if (recovery) {
+    app.post("/recovery/issue", admitActivation(activation.consumeIp), json, async (req, res) => {
+      const session = await authenticated(req, res);
+      if (!session) return;
+      const input = parseInput(
+        z.strictObject({
+          userId: z.uuid(),
+          password: z.string(),
+          verified: z.literal(true),
+          confirmed: z.literal(true),
+        }),
+        req.body,
+      );
+      const result = await recovery.issue(
+        session.userId,
+        session.token,
+        input.userId,
+        input.password,
+        requestId(res),
+      );
+      if (!result) return res.sendStatus(403);
+      res.json({
+        url: activation.link(result.token).replace("#token=", "#recovery="),
+        expiresAt: result.expiresAt,
+      });
+    });
+    app.post(
+      "/recovery/complete",
+      admitActivation(activation.consumeIp),
+      json,
+      async (req, res) => {
+        const { token, password } = parseInput(activationConfirmation, req.body);
+        if (!(await recovery.complete(token, password, requestId(res)))) throw badRequest;
+        res.status(204).end();
+      },
+    );
+  }
   app.post("/register", json, async (req, res) => {
     const session = await authenticated(req, res);
     if (!session) return;

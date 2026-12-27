@@ -111,7 +111,11 @@ export function createRoleQueries(db, writer, denials) {
         if (grants.includes("activation.regenerate")) actions.push("activation.regenerate");
         if (valid && grants.includes("activation.revoke")) actions.push("activation.revoke");
       }
-      if (allowed && user.status === "active" && grants.includes("users.disable"))
+      if (
+        allowed &&
+        (user.status === "active" || user.status === "pending_recovery") &&
+        grants.includes("users.disable")
+      )
         actions.push("users.disable");
       if (allowed && user.status === "disabled" && grants.includes("users.reactivate"))
         actions.push("users.reactivate");

@@ -37,7 +37,9 @@ async function readCandidate(database, digest) {
       })
       .from(activationTokens)
       .innerJoin(users, eq(users.id, activationTokens.userId))
-      .where(eq(activationTokens.tokenDigest, digest)),
+      .where(
+        and(eq(activationTokens.purpose, "activation"), eq(activationTokens.tokenDigest, digest)),
+      ),
   );
   return candidate;
 }

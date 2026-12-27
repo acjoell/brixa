@@ -113,7 +113,13 @@ export function createManagedActivationService(
     const [open] = await tx
       .select({ digest: activationTokens.tokenDigest, expiresAt: activationTokens.expiresAt })
       .from(activationTokens)
-      .where(and(eq(activationTokens.userId, userId), eq(activationTokens.status, "open")));
+      .where(
+        and(
+          eq(activationTokens.purpose, "activation"),
+          eq(activationTokens.userId, userId),
+          eq(activationTokens.status, "open"),
+        ),
+      );
     if (!open) return null;
 
     const status = now >= open.expiresAt ? "expired" : "revoked";

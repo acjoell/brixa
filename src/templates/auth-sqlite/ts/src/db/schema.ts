@@ -6,7 +6,7 @@ import { sql } from "drizzle-orm";
 import { sqliteTable, text, integer, check, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 const instant = (name: string) => integer(name, { mode: "timestamp_ms" });
-const states = ["pending_activation", "active", "disabled"] as const;
+const states = ["pending_activation", "pending_recovery", "active", "disabled"] as const;
 
 export const users = sqliteTable(
   "users",
@@ -14,12 +14,16 @@ export const users = sqliteTable(
     id: text("id").notNull().primaryKey(),
     canonicalIdentifier: text("canonical_identifier").notNull().unique(),
     status: text("status", { enum: states }).notNull().default("pending_activation"),
+    recoveryMethod: text("recovery_method"),
     passwordHash: text("password_hash"),
     createdAt: instant("created_at").notNull(),
     updatedAt: instant("updated_at").notNull(),
   },
   () => [
-    check("users_status", sql`status IN ('pending_activation', 'active', 'disabled')`),
+    check(
+      "users_status",
+      sql`status IN ('pending_activation', 'pending_recovery', 'active', 'disabled')`,
+    ),
     check(
       "users_identifier_nonempty",
       sql`typeof(canonical_identifier) = 'text' AND length(trim(canonical_identifier)) > 0`,
@@ -105,6 +109,9 @@ const activationStates = ["open", "consumed", "revoked", "expired"] as const;
 export const activationTokens = sqliteTable(
   "activation_tokens",
   {
+    purpose: text("purpose").notNull().default("activation"),
+    issuedBy: text("issued_by"),
+    method: text("method").notNull().default("password"),
     tokenDigest: text("token_digest").notNull().primaryKey(),
     userId: text("user_id")
       .notNull()

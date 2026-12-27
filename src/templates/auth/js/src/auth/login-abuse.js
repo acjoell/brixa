@@ -224,6 +224,7 @@ export function createLoginAbuseService(database, env = process.env) {
         settings.data.ACTIVATION_VALIDATION_IP_REQUEST_LIMIT,
         settings.data.ACTIVATION_VALIDATION_ABUSE_WINDOW_MINUTES * 60_000,
       ),
+    consumeRecovery: (id) => consume(digest("identifier", "recovery:" + id), 5, 900000),
     consumePasswordChange: (userId, requestId) =>
       consume(
         digest("password-change-user", userId),

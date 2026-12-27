@@ -10,7 +10,7 @@ import { recordSystemAudit, SystemAuditDenied } from "../auth/system-audit.js";
 import { withActivationWrite } from "../db/activation-write.js";
 
 import { lockInstitution } from "../db/rbac-lock.js";
-import { users } from "../db/schema.js";
+import { users, activationTokens } from "../db/schema.js";
 import {
   roles,
   permissions,
@@ -364,12 +364,38 @@ export function createRoleService(database, denials, env = process.env) {
         async (tx) => {
           if (!validId(targetUserId)) throw new AdministrationError("INVALID_INPUT");
           const target = eq(users.id, targetUserId);
-          const [user] = await tx.select({ status: users.status }).from(users).where(target);
+          const [user] = await tx
+            .select({ status: users.status, recovery: users.recoveryMethod })
+            .from(users)
+            .where(target);
           if (!user) throw new AdministrationError("NOT_FOUND");
           if (user.status === "pending_activation")
             throw new AdministrationError("ACCOUNT_PENDING");
-          if (user.status === status) return { result: false, changes: [] };
-          await tx.update(users).set({ status, updatedAt: new Date() }).where(target);
+          if (user.status === status || (!disable && user.status === "pending_recovery"))
+            return { result: false, changes: [] };
+          if (disable && user.recovery) {
+            const closed = await tx
+              .update(activationTokens)
+              .set({ status: "revoked", closedAt: new Date() })
+              .where(
+                and(eq(activationTokens.userId, targetUserId), eq(activationTokens.status, "open")),
+              )
+              .returning({ id: activationTokens.userId });
+            if (closed.length)
+              await recordSystemAudit(tx, {
+                actorId: actor.userId,
+                requestId: actor.requestId,
+                targetUserId,
+                event: "recovery_invalidated",
+              });
+          }
+          await tx
+            .update(users)
+            .set({
+              status: !disable && user.recovery ? "pending_recovery" : status,
+              updatedAt: new Date(),
+            })
+            .where(target);
           return {
             result: true,
             changes: [{ event: disable ? "user_disabled" : "user_reactivated", targetUserId }],
