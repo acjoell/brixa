@@ -82,7 +82,12 @@ const groups = {
     modules: ["drizzle-orm", "drizzle-orm/pg-core"],
   },
   totp: {
-    files: ["src/auth/totp-crypto.ts", "src/auth/totp.ts", "src/auth/totp-http.ts"],
+    files: [
+      "src/auth/totp-crypto.ts",
+      "src/auth/totp.ts",
+      "src/auth/totp-emergency.ts",
+      "src/auth/totp-http.ts",
+    ],
     overlays: ["auth", "auth-postgres", "auth-sqlite", "totp-postgres", "totp-sqlite"],
     modules: ["otpauth", "drizzle-orm", "zod", "express"],
   },

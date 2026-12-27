@@ -2,8 +2,11 @@ import { randomUUID } from "node:crypto";
 import { readConsoleCredentials } from "./bootstrap-console.js";
 import { isPasswordWithinLimits } from "./password-limits.js";
 
+// @@INSERT:emergencyImport@@
 export async function runAdminRecoveryConsole(recover) {
-  if (process.argv.length !== 2 || !process.stdin.isTTY || !process.stdout.isTTY) {
+  const args = process.argv.slice(2);
+  // @@INSERT:emergencyArgs@@
+  if (args.length !== 0 || !process.stdin.isTTY || !process.stdout.isTTY) {
     process.stderr.write(
       "Ejecuta auth:recover-admin en una terminal interactiva y sin argumentos.\n",
     );
@@ -12,6 +15,7 @@ export async function runAdminRecoveryConsole(recover) {
   }
 
   try {
+    // @@INSERT:emergencyConfirmation@@
     const answers = await readConsoleCredentials();
     if (!answers) {
       process.stderr.write("Recuperación cancelada.\n");

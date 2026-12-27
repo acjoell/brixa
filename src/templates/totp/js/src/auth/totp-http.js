@@ -20,18 +20,18 @@ export function sendChallenge(res, id, mode, result) {
 }
 
 const manage = z.strictObject({
-  action: z.enum(["setup", "replace", "disable"]),
+  action: z.enum(["setup", "replace", "disable", "regenerate"]),
   password: z.string().max(1024).optional(),
   code: z.string().max(6).optional(),
   confirmed: z.literal(true),
 });
 const finish = z.strictObject({
-  action: z.enum(["verify", "confirm", "cancel"]),
+  action: z.enum(["verify", "confirm", "cancel", "restore", "emergency"]),
   challenge: z
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .optional(),
-  code: z.string().max(6).optional(),
+  code: z.string().max(32).optional(),
 });
 
 export async function totpRoutes(db, env, transport, mode, id, abuse, redeem) {
@@ -66,6 +66,7 @@ export async function totpRoutes(db, env, transport, mode, id, abuse, redeem) {
           if (!result) return res.sendStatus(403);
           if ("challenge" in result) return sendChallenge(res, id, mode, result);
           transport.clearSession(res);
+          if (result.codes) return res.json({ codes: result.codes });
           return res.status(204).end();
         }
         const check = finish.safeParse(req.body);
@@ -81,9 +82,13 @@ export async function totpRoutes(db, env, transport, mode, id, abuse, redeem) {
           requestId,
         );
         if (!result) return res.sendStatus(401);
+        if ("challenge" in result) return sendChallenge(res, id, mode, result);
         if (mode === "cookie") res.clearCookie(name(id), cookie);
         if (result.access) return transport.establishSession(res, result.access);
-        if ("changed" in result) transport.clearSession(res);
+        if (result.codes) {
+          transport.clearSession(res);
+          return res.json({ codes: result.codes });
+        }
         return res.status(204).end();
       });
     },

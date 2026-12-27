@@ -39,6 +39,7 @@ export function managedRecovery(
     userId: string,
     password: string,
     requestId: string,
+    // @@INSERT:secondFactorInput@@
   ) {
     const hash = tokenDigest(sessionToken);
     const audit = {
@@ -47,6 +48,7 @@ export function managedRecovery(
       // @@INSERT:target@@
     };
     if (!hash || !(await abuse.consumeRecovery(actorId)).accepted) return null;
+    // @@INSERT:limitFactor@@
     const [principal] = await db
       .select({ phc: users.passwordHash })
       .from(users)
@@ -83,6 +85,7 @@ export function managedRecovery(
           !["active", "pending_recovery"].includes(account.status)
         )
           throw deny();
+        // @@INSERT:checkFactor@@
         const permitted = [
           "password",
           // @@INSERT:allowed@@

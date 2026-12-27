@@ -3,7 +3,17 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import type { UserOptions } from "../types.js";
 
-const events = ["totp_enabled", "totp_replaced", "totp_disabled", "totp_denied", "totp_challenged"];
+const events = [
+  "totp_codes_regenerated",
+  "totp_backup_used",
+  "totp_recovery_started",
+  "totp_emergency",
+  "totp_enabled",
+  "totp_replaced",
+  "totp_disabled",
+  "totp_denied",
+  "totp_challenged",
+];
 
 export async function appendTotpMigration(
   folder: string,
@@ -115,7 +125,50 @@ export function contributeTotp(
         "if(challenge)return challenge;",
       );
       break;
+    case "auth/recover-admin-console":
+      add("emergencyImport", 'import {emergency,confirmEmergency} from "./totp-emergency.js";');
+      add("emergencyArgs", "if(emergency)args.shift();");
+      add(
+        "emergencyConfirmation",
+        "if(emergency&&!await confirmEmergency()){process.exitCode=1;return;}",
+      );
+      break;
+    case "auth/recover-admin":
+      add(
+        "emergencyImport",
+        'import {emergency,originalPassword,requireReenrollment} from "./totp-emergency.js";',
+      );
+      add(
+        "oldPassword",
+        opts.rbac
+          ? 'const original=emergency&&currentEmail===null&&"password" in change?await originalPassword(database,candidate.id,change.password):null;'
+          : "const original=emergency?await originalPassword(database,candidate.id,password):null;",
+      );
+      add(
+        "requireReenrollment",
+        "if(original){if(account.passwordHash!==original)return false;await requireReenrollment(tx,candidate.id,requestId);}",
+      );
+      break;
+    case "auth/managed-recovery":
+      add(
+        "imports",
+        'import {factor,verifyFactor} from "./totp.js";',
+        'import {encryptionKey} from "./totp-crypto.js";',
+      );
+      add("secondFactorInput", 'code="",');
+      add(
+        "limitFactor",
+        "if(await factor(db,actorId)&&!(await abuse.consumeTotp(actorId)).accepted)return null;",
+      );
+      add(
+        "checkFactor",
+        "const activeFactor=await factor(tx,actorId);",
+        "if(activeFactor&&!await verifyFactor(tx,activeFactor,code,encryptionKey(env)))throw deny();",
+      );
+      break;
     case "auth/http":
+      add("factorField", "code:z.string().max(6).optional(),");
+      add("factorInput", "input.code,");
       if (ts)
         add("accounts", 'totp?:Awaited<ReturnType<typeof import("./totp-http.js").totpRoutes>>;');
       add("providerMount", "services.totp?.mount(app,json,noBody);");

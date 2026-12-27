@@ -2548,6 +2548,8 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
     target: ["targetUserId:userId,"],
   });
 
+  if (!rbac) await compose("auth/recover-admin", {});
+  await compose("auth/recover-admin-console", {});
   await compose("auth/sessions", {});
   await compose("auth/login", {});
   await compose("auth/login-abuse", {});

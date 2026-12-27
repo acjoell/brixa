@@ -12,6 +12,7 @@ import { revokeUserSessions } from "./sessions.js";
 import { recordSystemAudit } from "./system-audit.js";
 
 // @@INSERT:identityImport@@
+// @@INSERT:emergencyImport@@
 export class AdminRecoveryError extends Error {
   readonly code = "ADMIN_RECOVERY_FAILED";
   constructor() {
@@ -64,6 +65,7 @@ export async function updateLocalAccount(
       patch = { canonicalIdentifier: next.data };
     }
 
+    // @@INSERT:oldPassword@@
     return await database.transaction(async (tx) => {
       await lockAdministration(tx);
       const [identity] = await tx.select().from(initialAdministrator);
@@ -80,6 +82,7 @@ export async function updateLocalAccount(
       const emailChange = "canonicalIdentifier" in patch;
       const unchanged =
         "canonicalIdentifier" in patch && patch.canonicalIdentifier === candidate.email;
+      // @@INSERT:requireReenrollment@@
       const timestamp = new Date();
       if (!unchanged) {
         const [updated] = await tx

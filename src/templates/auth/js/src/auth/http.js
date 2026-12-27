@@ -250,6 +250,7 @@ export function createAuthHttpApp(
         z.strictObject({
           userId: z.uuid(),
           password: z.string(),
+          // @@INSERT:factorField@@
           verified: z.literal(true),
           confirmed: z.literal(true),
         }),
@@ -261,6 +262,7 @@ export function createAuthHttpApp(
         input.userId,
         input.password,
         requestId(res),
+        // @@INSERT:factorInput@@
       );
       if (!result) return res.sendStatus(403);
       res.json({

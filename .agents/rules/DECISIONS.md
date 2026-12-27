@@ -2510,3 +2510,7 @@ La interfaz solo compone la ruta /signup y su enlace desde /login si se elige el
 ### D-141 — Segundo factor voluntario TOTP (INV-12, T-028)
 
 Contrato aprobado. Auth opcional, factor individual por UUID sin políticas de rol. otpauth 9.6.0, SHA-1, seis dígitos cada 30 s, ±1 paso y contador estrictamente creciente por factor. Semilla individual de 20 bytes, AES-256-GCM con clave independiente fuera de la BD. Inscripción tras reautenticación, sustitución o baja además con TOTP nuevo. Un desafío de cinco minutos no concede sesión ni autoridad. Solo confirmar la sesión y su auditoría tras acreditar ambos factores bajo bloqueo. Ver [INV-12](../../docs/t028.md). T-026 y T-027 aceptadas definitivamente con los límites registrados en §7 de TASKS_POST_MVP.
+
+### D-142 — Recuperación TOTP y excepción del principal (INV-12)
+
+Diez respaldos aleatorios de 128 bits con resumen SHA-256. La primaria y un respaldo reservado temporalmente solo permiten reinscribir, con consumo al confirmar, sustitución del lote y revocación atómicos. Regeneración con sesión, primaria y TOTP vigentes. T-027 conserva MFA y exige también TOTP al emisor inscrito. Extensión aprobada de D-109 únicamente para el principal mediante auth:recover-admin --emergency-totp en terminal privilegiada, confirmación explícita y contraseña distinta. Tras invalidar factor, respaldos, sesiones y desafíos se exige reinscripción antes de obtener acceso. No hay emergencia HTTP ni delegación. Ver [procedimiento](../../docs/t028.md).

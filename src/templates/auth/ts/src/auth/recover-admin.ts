@@ -10,6 +10,7 @@ import { acceptsNewPassword, parsePasswordPolicy } from "./password-policy.js";
 import { revokeUserSessions } from "./sessions.js";
 import { recordSystemAudit } from "./system-audit.js";
 
+// @@INSERT:emergencyImport@@
 export class AdminRecoveryError extends Error {
   readonly code = "ADMIN_RECOVERY_FAILED";
 
@@ -35,11 +36,13 @@ export async function recoverInitialAdministrator(
     if (!candidate || !acceptsNewPassword(password, candidate.email, policy)) return false;
 
     const passwordHash = await hashPassword(password);
+    // @@INSERT:oldPassword@@
     return await database.transaction(async (tx) => {
       const account = await lockAccount(tx, candidate.id);
       if (account?.status !== "active" || !(await lockInitialAdministrator(tx, candidate.id)))
         return false;
 
+      // @@INSERT:requireReenrollment@@
       const timestamp = new Date();
       await tx
         .update(users)

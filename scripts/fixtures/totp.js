@@ -24,7 +24,7 @@ const env = {
   AUTH_TRUSTED_PROXIES: "127.0.0.1",
   ACTIVATION_PAGE_URL: origin + "/activate",
   LOGIN_ABUSE_HMAC_KEY: randomBytes(32).toString("hex"),
-  AUTH_TOTP_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
+  AUTH_TOTP_ENCRYPTION_KEY: process.env.AUTH_TOTP_ENCRYPTION_KEY ?? randomBytes(32).toString("hex"),
   LOGIN_IP_REQUEST_LIMIT: "200",
 };
 await initializeAuthHttp(mode, "test", db, writer, env);
@@ -77,20 +77,18 @@ async function request(body, access = "", challenge = "", path = "/totp") {
   };
 }
 const valid = pg ? 204 : 200;
-async function account() {
+async function account(checkInvalid = true) {
   const id = randomUUID(),
     email = id + "@example.test",
     password = randomUUID();
-  await db
-    .insert(users)
-    .values({
-      id,
-      canonicalIdentifier: email,
-      passwordHash: await hashPassword(password),
-      status: "active",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
+  await db.insert(users).values({
+    id,
+    canonicalIdentifier: email,
+    passwordHash: await hashPassword(password),
+    status: "active",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
   const login = () => request({ email, password }, "", "", "/login");
   const local = await login();
   assert.equal(local.status, valid);
@@ -100,9 +98,9 @@ async function account() {
   assert.equal(begin.status, 202);
   assert(!(await db.select().from(factors).where(eq(factors.userId, id))).length);
   const confirm = (code) => request({ action: "confirm", code }, local.token, begin.challenge);
-  assert.equal((await confirm(otp(begin.seed, -3))).status, 401);
+  if (checkInvalid) assert.equal((await confirm(otp(begin.seed, -3))).status, 401);
   const done = await confirm(otp(begin.seed));
-  assert.equal(done.status, 204);
+  assert.equal(done.status, 200);
   assert(!(await sessions.validateSession(local.token)));
   const [current] = await db.select().from(factors).where(eq(factors.userId, id));
   assert(current.sealed && !current.sealed.includes(begin.seed));
@@ -141,7 +139,7 @@ try {
         replacement.challenge,
       )
     ).status,
-    204,
+    200,
   );
   assert(!(await sessions.validateSession(token)));
   tick();
@@ -166,6 +164,37 @@ try {
   const exp = await b.login();
   await db.update(challenges).set({ expires: 0 }).where(eq(challenges.userId, b.id));
   assert.equal((await verify(exp, otp(b.seed))).status, 401);
+  const lost = await account(false);
+  assert.equal(new Set(lost.codes).size, 10);
+  const restore = (proof, code) => request({ action: "restore", code }, "", proof.challenge);
+  const first = await lost.login(),
+    second = await lost.login();
+  assert.equal((await restore(first, "bad")).status, 401);
+  const attempts = await Promise.all([
+    restore(first, lost.codes[0]),
+    restore(second, lost.codes[0]),
+  ]);
+  assert.deepEqual(attempts.map((x) => x.status).sort(), [202, 401]);
+  const pending = attempts.find((x) => x.seed);
+  assert(!pending.token);
+  const renewed = await request(
+    { action: "confirm", code: otp(pending.seed) },
+    "",
+    pending.challenge,
+  );
+  assert.equal(renewed.status, 200);
+  assert(!renewed.token && renewed.codes.length === 10);
+  const after = await lost.login();
+  assert.equal((await restore(after, lost.codes[0])).status, 401);
+  tick();
+  const back = await verify(after, otp(pending.seed));
+  assert.equal(back.status, valid);
+  tick();
+  const batch = await lost.manage("regenerate", back.token, otp(pending.seed));
+  assert.equal(batch.status, 200);
+  assert(!(await sessions.validateSession(back.token)));
+  assert.equal((await restore(await lost.login(), renewed.codes[0])).status, 401);
+  console.log("OK backups, concurrent recovery and rotation");
   console.log("OK", mode, "setup, replay, race, replacement, disable, budget, revoke, expiry");
 } finally {
   Date.now = raw;

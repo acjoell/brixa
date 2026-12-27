@@ -24,7 +24,14 @@ export async function recoveryAuthority(tx, id, requestId, protect = true) {
 export function managedRecovery(db, abuse, env = process.env) {
   const config = parseSessionConfig(env),
     policy = parsePasswordPolicy(env);
-  async function issue(actorId, sessionToken, userId, password, requestId) {
+  async function issue(
+    actorId,
+    sessionToken,
+    userId,
+    password,
+    requestId,
+    // @@INSERT:secondFactorInput@@
+  ) {
     const hash = tokenDigest(sessionToken);
     const audit = {
       actorId,
@@ -32,6 +39,7 @@ export function managedRecovery(db, abuse, env = process.env) {
       // @@INSERT:target@@
     };
     if (!hash || !(await abuse.consumeRecovery(actorId)).accepted) return null;
+    // @@INSERT:limitFactor@@
     const [principal] = await db
       .select({ phc: users.passwordHash })
       .from(users)
@@ -68,6 +76,7 @@ export function managedRecovery(db, abuse, env = process.env) {
           !["active", "pending_recovery"].includes(account.status)
         )
           throw deny();
+        // @@INSERT:checkFactor@@
         const permitted = [
           "password",
           // @@INSERT:allowed@@
