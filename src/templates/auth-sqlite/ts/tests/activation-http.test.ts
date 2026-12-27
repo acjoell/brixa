@@ -1,3 +1,4 @@
+import { hashPassword } from "../src/auth/password-crypto.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -47,10 +48,12 @@ it.each(["cookie", "bearer"] as const)(
       const adminId = randomUUID();
       const memberId = randomUUID();
       const now = new Date();
+      const fixtureHash = await hashPassword(randomUUID());
       await database.insert(schema.users).values(
         [adminId, memberId].map((id) => ({
           id,
           canonicalIdentifier: id + "@example.test",
+          passwordHash: fixtureHash,
           status: "active",
           createdAt: now,
           updatedAt: now,

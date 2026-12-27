@@ -1,3 +1,4 @@
+import { hashPassword } from "../src/auth/password-crypto.js";
 import { createHash, randomUUID } from "node:crypto";
 import { Buffer } from "node:buffer";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -26,6 +27,7 @@ async function fixture() {
   await db.insert(schema.users).values({
     id,
     canonicalIdentifier: "persona",
+    passwordHash: await hashPassword(randomUUID()),
     status: "active",
     createdAt: new Date(now),
     updatedAt: new Date(now),

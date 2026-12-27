@@ -7,6 +7,9 @@ export const navigation: {
   pageTitle?: (path: string, t: AppContent['t']) => string | undefined
   protectedRoutes?: ReactNode
   workspaceLinks?: ReactNode
+  recoveryAction?: ReactNode
+  Enrollment?: ComponentType<{ token: string; recovery: boolean }>
+  externalOnly?: boolean
   additionalLogin?: ReactNode
   passwordHint?: ReactNode
   accountMethods?: ReactNode

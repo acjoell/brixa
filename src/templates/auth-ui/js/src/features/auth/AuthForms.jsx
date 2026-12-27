@@ -24,7 +24,7 @@ export function LoginForm({ additionalLogin, feedback, fieldErrors, retryAfter, 
   return (
     <AuthForm
       title={translate("loginTitle")}
-      description={translate("loginIntro")}
+      description={translate(navigation.externalOnly ? "principalIntro" : "loginIntro")}
       action={translate(pending ? "loginPending" : "loginAction")}
       onSubmit={onSubmit}
       pending={pending}
@@ -162,6 +162,8 @@ export function LoginView() {
 }
 
 export function ActivationForm({
+  alternative,
+  recovery,
   feedback,
   onSubmit,
   onRetry,
@@ -181,9 +183,11 @@ export function ActivationForm({
 
   return (
     <AuthForm
-      title={translate("activationTitle")}
-      description={translate("activationIntro")}
-      action={onSubmit ? translate("activationAction") : undefined}
+      title={translate(recovery ? "recoverTitle" : "activationTitle")}
+      description={translate(
+        alternative ? "chooseMethod" : recovery ? "recoverIntro" : "activationIntro",
+      )}
+      action={onSubmit ? translate(recovery ? "recoverAction" : "activationAction") : undefined}
       onSubmit={onSubmit}
       pending={feedback === "operationPending"}
       submitDisabled={submitDisabled}
@@ -197,6 +201,7 @@ export function ActivationForm({
       }
       ambient
     >
+      {alternative}
       {feedback === "activationInvalid" && (
         <Link
           to="/login"

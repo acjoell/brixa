@@ -145,6 +145,7 @@ const groups = {
       "tests/logout.test.ts",
       "tests/change-password.test.ts",
       "tests/admin-recovery.test.ts",
+      "tests/historical-bootstrap.ts",
       "tests/system-audit.test.ts",
     ],
     modules: [
@@ -187,7 +188,6 @@ const groups = {
       "tests/rbac.test.ts",
       "tests/permission-http.test.ts",
       "tests/local-account.test.ts",
-      "tests/historical-bootstrap.ts",
     ],
     modules: ["drizzle-orm", "drizzle-orm/sqlite-core"],
   },
@@ -312,6 +312,7 @@ const groups = {
       "src/features/auth/AuthForms.tsx",
       "src/features/auth/ActivationView.tsx",
       "src/features/auth/activation.ts",
+      "src/features/auth/RecoveryIssue.tsx",
       "src/features/auth/WorkspaceView.tsx",
       "src/features/auth/PasswordView.tsx",
       "src/features/auth/ProtectedRoute.tsx",

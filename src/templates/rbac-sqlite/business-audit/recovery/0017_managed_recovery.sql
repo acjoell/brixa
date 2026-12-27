@@ -74,3 +74,7 @@ INSERT INTO verify_recovery_fk SELECT count(*) FROM pragma_foreign_key_check;
 DROP TABLE verify_recovery_fk;
 --> statement-breakpoint
 PRAGMA defer_foreign_keys=OFF;
+--> statement-breakpoint
+CREATE TRIGGER active_local_insert BEFORE INSERT ON users WHEN NEW.status='active' AND coalesce(length(trim(NEW.password_hash)),0)=0 BEGIN SELECT RAISE(ABORT,'Missing local credential'); END;
+--> statement-breakpoint
+CREATE TRIGGER active_local_update BEFORE UPDATE ON users WHEN NEW.status='active' AND coalesce(length(trim(NEW.password_hash)),0)=0 BEGIN SELECT RAISE(ABORT,'Missing local credential'); END;

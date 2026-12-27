@@ -69,8 +69,10 @@ export async function enroll(db, attempt, email, subject, requestId) {
       .select()
       .from(activationTokens)
       .where(eq(activationTokens.tokenDigest, linkDigest));
-    if (!link || link.userId !== userId) throw deny();
+    if (!link || link.userId !== userId || !["activation", "recovery"].includes(link.purpose))
+      throw deny();
     const recovery = link.purpose === "recovery";
+    if (!recovery && !["external", "either"].includes(link.method)) throw deny();
     if (
       recovery &&
       (link.method !== "google" ||
@@ -96,6 +98,7 @@ export async function enroll(db, attempt, email, subject, requestId) {
           eq(activationTokens.userId, userId),
           eq(activationTokens.tokenDigest, linkDigest),
           eq(activationTokens.purpose, link.purpose),
+          eq(activationTokens.method, link.method),
           eq(activationTokens.status, "open"),
           gt(activationTokens.expiresAt, now),
         ),

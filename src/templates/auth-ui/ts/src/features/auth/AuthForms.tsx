@@ -50,7 +50,7 @@ export function LoginForm({
   return (
     <AuthForm
       title={translate('loginTitle')}
-      description={translate('loginIntro')}
+      description={translate(navigation.externalOnly ? 'principalIntro' : 'loginIntro')}
       action={translate(pending ? 'loginPending' : 'loginAction')}
       onSubmit={onSubmit}
       pending={pending}
@@ -199,6 +199,8 @@ export type ActivationFeedback =
   | 'serviceUnavailable'
 
 export function ActivationForm({
+  alternative,
+  recovery,
   feedback,
   onSubmit,
   onRetry,
@@ -206,6 +208,8 @@ export function ActivationForm({
   submitDisabled,
   passwordPolicy,
 }: {
+  alternative?: ReactNode
+  recovery?: boolean
   feedback?: ActivationFeedback
   onSubmit?: FormEventHandler<HTMLFormElement>
   onRetry?: () => void
@@ -226,9 +230,11 @@ export function ActivationForm({
 
   return (
     <AuthForm
-      title={translate('activationTitle')}
-      description={translate('activationIntro')}
-      action={onSubmit ? translate('activationAction') : undefined}
+      title={translate(recovery ? 'recoverTitle' : 'activationTitle')}
+      description={translate(
+        alternative ? 'chooseMethod' : recovery ? 'recoverIntro' : 'activationIntro',
+      )}
+      action={onSubmit ? translate(recovery ? 'recoverAction' : 'activationAction') : undefined}
       onSubmit={onSubmit}
       pending={feedback === 'operationPending'}
       submitDisabled={submitDisabled}
@@ -242,6 +248,7 @@ export function ActivationForm({
       }
       ambient
     >
+      {alternative}
       {feedback === 'activationInvalid' && (
         <Link
           to="/login"

@@ -14,8 +14,9 @@ import { readSession, isSessionValid, tokenDigest, revokeUserSessions } from "./
 import { recordSystemAudit, SystemAuditDenied, withSystemAudit } from "./system-audit.js";
 // @@INSERT:imports@@
 
-export async function recoveryAuthority(tx, id, requestId) {
-  if (!requestId || !(await hasActivationAuthority(tx, id))) return false;
+export async function recoveryAuthority(tx, id, requestId, protect = true) {
+  const principal = protect ? hasActivationAuthority : isInitialAdministrator;
+  if (!requestId || !(await principal(tx, id))) return false;
   // @@INSERT:authority@@
   return true;
 }
@@ -169,5 +170,34 @@ export function managedRecovery(db, abuse, env = process.env) {
       return true;
     });
   }
-  return { issue, complete };
+  async function status(userId, requestId) {
+    const [account] = await db
+      .select({ hash: users.passwordHash })
+      .from(users)
+      .where(eq(users.id, userId));
+    return {
+      local: !!account?.hash,
+      canIssue: await recoveryAuthority(db, userId, requestId, false),
+    };
+  }
+  async function validate(token) {
+    const digest = activationTokenDigest(token);
+    if (!digest) return null;
+    const [link] = await db
+      .select({ method: activationTokens.method })
+      .from(activationTokens)
+      .innerJoin(users, eq(users.id, activationTokens.userId))
+      .where(
+        and(
+          eq(activationTokens.tokenDigest, digest),
+          eq(activationTokens.status, "open"),
+          eq(activationTokens.purpose, "recovery"),
+          eq(users.status, "pending_recovery"),
+          eq(users.recoveryMethod, activationTokens.method),
+          gt(activationTokens.expiresAt, new Date()),
+        ),
+      );
+    return link?.method;
+  }
+  return { issue, complete, status, validate };
 }

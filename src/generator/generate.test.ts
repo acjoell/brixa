@@ -170,6 +170,7 @@ describe("persistencia de Auth", () => {
               "0009_platform_admin_abuse_audit",
               "0010_password_change_abuse_audit",
               "0011_business_audit",
+              "0012_managed_recovery",
             ]);
             await fs.access(path.join(outputDir, "drizzle/meta/0010_snapshot.json"));
             await fs.access(path.join(outputDir, "drizzle/meta/0009_snapshot.json"));
@@ -3064,6 +3065,16 @@ describe("Google OIDC", () => {
     expect(result.ok).toBe(true);
     const folder = path.join(outputDir, "backend/src/auth");
     expect((await fs.readdir(folder)).includes("signup.ts")).toBe(publicRegistration);
+    expect(
+      (await fs.readFile(path.join(outputDir, "frontend/src/navigation.tsx"), "utf8")).includes(
+        'endpoint="signup"',
+      ),
+    ).toBe(publicRegistration);
+    expect(
+      (
+        await fs.readFile(path.join(outputDir, "frontend/src/features/auth/google.json"), "utf8")
+      ).includes('"signup"'),
+    ).toBe(publicRegistration);
     expect(
       (await fs.readFile(path.join(folder, "google-http.ts"), "utf8")).includes("/google/signup"),
     ).toBe(publicRegistration);

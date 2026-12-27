@@ -264,6 +264,7 @@ export async function checkManagedHttp(
   await owner.insert(users).values({
     id: operator,
     canonicalIdentifier: operator + "@example.test",
+    passwordHash: await hashPassword(randomUUID()),
     status: "active",
     createdAt: new Date(),
     updatedAt: new Date(),

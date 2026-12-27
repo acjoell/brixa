@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 
 import { useLocation, useNavigate, useNavigationType } from "react-router";
 
+import { navigation as options } from "../../navigation.jsx";
 import { ActivationForm } from "./AuthForms.jsx";
 
 import { activationRetryAt, readActivationToken, isActivationPasswordValid } from "./activation.js";
@@ -18,12 +19,16 @@ export function ActivationView() {
   const captured = useRef(undefined);
   const request = useRef(undefined);
   const token = !hash && flow?.key === key ? flow.token : undefined;
+  const recovery = !!flow?.recovery;
   const current = validation?.key === key && token ? validation : undefined;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (hash) {
       if (captured.current?.source === location) return;
-      captured.current = { source: location, token: readActivationToken(hash) };
+      captured.current = {
+        source: location,
+        token: readActivationToken(hash.replace(/^#recovery=/, "#token=")),
+      };
       setFlow(undefined);
       setFeedback(undefined);
       setValidation(undefined);
@@ -41,7 +46,11 @@ export function ActivationView() {
       pending.source.pathname === pathname &&
       pending.source.search === search
     ) {
-      setFlow({ key, token: pending.token });
+      setFlow({
+        key,
+        token: pending.token,
+        recovery: pending.source.hash.startsWith("#recovery="),
+      });
     } else if (flow && flow.key !== key) {
       setFlow(undefined);
       setFeedback(undefined);
@@ -62,7 +71,7 @@ export function ActivationView() {
     const controller = new globalThis.AbortController();
     request.current = controller;
     setValidation(undefined);
-    const result = await validateActivation(token, controller.signal);
+    const result = await validateActivation(token, controller.signal, recovery);
     if (request.current !== controller || controller.signal.aborted) return;
     request.current = undefined;
     if (result.kind === "ok") setValidation({ key, status: "valid", policy: result.data });
@@ -70,7 +79,7 @@ export function ActivationView() {
     else if (result.kind === "http" && result.status === 429) {
       setValidation({ key, status: "limited", retryAt: activationRetryAt(result.retryAfter) });
     } else setValidation({ key, status: "error" });
-  }, [key, token]);
+  }, [key, token, recovery]);
 
   useLayoutEffect(() => {
     if (!token) return;
@@ -133,7 +142,7 @@ export function ActivationView() {
     request.current = controller;
     setFeedback("operationPending");
     const input = { token, password: password.value };
-    const result = await activate(input, controller.signal);
+    const result = await activate(input, controller.signal, recovery);
     if (request.current !== controller || controller.signal.aborted) return;
     request.current = undefined;
 
@@ -169,7 +178,20 @@ export function ActivationView() {
 
   return (
     <ActivationForm
-      onSubmit={current?.status === "valid" ? (event) => void submit(event) : undefined}
+      recovery={recovery}
+      alternative={
+        token &&
+        current?.status === "valid" &&
+        options.Enrollment &&
+        (!recovery || current.policy.external) ? (
+          <options.Enrollment token={token} recovery={recovery} />
+        ) : undefined
+      }
+      onSubmit={
+        current?.status === "valid" && !options.externalOnly && !current.policy.external
+          ? (event) => void submit(event)
+          : undefined
+      }
       submitDisabled={current?.status === "valid" && current.retryAt !== undefined}
       passwordPolicy={current?.status === "valid" ? current.policy : undefined}
       onRetry={

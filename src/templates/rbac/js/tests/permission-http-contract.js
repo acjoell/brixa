@@ -313,6 +313,7 @@ export async function checkPermissionHttp(owner, db, writer, unavailable) {
         await owner.insert(users).values({
           id: visitor,
           canonicalIdentifier: visitor + "@example.test",
+          passwordHash: await hashPassword(randomUUID()),
           status: "active",
           createdAt: new Date(),
           updatedAt: new Date(),
@@ -388,6 +389,7 @@ export async function checkPermissionHttp(owner, db, writer, unavailable) {
       await owner.insert(users).values({
         id: visitorId,
         canonicalIdentifier: visitorId + "@example.test",
+        passwordHash: await hashPassword(randomUUID()),
         status: "active",
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -578,6 +580,7 @@ export async function checkPermissionHttp(owner, db, writer, unavailable) {
       await owner.insert(users).values({
         id: blocked,
         canonicalIdentifier: blocked + "@example.test",
+        passwordHash: await hashPassword(randomUUID()),
         status: "active",
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -726,6 +729,7 @@ export async function checkPermissionHttp(owner, db, writer, unavailable) {
       await owner.insert(users).values({
         id: outsider,
         canonicalIdentifier: outsider + "@example.test",
+        passwordHash: await hashPassword(randomUUID()),
         status: "active",
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -799,6 +803,7 @@ export async function checkPermissionHttp(owner, db, writer, unavailable) {
       await owner.insert(users).values({
         id: pepito,
         canonicalIdentifier: "pepito-" + mode + "@example.test",
+        passwordHash: await hashPassword(randomUUID()),
         status: "active",
         createdAt: new Date(),
         updatedAt: new Date(),

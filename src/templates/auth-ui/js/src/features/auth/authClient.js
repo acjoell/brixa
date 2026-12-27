@@ -7,7 +7,12 @@ export const userIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[
 // Mantiene el contrato anterior para quienes importan desde Auth.
 export async function apiRequest(...args) {
   const [path, method, expected, signal, body] = args;
-  if ((path !== "/api/auth/activate" && path !== "/api/auth/password") || expected.includes(400))
+  if (
+    (path !== "/api/auth/recovery/complete" &&
+      path !== "/api/auth/activate" &&
+      path !== "/api/auth/password") ||
+    expected.includes(400)
+  )
     return send(...args);
 
   const response = await send(path, method, [...expected, 400], signal, body);
@@ -29,7 +34,15 @@ async function request(operation, signal, body) {
   const responseResult = await apiRequest(
     `/api/auth/${operation}`,
     session ? "GET" : "POST",
-    [session || operation === "session/renew" || operation === "activate/validate" ? 200 : 204],
+    [
+      session ||
+      operation === "recovery/validate" ||
+      operation === "session/renew" ||
+      operation === "activate/validate"
+        ? 200
+        : 204,
+    ],
+
     signal,
     body,
   );
@@ -108,18 +121,26 @@ export function logout(signal) {
   return mutate("logout", signal);
 }
 
-export function activate({ token, password }, signal) {
-  return mutate("activate", signal, { token, password });
+export function activate({ token, password }, signal, recovery = false) {
+  return mutate(recovery ? "recovery/complete" : "activate", signal, { token, password });
 }
 
-export async function validateActivation(token, signal) {
-  const result = await request("activate/validate", signal, { token });
+export async function validateActivation(token, signal, recovery = false) {
+  const result = await request(recovery ? "recovery/validate" : "activate/validate", signal, {
+    token,
+  });
   if (result.kind !== "ok") return result;
   const parsed = await readJson(result.data, signal);
   if (parsed.kind !== "ok") return parsed;
 
   const body = parsed.data;
-  const policy = isObject(body) && Object.keys(body).length === 1 ? body.passwordPolicy : undefined;
+  if (
+    !isObject(body) ||
+    Object.keys(body).length !== (recovery ? 2 : 1) ||
+    (recovery && typeof body.external !== "boolean")
+  )
+    return { kind: "unexpected_response", status: 200 };
+  const policy = body.passwordPolicy;
   if (isObject(policy) && Object.keys(policy).length === 3) {
     const { minLength, maxLength, maxBytes } = policy;
     if (
@@ -132,7 +153,15 @@ export async function validateActivation(token, signal) {
       maxLength <= 128 &&
       maxBytes === 512
     )
-      return { kind: "ok", data: { minLength, maxLength, maxBytes } };
+      return {
+        kind: "ok",
+        data: {
+          minLength,
+          maxLength,
+          maxBytes,
+          ...(recovery ? { external: body.external === true } : {}),
+        },
+      };
   }
   return { kind: "unexpected_response", status: result.data.status };
 }

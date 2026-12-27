@@ -1,3 +1,4 @@
+import { hashPassword } from "../src/auth/password-crypto.js";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { expect } from "vitest";
@@ -32,6 +33,7 @@ export async function checkRoleCreation(owner, first, second, fail, blocked) {
   await owner.insert(users).values({
     id: ordinary.userId,
     canonicalIdentifier: ordinary.userId,
+    passwordHash: await hashPassword(randomUUID()),
     status: "active",
     createdAt: now,
     updatedAt: now,

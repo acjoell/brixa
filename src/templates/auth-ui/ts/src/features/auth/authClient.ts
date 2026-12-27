@@ -3,13 +3,23 @@ import type { HttpResult } from '../../http.js'
 
 export { readJson }
 
-export type AuthResult<T = undefined> = HttpResult<T, {
-  unauthorized?: 'invalid_credentials' | 'no_session'
-  code?: 'PASSWORD_POLICY'
-}>
+export type AuthResult<T = undefined> = HttpResult<
+  T,
+  {
+    unauthorized?: 'invalid_credentials' | 'no_session'
+    code?: 'PASSWORD_POLICY'
+  }
+>
 
 type PostOperation =
-  'password' | 'session/renew' | 'login' | 'logout' | 'activate' | 'activate/validate'
+  | 'password'
+  | 'session/renew'
+  | 'login'
+  | 'logout'
+  | 'recovery/validate'
+  | 'recovery/complete'
+  | 'activate'
+  | 'activate/validate'
 type LoginInput = { email: string; password: string }
 type ActivationInput = { token: string; password: string }
 type PasswordInput = { currentPassword: string; newPassword: string }
@@ -22,12 +32,21 @@ export const userIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[
 // Mantiene el contrato anterior para quienes importan desde Auth.
 export async function apiRequest(...args: Parameters<typeof send>): Promise<AuthResult<Response>> {
   const [path, method, expected, signal, body] = args
-  if ((path !== '/api/auth/activate' && path !== '/api/auth/password') || expected.includes(400))
+  if (
+    (path !== '/api/auth/recovery/complete' &&
+      path !== '/api/auth/activate' &&
+      path !== '/api/auth/password') ||
+    expected.includes(400)
+  )
     return send(...args)
 
   const response = await send(path, method, [...expected, 400], signal, body)
   if (response.kind !== 'ok' || response.data.status !== 400) return response
-  const failure = { kind: 'http', status: 400, retryAfter: response.data.headers.get('Retry-After') } as const
+  const failure = {
+    kind: 'http',
+    status: 400,
+    retryAfter: response.data.headers.get('Retry-After'),
+  } as const
   const result = await readJson(response.data, signal)
   if (result.kind === 'aborted' || result.kind === 'communication') return result
   if (result.kind === 'ok' && isObject(result.data) && result.data.code === 'PASSWORD_POLICY')
@@ -44,7 +63,14 @@ async function request(
   const responseResult = await apiRequest(
     `/api/auth/${operation}`,
     session ? 'GET' : 'POST',
-    [session || operation === 'session/renew' || operation === 'activate/validate' ? 200 : 204],
+    [
+      session ||
+      operation === 'recovery/validate' ||
+      operation === 'session/renew' ||
+      operation === 'activate/validate'
+        ? 200
+        : 204,
+    ],
     signal,
     body,
   )
@@ -136,21 +162,31 @@ export function logout(signal?: AbortSignal): Promise<AuthResult> {
 export function activate(
   { token, password }: ActivationInput,
   signal?: AbortSignal,
+  recovery = false,
 ): Promise<AuthResult> {
-  return mutate('activate', signal, { token, password })
+  return mutate(recovery ? 'recovery/complete' : 'activate', signal, { token, password })
 }
 
 export async function validateActivation(
   token: string,
   signal?: AbortSignal,
-): Promise<AuthResult<PasswordPolicy>> {
-  const result = await request('activate/validate', signal, { token })
+  recovery = false,
+): Promise<AuthResult<PasswordPolicy & { external?: boolean }>> {
+  const result = await request(recovery ? 'recovery/validate' : 'activate/validate', signal, {
+    token,
+  })
   if (result.kind !== 'ok') return result
   const parsed = await readJson(result.data, signal)
   if (parsed.kind !== 'ok') return parsed
 
   const body = parsed.data
-  const policy = isObject(body) && Object.keys(body).length === 1 ? body.passwordPolicy : undefined
+  if (
+    !isObject(body) ||
+    Object.keys(body).length !== (recovery ? 2 : 1) ||
+    (recovery && typeof body.external !== 'boolean')
+  )
+    return { kind: 'unexpected_response', status: 200 }
+  const policy = body.passwordPolicy
   if (isObject(policy) && Object.keys(policy).length === 3) {
     const { minLength, maxLength, maxBytes } = policy
     if (
@@ -163,7 +199,15 @@ export async function validateActivation(
       maxLength <= 128 &&
       maxBytes === 512
     )
-      return { kind: 'ok', data: { minLength, maxLength, maxBytes } }
+      return {
+        kind: 'ok',
+        data: {
+          minLength,
+          maxLength,
+          maxBytes,
+          ...(recovery ? { external: body.external === true } : {}),
+        },
+      }
   }
   return { kind: 'unexpected_response', status: result.data.status }
 }

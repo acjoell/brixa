@@ -1,3 +1,4 @@
+import { hashPassword } from "../src/auth/password-crypto.js";
 import { randomUUID } from "node:crypto";
 import { eq, and } from "drizzle-orm";
 import { expect } from "vitest";
@@ -30,9 +31,14 @@ export async function checkDelegation(owner, first, second, waitForLock, fail) {
   const [delegate, member, other] = [randomUUID(), randomUUID(), randomUUID()];
   const now = new Date();
   for (const id of [delegate, member, other])
-    await owner
-      .insert(users)
-      .values({ id, canonicalIdentifier: id, status: "active", createdAt: now, updatedAt: now });
+    await owner.insert(users).values({
+      id,
+      canonicalIdentifier: id,
+      passwordHash: await hashPassword(randomUUID()),
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+    });
   const actor = { userId: delegate, requestId: randomUUID() };
   const login = async () => [actor, await createSession(delegate)];
   const role = async (name) => (await principal.createRole(...auth, name)).id;

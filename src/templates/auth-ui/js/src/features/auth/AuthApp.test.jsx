@@ -1,3 +1,4 @@
+import { navigation } from "../../navigation.jsx";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { expect, it, vi } from "vitest";
@@ -23,7 +24,13 @@ function renderRoute(path, state = { status: "checking" }) {
 }
 
 it.each([
-  ["/login", messages.loginTitle, messages.loginIntro, true],
+  [
+    "/login",
+    messages.loginTitle,
+    navigation.externalOnly ? messages.principalIntro : messages.loginIntro,
+    true,
+  ],
+
   ["/app", messages.appTitle, messages.appWelcome, false],
   ["/activate", messages.activationTitle, messages.activationMissing, true],
   ["/missing", messages.notFoundTitle, messages.notFoundDetail, false],
@@ -259,12 +266,27 @@ it("aplica los límites de contraseña del backend por puntos de código y UTF-8
   expect(isActivationPasswordValid(String.fromCharCode(0xd800), policy)).toBe(false);
 });
 
-it("no incluye los campos ni el secreto en el HTML previo a leer el fragmento", () => {
-  const markup = renderRoute(`/activate#token=${canonicalToken}`);
-  expect(markup).not.toContain(canonicalToken);
-  expect(markup).not.toContain('autoComplete="new-password"');
-  expect(markup).not.toContain('type="submit"');
+it("muestra solo la vía autorizada de recuperación", () => {
+  const external = renderToStaticMarkup(
+    <ActivationForm recovery alternative={<button type="button">Provider</button>} />,
+  );
+  expect(external).toContain(messages.recoverTitle);
+  expect(external).toContain("Provider");
+  expect(external).not.toContain('type="password"');
+  const local = renderToStaticMarkup(<ActivationForm recovery onSubmit={vi.fn()} />);
+  expect(local).toContain(messages.recoverAction);
+  expect(local).toContain('type="password"');
 });
+
+it.each(["token", "recovery"])(
+  "no incluye los campos ni el secreto en el HTML previo a leer el fragmento %s",
+  (purpose) => {
+    const markup = renderRoute(`/activate#${purpose}=${canonicalToken}`);
+    expect(markup).not.toContain(canonicalToken);
+    expect(markup).not.toContain('autoComplete="new-password"');
+    expect(markup).not.toContain('type="submit"');
+  },
+);
 
 it("protege el cambio de contraseña y ofrece la acción solo en el espacio privado", () => {
   const active = { status: "authenticated", identity: { userId: "test-user" } };

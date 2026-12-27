@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { systemAuditCatalog } from "../src/auth/audit-events.js";
-import { bootstrapInitialAdministrator } from "../src/auth/bootstrap.js";
 import { createPasswordChangeService } from "../src/auth/change-password.js";
 import { testLogin } from "./login-contract.js";
 import { hashPassword } from "../src/auth/password-crypto.js";
@@ -22,7 +21,7 @@ export async function checkAdminRecovery(
   wrapWriter,
   upgrade,
   failAudit,
-  seed = bootstrapInitialAdministrator,
+  seed,
 ) {
   const email = "initial@example.test";
   const previous = "original test credential";
@@ -31,7 +30,8 @@ export async function checkAdminRecovery(
   const recover = (password, requestId) => recoverInitialAdministrator(owner, password, requestId);
   assert.equal(await recover(next, "missing"), false);
   assert.deepEqual(systemAuditCatalog[event], { category: "security", severity: "warning" });
-  const { userId } = await seed(owner, { email, password: previous });
+  const userId = randomUUID();
+  await seed(userId, email, await hashPassword(previous), true);
   const login = await testLogin(runtimeWriter);
   const validation = createSessionService(runtime);
   async function issue(password, requestId, identifier = email) {
@@ -45,19 +45,19 @@ export async function checkAdminRecovery(
   const second = await legacySessions.createSession(userId);
   assert(first && second);
   const outsider = randomUUID();
-  const now = new Date();
-  await owner.insert(users).values({
-    id: outsider,
-    canonicalIdentifier: "other@example.test",
-    passwordHash: await hashPassword(previous),
-    status: "active",
-    createdAt: now,
-    updatedAt: now,
-  });
+  await seed(outsider, "other@example.test", await hashPassword(previous), false);
+  const historicalFields = {
+    id: users.id,
+    canonicalIdentifier: users.canonicalIdentifier,
+    status: users.status,
+    passwordHash: users.passwordHash,
+    createdAt: users.createdAt,
+    updatedAt: users.updatedAt,
+  };
   const unrelated = await legacySessions.createSession(outsider);
   assert(unrelated);
   const read = async () => [
-    await owner.select().from(users).orderBy(users.id),
+    await owner.select(historicalFields).from(users).orderBy(users.id),
     await owner.select().from(initialAdministrator),
     await owner.select().from(sessions).orderBy(sessions.sessionTokenHash),
     await owner
@@ -108,9 +108,10 @@ export async function checkAdminRecovery(
   const [updated] = await owner.select().from(users).where(eq(users.id, userId));
   const original = before[0].find(({ id }) => id === userId);
   assert(original);
+  assert.equal(updated.recoveryMethod, null);
   assert.deepEqual(
     { ...updated, passwordHash: original.passwordHash, updatedAt: original.updatedAt },
-    original,
+    { ...original, recoveryMethod: null },
   );
   assert.deepEqual(await owner.select().from(initialAdministrator), before[1]);
   assert.equal((await owner.select().from(sessions)).length, before[2].length);

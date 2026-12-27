@@ -1,3 +1,4 @@
+import { hashPassword } from "../src/auth/password-crypto.js";
 import { activationActors } from "./activation-actors.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -26,6 +27,7 @@ export async function managedActivationFixture(owner) {
     {
       id: admin,
       canonicalIdentifier: "admin@example.test",
+      passwordHash: await hashPassword(randomUUID()),
       status: "active",
       createdAt: now,
       updatedAt: now,
@@ -33,6 +35,7 @@ export async function managedActivationFixture(owner) {
     {
       id: outsider,
       canonicalIdentifier: "active@example.test",
+      passwordHash: await hashPassword(randomUUID()),
       status: "active",
       createdAt: now,
       updatedAt: now,
@@ -137,6 +140,9 @@ export async function checkManagedActivation(fixture, runtime, failAudit) {
   const persisted = await tokenRows(created.userId);
   assert.deepEqual(persisted, [
     {
+      purpose: "activation",
+      method: "password",
+      issuedBy: fixture.admin,
       tokenDigest: activationTokenDigest(created.token),
       userId: created.userId,
       status: "open",

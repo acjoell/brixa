@@ -26,6 +26,7 @@ async function readCandidate(database, digest) {
   const [candidate] = await readActivation(database, (connection) =>
     connection
       .select({
+        method: activationTokens.method,
         userId: activationTokens.userId,
         status: activationTokens.status,
         expiresAt: activationTokens.expiresAt,
@@ -74,7 +75,8 @@ export function createAccountActivationService(
     if (!allowLocal) return false;
     try {
       const candidate = await readCandidate(database, digest);
-      if (candidate?.status !== "open") return false;
+      if (candidate?.status !== "open" || !["password", "either"].includes(candidate.method))
+        return false;
 
       let passwordHash = null;
       if (clock() < candidate.expiresAt.getTime()) {
@@ -97,6 +99,8 @@ export function createAccountActivationService(
           const now = new Date(clock());
 
           const open = and(
+            eq(activationTokens.method, candidate.method),
+            eq(activationTokens.purpose, "activation"),
             eq(activationTokens.tokenDigest, digest),
             eq(activationTokens.userId, userId),
             eq(activationTokens.status, "open"),

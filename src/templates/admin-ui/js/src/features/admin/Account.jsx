@@ -1,3 +1,4 @@
+import { RecoveryIssue } from "../auth/RecoveryIssue.jsx";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useSession } from "../auth/sessionContext.js";
@@ -97,6 +98,9 @@ export function AccountView({ user, roles, grants, confirm }) {
             </details>
             {principal && <p className={notice}>{t("protected")}</p>}
           </section>
+          {user.actions.includes("users.recover") && (
+            <RecoveryIssue key={user.id} target={user.id} />
+          )}
           {activation && user.status === "pending_activation" && (
             <section className={card}>
               <h2 className={heading}>{t("activation")}</h2>

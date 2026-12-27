@@ -28,7 +28,7 @@ const env = {
   GOOGLE_CLIENT_ID: clientId,
   GOOGLE_CLIENT_SECRET: randomUUID(),
   LOGIN_ABUSE_HMAC_KEY: randomBytes(32).toString("hex"),
-  LOGIN_IP_REQUEST_LIMIT: "100",
+  LOGIN_IP_REQUEST_LIMIT: process.env.LIFECYCLE === "signup" ? "10" : "100",
   AUTH_PASSWORD_CHANGE_USER_REQUEST_LIMIT: "20",
 };
 const id = randomUUID(),
@@ -179,6 +179,20 @@ async function checkLifecycle() {
   const session = await loginGoogle();
   assert.ok(session);
   assert.equal(await local.validateSession(session.split("=")[1]), userId);
+  for (const missing of ["verified", "confirmed"]) {
+    const response = await post(
+      "/recovery/issue",
+      {
+        userId,
+        password: process.env.TEST_PASS,
+        verified: true,
+        confirmed: true,
+        [missing]: false,
+      },
+      admin,
+    );
+    assert.equal(response.status, 400);
+  }
   const issue = await post(
     "/recovery/issue",
     { userId, password: process.env.TEST_PASS, verified: true, confirmed: true },
@@ -188,6 +202,10 @@ async function checkLifecycle() {
   const reset = { purpose: "recovery", token: new URL((await issue.json()).url).hash.slice(10) };
   assert.equal(await local.validateSession(session.split("=")[1]), null);
   assert.equal((await account()).status, "pending_recovery");
+  assert.equal(
+    (await (await post("/recovery/validate", { token: reset.token })).json()).external,
+    true,
+  );
   assert.equal((await post("/recovery/complete", { token: reset.token, password })).status, 400);
   assert.equal(
     (await (await proof({ ...claims, email_verified: false }, reset)).finish()).status,
@@ -259,6 +277,8 @@ async function checkSignup() {
   const login = await (await start("", claims)).finish();
   assert.equal(login.status, 204);
   assert.equal(await local.validateSession(cookie(login, "").split("=")[1]), account.id);
+  for (const status of [200, 200, 429])
+    assert.equal((await post("/google/signup", intent)).status, status);
   console.log("OK public registration", exchanges);
 }
 try {

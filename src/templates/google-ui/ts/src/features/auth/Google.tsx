@@ -19,8 +19,8 @@ export function PasswordHint() {
   return <p className="text-sm text-muted">{label('hint')}</p>
 }
 
-async function start(body: object) {
-  const res = await apiRequest(root + 'start', 'POST', [200], undefined, body)
+async function start(body: object, endpoint = 'start') {
+  const res = await apiRequest(root + endpoint, 'POST', [200], undefined, body)
   if (res.kind !== 'ok') return false
   const result = await readJson(res.data)
   if (result.kind !== 'ok') return false
@@ -37,20 +37,45 @@ async function start(body: object) {
   return true
 }
 
-export function GoogleLogin() {
+export function GoogleEnrollment({ token, recovery }: { token: string; recovery: boolean }) {
+  const label = useLabels()
+  const [state, setState] = useState<'pending' | 'error'>()
+  async function proceed() {
+    setState('pending')
+    if (!(await start({ purpose: recovery ? 'recovery' : 'activation', token }))) setState('error')
+  }
+  return (
+    <>
+      <button
+        type="button"
+        className={button}
+        disabled={state === 'pending'}
+        onClick={() => void proceed()}
+      >
+        {label(recovery ? 'reenroll' : 'activate')}
+      </button>
+      {state && <span role="status">{label(state)}</span>}
+    </>
+  )
+}
+export function GoogleLogin({ endpoint }: { endpoint?: string }) {
   const label = useLabels()
   const result = new globalThis.URLSearchParams(useLocation().search).get('signin')
   const [state, setState] = useState<'pending' | 'error'>()
   const notice =
     state ??
-    (result === 'linked' || result === 'removed'
-      ? 'again'
-      : result === 'cancelled' || result === 'error'
-        ? result
-        : undefined)
+    (endpoint
+      ? undefined
+      : result === 'ready'
+        ? 'ready'
+        : result === 'linked' || result === 'removed'
+          ? 'again'
+          : result === 'cancelled' || result === 'error'
+            ? result
+            : undefined)
   async function login() {
     setState('pending')
-    if (!(await start({ purpose: 'login' }))) setState('error')
+    if (!(await start({ purpose: endpoint ?? 'login' }, endpoint))) setState('error')
   }
   return (
     <>
@@ -60,7 +85,7 @@ export function GoogleLogin() {
         className={button}
         onClick={() => void login()}
       >
-        {label('login')}
+        {label(endpoint ? (endpoint as keyof typeof messages) : 'login')}
       </button>
       {notice && <span role={notice === 'error' ? 'alert' : 'status'}>{label(notice)}</span>}
     </>
@@ -72,7 +97,9 @@ export function GoogleSettings() {
   const { search } = useLocation()
   const notice =
     search === '?signin=cancelled' ? 'cancelled' : search === '?signin=error' ? 'error' : undefined
-  const [mode, setMode] = useState<'link' | 'remove' | 'unavailable' | 'error'>()
+  const [mode, setMode] = useState<
+    'first' | 'newPassword' | 'link' | 'remove' | 'unavailable' | 'error'
+  >()
   const [state, setState] = useState<'pending' | 'error'>()
   useEffect(() => {
     const controller = new globalThis.AbortController()
@@ -90,14 +117,27 @@ export function GoogleSettings() {
         typeof data.linked !== 'boolean'
       )
         return setMode('error')
-      setMode(data.available === true ? (data.linked ? 'remove' : 'link') : 'unavailable')
+      setMode(
+        data.available === true
+          ? 'local' in data && !data.local
+            ? search === '?signin=first'
+              ? 'newPassword'
+              : 'first'
+            : data.linked
+              ? 'remove'
+              : 'link'
+          : 'unavailable',
+      )
     }
     void check()
     return () => controller.abort()
-  }, [])
+  }, [search])
   async function submit(password: string) {
     setState('pending')
-    if (mode === 'link') {
+    if (mode === 'newPassword') {
+      const res = await apiRequest(root + 'first-password', 'POST', [204], undefined, { password })
+      if (res.kind === 'ok') return globalThis.location.replace('/login?signin=ready')
+    } else if (mode === 'link') {
       if (await start({ purpose: 'link', password })) return
     } else if (mode === 'remove') {
       const res = await apiRequest(root + 'remove', 'POST', [204], undefined, { password })
@@ -105,6 +145,25 @@ export function GoogleSettings() {
     }
     setState('error')
   }
+  if (mode === 'first')
+    return (
+      <>
+        <button
+          className={button}
+          disabled={state === 'pending'}
+          type="button"
+          onClick={() => {
+            setState('pending')
+            void start({ purpose: 'first' }).then((ok) => {
+              if (!ok) setState('error')
+            })
+          }}
+        >
+          {label('first')}
+        </button>
+        {(state || notice) && <p role="status">{label(state ?? notice ?? 'pending')}</p>}
+      </>
+    )
   if (mode === 'unavailable') return null
   if (!mode || mode === 'error') return <p role="status">{label(mode ?? notice ?? 'pending')}</p>
   return (
@@ -123,11 +182,13 @@ export function GoogleSettings() {
       }}
     >
       {notice && !state && <p role="status">{label(notice)}</p>}
-      <p className="text-sm text-muted">{label('warning')}</p>
+      <p className="text-sm text-muted">
+        {label(mode === 'newPassword' ? 'firstHint' : 'warning')}
+      </p>
       <PasswordField
         name="password"
-        autoComplete="current-password"
-        label={label('password')}
+        autoComplete={mode === 'newPassword' ? 'new-password' : 'current-password'}
+        label={label(mode === 'newPassword' ? 'newPassword' : 'password')}
         showLabel={label('show')}
         hideLabel={label('hide')}
       />

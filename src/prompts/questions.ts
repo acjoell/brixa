@@ -103,13 +103,24 @@ export async function runPrompts(): Promise<RawOptions | null> {
 
     const rbac =
       auth && (await confirm({ message: "¿Control de acceso por roles (RBAC)?", default: false }));
-    const google =
-      auth &&
-      modality === "fullstack" &&
-      (await confirm({
-        message: "¿Permitir también Google para cuentas vinculadas (requiere HTTPS)?",
-        default: false,
-      }));
+    const methods =
+      auth && modality === "fullstack"
+        ? await select({
+            message:
+              "¿Cómo accederán los usuarios ordinarios? Google requiere HTTPS. El principal conserva su contraseña.",
+            choices: [
+              { name: "Correo y contraseña", value: "local" as const },
+              { name: "Google", value: "google" as const },
+              { name: "Ambos", value: "both" as const },
+            ],
+            default: "local",
+          })
+        : "local";
+    const google = methods === "both" || methods === "google";
+    const publicRegistration =
+      google &&
+      authAppMode === "public" &&
+      (await confirm({ message: "¿Permitir registro público con Google?", default: false }));
     const outputDir = await input({
       message: "¿En qué directorio quieres generar el proyecto?",
       default: DEFAULT_OUTPUT_DIR,
@@ -131,6 +142,8 @@ export async function runPrompts(): Promise<RawOptions | null> {
       apiDocs,
       i18n,
       auth,
+      ...(methods === "google" ? { googleOnly: true } : {}),
+      ...(publicRegistration ? { publicRegistration: true } : {}),
       ...(google ? { google: true } : {}),
       ...(rbac ? { rbac: true } : {}),
       authTransport,

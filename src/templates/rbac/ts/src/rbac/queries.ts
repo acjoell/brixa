@@ -119,6 +119,13 @@ export function createRoleQueries(
       const other = id !== actor.userId && id !== principal?.id;
       const allowed = other && (await canIntervene(db, actor.userId, principal?.id, id));
       const actions: string[] = [];
+      if (
+        isPrincipal &&
+        other &&
+        grants.includes("users.recover") &&
+        (user.status === "active" || user.status === "pending_recovery")
+      )
+        actions.push("users.recover");
       let activation;
       if (
         allowed &&

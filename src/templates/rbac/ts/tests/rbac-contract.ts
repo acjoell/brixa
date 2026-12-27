@@ -1,3 +1,4 @@
+import { hashPassword } from "../src/auth/password-crypto.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { expect } from "vitest";
@@ -147,6 +148,7 @@ async function checkEffectivePermissions(
   for (const id of [member, admin]) {
     expect(await list(id)).toEqual(["roles.assign", "roles.read"]);
     expect(await can(id, "users.register")).toBe(false);
+    expect(await can(id, "users.recover")).toBe(false);
   }
   await db
     .delete(userRoles)
@@ -194,9 +196,14 @@ export async function checkChanges(
   const [member, admin, other] = [randomUUID(), randomUUID(), randomUUID()];
   const [roleId, adminRoleId] = [randomUUID(), randomUUID()];
   for (const id of [member, admin, other])
-    await db
-      .insert(users)
-      .values({ id, canonicalIdentifier: id, status: "active", createdAt: now, updatedAt: now });
+    await db.insert(users).values({
+      id,
+      canonicalIdentifier: id,
+      passwordHash: await hashPassword(randomUUID()),
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+    });
   for (const id of [roleId, adminRoleId])
     await db.insert(roles).values({ id, name: id, isPrincipal: false });
   // Simular el catálogo anterior a la actualización con roles ordinarios ya presentes.

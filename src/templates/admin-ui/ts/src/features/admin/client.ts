@@ -2,7 +2,7 @@ import { apiRequest, readJson } from '../../http.js'
 import { userIdPattern } from '../auth/authClient.js'
 import { readActivationToken } from '../auth/activation.js'
 
-export const statuses = ['active', 'pending_activation', 'disabled'] as const
+export const statuses = ['active', 'pending_activation', 'pending_recovery', 'disabled'] as const
 export type User = { id: string; email: string; status: (typeof statuses)[number] }
 export type Detail = User & {
   actions: string[]

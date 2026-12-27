@@ -149,5 +149,6 @@
   "nativeRolesManageDelegation": "Configurar ámbitos delegables",
   "nativeRolesManageAdmin": "Administrar autoridad administrativa",
   "nativeSwaggerRead": "Consultar Swagger",
-  "technical": "Información técnica"
+  "technical": "Información técnica",
+  "pending_recovery": "Pendiente de recuperación"
 }

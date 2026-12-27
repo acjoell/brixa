@@ -735,6 +735,8 @@ async function applyAuthUiOverlay(
   i18n: boolean | undefined,
   rbac: boolean,
   google: boolean,
+  googleOnly: boolean,
+  publicRegistration: boolean,
 ): Promise<void> {
   const overlay = path.join(templatesDir(), "auth-ui");
   await copyDir(path.join(overlay, language), frontend, path.basename(frontend));
@@ -765,16 +767,26 @@ async function applyAuthUiOverlay(
   if (google) {
     for (const dir of [language, "shared"])
       await copyDir(path.join(googleUi, dir), frontend, path.basename(frontend));
+    if (publicRegistration) {
+      const file = path.join(authDir, "google.json");
+      const labels = JSON.parse(await fs.readFile(file, "utf8")) as Record<string, string>;
+      labels.signup = "Create account with Google";
+      await fs.writeFile(file, JSON.stringify(labels, null, 2) + "\n");
+    }
     insertions.imports.push({
       contributor: "google-ui",
       lines: [
-        `import { GoogleLogin, GoogleSettings, PasswordHint } from './features/auth/Google.${ext}'`,
+        `import { GoogleLogin, GoogleSettings, PasswordHint, GoogleEnrollment } from './features/auth/Google.${ext}'`,
       ],
     });
     insertions.landing.push({
       contributor: "google-ui",
       lines: [
-        "additionalLogin: <GoogleLogin />,",
+        publicRegistration
+          ? 'additionalLogin: <><GoogleLogin /><GoogleLogin endpoint="signup" /></>,'
+          : "additionalLogin: <GoogleLogin />,",
+        "Enrollment:GoogleEnrollment,",
+        ...(googleOnly ? ["externalOnly:true,"] : []),
         "accountMethods: <GoogleSettings />,",
         "passwordHint: <PasswordHint />,",
       ],
@@ -799,6 +811,16 @@ async function applyAuthUiOverlay(
         "workspaceLinks: <AdminEntry />,",
         'protectedRoutes: <Route path={adminRoot + "/*"} element={<AdminPanel />} />,',
       ],
+    });
+  }
+  if (!rbac) {
+    insertions.imports.push({
+      contributor: "recovery-ui",
+      lines: [`import { RecoveryIssue } from './features/auth/RecoveryIssue.${ext}'`],
+    });
+    insertions.landing.push({
+      contributor: "recovery-ui",
+      lines: ["recoveryAction:<RecoveryIssue />,"],
     });
   }
   await fs.writeFile(routes, resolveInsertionPoints(source, insertions));
@@ -855,7 +877,9 @@ async function applyAuthUiOverlay(
       if (google) {
         const file =
           locale === "en" ? path.join(authDir, "google.json") : path.join(googleUi, "es.json");
-        auth.google = JSON.parse(await fs.readFile(file, "utf8")) as unknown;
+        const googleLabels = JSON.parse(await fs.readFile(file, "utf8")) as Record<string, string>;
+        if (publicRegistration && locale === "es") googleLabels.signup = "Crear cuenta con Google";
+        auth.google = googleLabels;
       }
       contents.auth = auth;
       await fs.writeFile(catalog, JSON.stringify(contents, null, 2) + "\n");
@@ -1152,9 +1176,72 @@ async function documentAuthRoutes(backendDir: string, options: UserOptions, rbac
       },
     },
   });
+  if (options.modality === "fullstack") {
+    const errors = { ...rejected, 429: { description: "Presupuesto agotado", ...retry } };
+    Object.assign(spec.paths, {
+      "/auth/recovery/status": {
+        get: {
+          ...secured,
+          summary: "Consultar métodos y autoridad de recuperación",
+          responses: { ...rejected, 200: { description: "Estado de la cuenta" } },
+        },
+      },
+      "/auth/recovery/issue": {
+        post: {
+          ...secured,
+          ...csrf,
+          summary: "Bloquear y emitir un enlace privado como principal",
+          requestBody: requestBody({
+            userId: { type: "string", format: "uuid" },
+            password: credential,
+            verified: { type: "boolean", enum: [true] },
+            confirmed: { type: "boolean", enum: [true] },
+          }),
+          responses: { ...errors, 200: jsonResponse("url") },
+        },
+      },
+      "/auth/recovery/validate": {
+        post: {
+          ...csrf,
+          summary: "Validar enlace sin consumirlo",
+          requestBody: requestBody({ token: credential }),
+          responses: { ...errors, 200: { description: "Método y política" } },
+        },
+      },
+      "/auth/recovery/complete": {
+        post: {
+          ...csrf,
+          summary: "Completar recuperación local",
+          requestBody: requestBody({ token: credential, password: credential }),
+          responses: { ...errors, 204: noContent },
+        },
+      },
+    });
+  }
   if (options.google) {
     const errors = { ...rejected, 429: { description: "Presupuesto agotado", ...retry } };
     Object.assign(spec.paths, {
+      ...(options.publicRegistration
+        ? {
+            "/auth/google/signup": {
+              post: {
+                ...csrf,
+                summary: "Iniciar alta pública con Google",
+                requestBody: requestBody({ purpose: { type: "string", enum: ["signup"] } }),
+                responses: { ...errors, 200: jsonResponse("url") },
+              },
+            },
+          }
+        : {}),
+      "/auth/google/first-password": {
+        post: {
+          ...secured,
+          ...csrf,
+          summary: "Fijar primera clave tras reacreditar Google en modalidad mixta",
+          requestBody: requestBody({ password: credential }),
+          responses: { ...errors, 204: noContent },
+        },
+      },
       "/auth/google/status": {
         get: {
           summary: "Consultar disponibilidad y vínculo",
@@ -1174,7 +1261,16 @@ async function documentAuthRoutes(backendDir: string, options: UserOptions, rbac
                     {
                       type: "object",
                       required: ["purpose"],
-                      properties: { purpose: { type: "string", enum: ["login"] } },
+                      properties: { purpose: { type: "string", enum: ["login", "first"] } },
+                      additionalProperties: false,
+                    },
+                    {
+                      type: "object",
+                      required: ["purpose", "token"],
+                      properties: {
+                        purpose: { type: "string", enum: ["activation", "recovery"] },
+                        token: credential,
+                      },
                       additionalProperties: false,
                     },
                     {
@@ -1208,6 +1304,8 @@ async function documentAuthRoutes(backendDir: string, options: UserOptions, rbac
           responses: {
             ...errors,
             200: { description: "Vínculo confirmado" },
+            201: { description: "Cuenta acreditada. Iniciar sesión por separado." },
+            202: { description: "Acreditación para la primera contraseña" },
             204: noContent,
             409: { description: "Cancelación" },
           },
@@ -1717,6 +1815,8 @@ export async function generate(input: UserOptions): Promise<GenerateResult> {
           options.i18n,
           rbac,
           options.google === true,
+          !!options.googleOnly,
+          !!options.publicRegistration,
         );
       }
       await composeFrontendInsertionPoints(frontendDest, language, options);
@@ -1891,18 +1991,25 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
     const contributions: InsertionMap = {};
     for (const [point, lines] of Object.entries(rbac ? points : authOnly))
       contributions[point] = [{ contributor: rbac ? "rbac" : "auth", lines }];
+    const contribute = (key: string, contributor: string, lines: string[]) =>
+      (contributions[key] ??= []).push({ contributor, lines });
     if (file === "auth/http-runtime" && options.modality === "fullstack") {
-      (contributions.docsImport ??= []).push({
-        contributor: "auth-recovery",
-        lines: ['import {managedRecovery} from "./managed-recovery.js";'],
-      });
-      contributions.recovery = [
-        { contributor: "auth-recovery", lines: ["recovery: managedRecovery(database,abuse,env),"] },
-      ];
+      contribute("docsImport", "auth-recovery", [
+        'import { managedRecovery } from "./managed-recovery.js";',
+      ]);
+      contribute("recovery", "auth-recovery", ["recovery: managedRecovery(database, abuse, env),"]);
     }
+    if (!google && postgres && file === "db/schema")
+      contributions.localMethod = [
+        {
+          contributor: "auth",
+          lines: [
+            "check(\"active_local_method\", sql`status <> 'active' OR (password_hash IS NOT NULL AND length(trim(password_hash)) > 0)`),",
+          ],
+        },
+      ];
     if (google) {
-      const add = (key: string, ...lines: string[]) =>
-        (contributions[key] ??= []).push({ contributor: "google", lines });
+      const add = (key: string, ...lines: string[]) => contribute(key, "google", lines);
       if (file === "db/schema") add("tables", 'export * from "./google-schema.js";');
       if (file === "auth/audit-events")
         add(
@@ -1956,6 +2063,7 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
       }
       if (file === "auth/http-runtime") {
         add("docsImport", 'import { googleRoutes } from "./google-http.js";');
+        add("invitationPolicy", options.googleOnly ? '"external",' : '"either",');
         add("providerOption", "enableGoogle = false,");
         add(
           "accounts",
@@ -2507,11 +2615,6 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
       { logoutFields: nullFields, bootstrapFields: nullFields },
       "tests",
     );
-    await compose(
-      "admin-recovery.test",
-      { legacySeed: ['(await import("./historical-bootstrap.js")).historicalBootstrap(first),'] },
-      "tests",
-    );
     for (const name of ["bootstrap", "login", "change-password", "logout", "auth-http-sqlite"]) {
       const db = name === "login" ? "owner" : "database";
       await compose(
@@ -2781,6 +2884,8 @@ export function nextStepsMessage(
   rbac?: boolean,
   publicOrigin?: string,
   google?: boolean,
+  googleOnly?: boolean,
+  publicRegistration?: boolean,
 ): string {
   const name = path.basename(outputDir);
 
@@ -2797,6 +2902,8 @@ export function nextStepsMessage(
           authTransport,
           rbac,
           google,
+          googleOnly,
+          publicRegistration,
           publicOrigin,
           authAppMode:
             auth && modality === "fullstack" ? (authAppMode ?? DEFAULT_AUTH_APP_MODE) : undefined,

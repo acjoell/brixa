@@ -170,7 +170,8 @@ describe("runPrompts", () => {
         .mockResolvedValueOnce("fullstack")
         .mockResolvedValueOnce("ts")
         .mockResolvedValueOnce("postgres")
-        .mockResolvedValueOnce(mode);
+        .mockResolvedValueOnce(mode)
+        .mockResolvedValueOnce("both");
       confirmMock
         .mockResolvedValueOnce(false)
         .mockResolvedValueOnce(false)
@@ -183,19 +184,19 @@ describe("runPrompts", () => {
         auth: true,
         authTransport: undefined,
         ...(mode === "public" ? { publicOrigin: "https://example.org" } : {}),
+        ...(mode === "public" ? { publicRegistration: true } : {}),
         authAppMode: mode,
         google: true,
       });
       expect(inputMock).toHaveBeenCalledTimes(mode === "public" ? 2 : 1);
-      expect(selectMock).toHaveBeenCalledTimes(4);
-      expect(selectMock).toHaveBeenLastCalledWith({
-        message: "¿Cómo se accederá a la aplicación?",
-        default: "private",
-        choices: [
-          { name: "Aplicación privada", value: "private" },
-          { name: "Landing pública + aplicación protegida", value: "public" },
-        ],
-      });
+      expect(selectMock).toHaveBeenCalledTimes(5);
+      expect(selectMock).toHaveBeenLastCalledWith(expect.objectContaining({ default: "local" }));
+      expect(confirmMock).toHaveBeenCalledTimes(mode === "public" ? 6 : 5);
+      if (mode === "public")
+        expect(confirmMock).toHaveBeenLastCalledWith({
+          message: "¿Permitir registro público con Google?",
+          default: false,
+        });
     },
   );
 

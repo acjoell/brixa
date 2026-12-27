@@ -1,3 +1,4 @@
+import { hashPassword } from "../src/auth/password-crypto.js";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
@@ -109,6 +110,7 @@ export async function checkBusinessAuth(
       await database.insert(users).values({
         id: userId,
         canonicalIdentifier: userId,
+        passwordHash: await hashPassword(randomUUID()),
         status: "active",
         createdAt: new Date(now),
         updatedAt: new Date(now),

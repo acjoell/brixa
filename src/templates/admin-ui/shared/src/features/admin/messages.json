@@ -149,5 +149,6 @@
   "nativeRolesManageDelegation": "Manage delegation scopes",
   "nativeRolesManageAdmin": "Manage administrative authority",
   "nativeSwaggerRead": "View Swagger",
-  "technical": "Technical information"
+  "technical": "Technical information",
+  "pending_recovery": "Pending recovery"
 }

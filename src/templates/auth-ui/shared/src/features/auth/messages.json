@@ -63,5 +63,17 @@
   "changedTitle": "Password changed",
   "changed": "All sessions have ended. Sign in with your new password.",
   "changeUnknown": "We could not confirm the change. Check your session before trying again.",
-  "cancel": "Cancel"
+  "cancel": "Cancel",
+  "issueRecovery": "Issue recovery link",
+  "deliver": "Share privately through an independent channel. Copy now. Expires in 15 minutes.",
+  "dismissRecovery": "Hide permanently",
+  "targetId": "User UUID",
+  "verifiedOwner": "I verified the owner independently and confirmed control of the recovery method.",
+  "confirmRecovery": "Block access immediately, remove credentials and revoke all sessions and previous links.",
+  "issueFailed": "Recovery could not be confirmed. Check account status before retrying.",
+  "principalIntro": "Use your external account. Password access is reserved for the principal administrator.",
+  "recoverTitle": "Recover your account",
+  "recoverAction": "Save new password",
+  "recoverIntro": "Set and confirm a new password.",
+  "chooseMethod": "Confirm your identity using an available method."
 }

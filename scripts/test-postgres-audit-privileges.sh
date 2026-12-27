@@ -99,7 +99,7 @@ if [[ "$mode" == managed-activation || "$mode" == account-activation || "$mode" 
   BRIXA_TEST_OWNER_URL="$owner_url" FULL_JOURNAL="$work/journal" ACTIVATION_SCENARIO="$mode" node --input-type=module <<'JS'
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { copyFile } from "node:fs/promises";
+import { copyFile, readFile } from "node:fs/promises";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { pool } from "./src/db/client.js"; import { checkAuthPrivileges as checkRuntimeIdentity } from "./src/db/check-auth-privileges.js";
 import { SystemAuditDenied, withSystemAudit } from "./src/auth/system-audit.js";
@@ -193,7 +193,8 @@ try {
         const migrateAudit = () => migrate(privileged, { migrationsFolder: "drizzle" });
         await migrateAudit();
         const after = await history();
-        assert.equal(after.length, 11);
+        const journal = JSON.parse(await readFile(process.env.FULL_JOURNAL, "utf8"));
+        assert.equal(after.length, journal.entries.length);
         assert.deepEqual(after.slice(0, 6), oldHistory);
         assert.deepEqual(await permissions(), oldPermissions);
         await migrateAudit();
@@ -208,6 +209,13 @@ try {
       (enabled) => owner.query(enabled
         ? "ALTER TABLE audit_log_system ADD CONSTRAINT reject_recovery CHECK (event <> 'initial_admin_password_recovered') NOT VALID"
         : "ALTER TABLE audit_log_system DROP CONSTRAINT reject_recovery"),
+      async (id, email, hash, principal) => {
+        await owner.query("INSERT INTO users(id,canonical_identifier,status,password_hash,created_at,updated_at) VALUES($1,$2,'active',$3,now(),now())", [id,email,hash]);
+        if (principal) {
+          await owner.query("INSERT INTO initial_administrator(singleton,user_id) VALUES('initial',$1)", [id]);
+          await owner.query("INSERT INTO audit_log_system(id,event,actor_id,request_id,created_at) VALUES($1,'bootstrap',NULL,$2,now())", [randomUUID(),randomUUID()]);
+        }
+      },
     ), { MIGRATION_DATABASE_URL: process.env.BRIXA_TEST_OWNER_URL });
     console.log("PostgreSQL 17.4: recuperación privilegiada, carreras y migración 0005 → 0006 comprobadas.");
   } else if (process.env.ACTIVATION_SCENARIO === "change-password") {

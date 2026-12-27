@@ -189,7 +189,13 @@ export async function initializeAuthHttp(
   // @@INSERT:administration@@
   const activation = {
     // @@INSERT:recovery@@
-    managed: createManagedActivationService(writer, env, Date.now, denials),
+    managed: createManagedActivationService(
+      writer,
+      env,
+      Date.now,
+      denials,
+      // @@INSERT:invitationPolicy@@
+    ),
     activateAccount: createAccountActivationService(
       writer,
       Date.now,

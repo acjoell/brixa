@@ -267,6 +267,21 @@ export function createAuthHttpApp(
   // @@INSERT:accountRoutes@@
   const recovery = activation.recovery;
   if (recovery) {
+    app.get("/recovery/status", noBody, async (req, res) => {
+      const session = await authenticated(req, res);
+      if (session) res.json(await recovery.status(session.userId, requestId(res)));
+    });
+    app.post(
+      "/recovery/validate",
+      admitActivation(activation.consumeValidationIp),
+      json,
+      async (req, res) => {
+        const { token } = parseInput(activationValidation, req.body);
+        const method = await recovery.validate(token);
+        if (!method) throw badRequest;
+        res.json({ external: method !== "password", passwordPolicy });
+      },
+    );
     app.post("/recovery/issue", admitActivation(activation.consumeIp), json, async (req, res) => {
       const session = await authenticated(req, res);
       if (!session) return;

@@ -1,5 +1,5 @@
 {
-  "login": "Entrar con una cuenta de Google vinculada",
+  "login": "Iniciar sesión con Google",
   "link": "Vincular Google",
   "remove": "Retirar Google",
   "warning": "Confirma con tu contraseña actual. Al cambiar los métodos de acceso se cerrarán todas tus sesiones.",
@@ -8,7 +8,13 @@
   "hide": "Ocultar contraseña",
   "hint": "Cambiar la contraseña mantiene el vínculo con Google. Para eliminarlo, vuelve a entrar y elige Retirar Google en tu espacio de trabajo.",
   "pending": "Espera un momento…",
-  "error": "No se pudo completar la operación con Google. Vuelve a intentarlo o usa tu contraseña.",
+  "error": "La operación falló. Reinicia el proceso.",
   "cancelled": "Se canceló el acceso con Google.",
-  "again": "Vuelve a entrar para comprobar tus métodos de acceso."
+  "again": "Vuelve a entrar para comprobar tus métodos de acceso.",
+  "activate": "Activar con Google",
+  "reenroll": "Recuperar con Google",
+  "ready": "Cuenta preparada. Inicia sesión para continuar.",
+  "first": "Verificar Google para añadir contraseña",
+  "firstHint": "Elige una contraseña nueva. Se cerrarán todas tus sesiones.",
+  "newPassword": "Guardar primera contraseña"
 }

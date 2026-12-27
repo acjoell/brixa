@@ -46,6 +46,7 @@ export function createManagedActivationService(
   env = process.env,
   clock = Date.now,
   denials = createAdminDenialBudget(env),
+  method = "password",
 ) {
   const expiryMs = parseActivationExpiryHours(env) * 3_600_000;
 
@@ -100,12 +101,14 @@ export function createManagedActivationService(
     }
   }
 
-  async function issue(tx, userId, issuedAt) {
+  async function issue(tx, userId, issuedAt, issuedBy) {
     const token = generateActivationToken();
     const tokenDigest = activationTokenDigest(token);
     if (tokenDigest === null) throw new ManagedActivationError("MANAGED_ACTIVATION_FAILED");
     const expiresAt = new Date(issuedAt.getTime() + expiryMs);
-    await tx.insert(activationTokens).values({ tokenDigest, userId, issuedAt, expiresAt });
+    await tx
+      .insert(activationTokens)
+      .values({ tokenDigest, userId, issuedAt, expiresAt, issuedBy, method });
     return { token, expiresAt };
   }
 
@@ -153,7 +156,7 @@ export function createManagedActivationService(
         if (!existing) throw new ManagedActivationError("MANAGED_ACTIVATION_FAILED");
         return { created: false, userId: existing.id };
       }
-      const emission = await issue(tx, created.id, now);
+      const emission = await issue(tx, created.id, now, actor.userId);
       const subject = { ...audit, targetUserId: created.id };
       await recordSystemAudit(tx, { ...subject, event: "user_created" });
       await recordSystemAudit(tx, { ...subject, event: "activation_token_issued" });
@@ -180,7 +183,7 @@ export function createManagedActivationService(
       }
       if (!regenerate) return { closed };
 
-      const emission = await issue(tx, userId, now);
+      const emission = await issue(tx, userId, now, actor.userId);
       await recordSystemAudit(tx, { ...subject, event: "activation_token_issued" });
       return { closed, ...emission };
     });

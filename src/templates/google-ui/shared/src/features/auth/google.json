@@ -1,5 +1,5 @@
 {
-  "login": "Sign in with a linked Google account",
+  "login": "Sign in with Google",
   "link": "Link Google",
   "remove": "Remove Google",
   "warning": "Confirm with your current password. Changing sign-in methods signs you out on all devices.",
@@ -8,7 +8,13 @@
   "hide": "Hide password",
   "hint": "Changing your password keeps Google linked. To remove it, sign in again and select Remove Google in your workspace.",
   "pending": "Please wait…",
-  "error": "Google sign-in could not be completed. Try again or use your password.",
+  "error": "Operation failed. Restart the process.",
   "cancelled": "Google sign-in cancelled.",
-  "again": "Sign in again to check your sign-in methods."
+  "again": "Sign in again to check your sign-in methods.",
+  "activate": "Activate with Google",
+  "reenroll": "Recover with Google",
+  "ready": "Account ready. Sign in to continue.",
+  "first": "Verify Google to add a password",
+  "firstHint": "Choose a new password. This signs you out everywhere.",
+  "newPassword": "Save first password"
 }

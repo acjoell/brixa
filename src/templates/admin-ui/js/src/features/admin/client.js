@@ -2,7 +2,7 @@ import { apiRequest, readJson } from "../../http.js";
 import { userIdPattern } from "../auth/authClient.js";
 import { readActivationToken } from "../auth/activation.js";
 
-export const statuses = ["active", "pending_activation", "disabled"];
+export const statuses = ["active", "pending_activation", "pending_recovery", "disabled"];
 
 export function uuid(value) {
   return typeof value === "string" && userIdPattern.test(value);

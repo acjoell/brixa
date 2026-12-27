@@ -137,7 +137,7 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
         : ""),
     "## Inicio rápido",
     options.google
-      ? "Configura un cliente web de Google y un proxy HTTPS antes de iniciar Auth. Consulta [Google](docs/authentication.md#google). Solo se admiten cuentas locales activadas y vinculadas."
+      ? "Configura un cliente web de Google y un proxy HTTPS antes de iniciar Auth. Consulta [Google](docs/authentication.md#google). El principal conserva el acceso local. Iniciar sesión nunca crea usuarios."
       : "",
     "Desde la raíz, ejecuta " +
       code("npm run setup") +
@@ -445,7 +445,16 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
   const authentication = doc(
     "# Autenticación",
     options.google
-      ? "## Google\n\nCrea un cliente OAuth web y registra exactamente el origen HTTPS de AUTH_PUBLIC_ORIGIN seguido de /api/auth/google/callback. Usa el mismo origen para /activate. Configura GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET solo en el entorno del backend (con Compose, .env privado de raíz). No uses VITE_*. Limita AUTH_TRUSTED_PROXIES a las IP del proxy que sobrescribe X-Forwarded-Proto. Excluye consultas, cuerpos, cookies y respuestas de estas rutas de logs y telemetría. El retorno no debe cargar analítica. No uses el proxy HTTP de desarrollo para el canje.\n\nActiva la cuenta local e inicia sesión. En tu espacio, confirma la contraseña y elige la cuenta de Google que controlas. Completa la vinculación en cinco minutos. Cambiar los métodos cierra todas las sesiones. Puedes retirar Google con tu contraseña. El cambio ordinario de contraseña conserva Google, la recuperación privilegiada o el cambio efectivo de correo lo retiran. El principal usa solo contraseña. No hay registro público ni asociación por correo. Prueba el recorrido real en un entorno aislado antes de desplegar."
+      ? "## Google\n\nCrea un cliente OAuth web y registra exactamente el origen HTTPS de AUTH_PUBLIC_ORIGIN seguido de /api/auth/google/callback. Usa el mismo origen para /activate. Configura GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET solo en el entorno del backend (con Compose, .env privado de raíz). No uses VITE_*. Limita AUTH_TRUSTED_PROXIES a las IP del proxy que sobrescribe X-Forwarded-Proto. Excluye consultas, cuerpos, cookies y respuestas de estas rutas de logs y telemetría. El retorno no debe cargar analítica. No uses el proxy HTTP de desarrollo para el canje.\n\nEl principal usa solo contraseña. Una invitación requiere la cuenta Google con el correo invitado. Para acreditar la dirección se solicita openid email y se exige correo verificado de Gmail o Workspace con dominio hd coincidente. El inicio de sesión usa issuer y sub. Nunca se vincula por correo. Prueba el recorrido real en un entorno aislado antes de desplegar." +
+          (options.googleOnly
+            ? " Los usuarios ordinarios se activan y recuperan exclusivamente con Google."
+            : " El invitado elige su primer método. Para vincular o retirar Google confirma la contraseña. Para establecer la primera contraseña vuelve a acreditar la misma identidad Google. Cambiar los métodos cierra todas las sesiones. Cambiar la contraseña conserva Google. Recuperar una cuenta con contraseña retira Google.") +
+          (options.publicRegistration
+            ? "\n\nTras el bootstrap, el botón de registro permite crear una cuenta Google sin roles, permisos ni sesión inicial. Exige un inicio de sesión posterior." +
+              (options.rbac
+                ? " Autoriza cada recurso explícitamente."
+                : " Sin RBAC, las rutas que solo exigen autenticación son accesibles a todas las cuentas autenticadas. Comprueba propiedad y reglas de negocio en el servidor.")
+            : " El alta requiere invitación.")
       : "",
     full
       ? "## Modos del frontend\n\nEl proyecto usa el modo " +
@@ -457,7 +466,7 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
           code("/app") +
           ". La consulta comienza al entrar y el indicador aparece si tarda unos 250 ms. Express autentica cada petición y el controlador autoriza el recurso. Inicio y la marca llevan a la portada pública o, en modo privado con sesión, al espacio de trabajo. Desde allí puedes cerrar sesión o abrir " +
           code("/app/password") +
-          " para cambiar tu contraseña. Introduce la actual y confirma la nueva. Si se aplica el cambio, se cierran todas tus sesiones y debes volver a iniciar sesión. La recuperación de acceso sigue siendo una operación privilegiada."
+          " para cambiar tu contraseña si dispones de ella. Introduce la actual y confirma la nueva. Si se aplica el cambio, se cierran todas tus sesiones y debes volver a iniciar sesión. La recuperación de acceso sigue siendo una operación privilegiada."
       : "",
     "## Sesiones y transporte",
     "El servidor emite sesiones opacas y guarda un resumen del token. La inactividad caduca a los 30 minutos y la duración absoluta a las 12 horas por defecto. Una sesión revocada o caducada deja de autorizar peticiones.",
@@ -572,13 +581,20 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
             code(api + "/rbac/permissions") +
             ". Declara permisos en src/rbac/catalog y ejecuta " +
             code("npm run db:migrate") +
-            " antes del arranque. Protege rutas con requireAuth() y requirePermission(database, id). La recuperación local de una cuenta activa usa " +
+            " antes del arranque. Protege rutas con requireAuth() y requirePermission(database, id). La recuperación local de una cuenta activa con contraseña usa " +
             code("npm run auth:recover-password") +
             " o " +
             code("npm run auth:change-email") +
             " en una terminal privilegiada del backend.",
         ]
       : []),
+    full
+      ? "## Recuperación administrada\n\nSolo el principal puede emitir el enlace desde su espacio" +
+          (options.rbac
+            ? " de administración con el permiso reservado users.recover."
+            : " indicando el UUID del usuario.") +
+          " Verifica al titular por un canal independiente y confirma con tu contraseña. Emitir bloquea la cuenta y revoca credenciales y sesiones de inmediato. Entrega el enlace mostrado una vez por un canal privado. Caduca en 15 minutos. Si se pierde o caduca, vuelve a verificar y reemite. La cuenta sigue pendiente y el enlace anterior queda invalidado. El titular completa el método autorizado y después inicia sesión. Nunca registres enlaces ni sus fragmentos. El principal conserva auth:recover-admin."
+      : "",
     "## Alta y activación",
     "El administrador autenticado envía " +
       code("{email}") +
@@ -599,11 +615,13 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
       code("POST " + api + "/auth/activate/validate") +
       " recibe " +
       code("{token}") +
-      " y devuelve 200 con los límites de contraseña para un enlace elegible. " +
-      code("POST " + api + "/auth/activate") +
-      " recibe " +
-      code("{token,password}") +
-      " y consume el enlace atómicamente al devolver 204, sin iniciar sesión. Un enlace inválido devuelve 400.",
+      (options.googleOnly
+        ? " y valida el enlace antes de continuar con Google. La activación por contraseña queda deshabilitada."
+        : " y devuelve 200 con los límites de contraseña para un enlace elegible. " +
+          code("POST " + api + "/auth/activate") +
+          " recibe " +
+          code("{token,password}") +
+          " y consume el enlace atómicamente al devolver 204, sin iniciar sesión. Un enlace inválido devuelve 400."),
     "## Política de contraseñas y límites",
     "El mínimo predeterminado es 10 puntos de código Unicode y el máximo 64. Configura " +
       code("AUTH_PASSWORD_MIN_LENGTH") +

@@ -1,3 +1,4 @@
+import { hashPassword } from "../src/auth/password-crypto.js";
 import { checkAuditTransactions } from "./system-audit-contract.js";
 import { checkBusinessAuth } from "./require-auth-contract.js";
 import { recordSystemAudit } from "../src/auth/system-audit.js";
@@ -201,13 +202,16 @@ describe.runIf(enabled)("sesiones PostgreSQL aisladas", () => {
       ).toEqual([{ relation: null }]);
 
       const issuedAt = 1_700_000_000_123;
-      await database.insert(schema.users).values({
-        id: preMigrationUserId,
-        canonicalIdentifier: "upgrade-" + preMigrationUserId,
-        status: "active",
-        createdAt: new Date(issuedAt - 1000),
-        updatedAt: new Date(issuedAt),
-      });
+      await first.query(
+        "INSERT INTO users(id,canonical_identifier,status,password_hash,created_at,updated_at) VALUES ($1,$2,'active',$3,$4,$5)",
+        [
+          preMigrationUserId,
+          "upgrade-" + preMigrationUserId,
+          await hashPassword(randomUUID()),
+          new Date(issuedAt - 1000),
+          new Date(issuedAt),
+        ],
+      );
       const preMigrationSession = await createSessionService(
         database,
         {},
@@ -253,6 +257,7 @@ describe.runIf(enabled)("sesiones PostgreSQL aisladas", () => {
       );
       await migrate(database, { migrationsFolder });
       await first.query("ALTER TABLE audit_log_system ADD resource_id text");
+      await first.query("ALTER TABLE users ADD recovery_method text");
       // @@INSERT:auditColumns@@
     } finally {
       await rm(migrationsFolder, { recursive: true, force: true });
@@ -276,6 +281,7 @@ describe.runIf(enabled)("sesiones PostgreSQL aisladas", () => {
     await database.insert(schema.users).values({
       id,
       canonicalIdentifier: id,
+      passwordHash: await hashPassword(randomUUID()),
       status: "active",
       createdAt: new Date(now),
       updatedAt: new Date(now),

@@ -1,3 +1,4 @@
+import { hashPassword } from "../src/auth/password-crypto.js";
 import { systemAuditCatalog, systemAuditEvents } from "../src/auth/audit-events.js";
 import { Buffer } from "node:buffer";
 import { checkAuditTransactions } from "./system-audit-contract.js";
@@ -30,6 +31,24 @@ async function copyAuditMigrations(dir: string, count: number) {
     await copyFile(path.join("drizzle", tag + ".sql"), path.join(folder, tag + ".sql"));
   }
   return folder;
+}
+
+function historicalUser(
+  client: ReturnType<typeof openSqlite>,
+  id: string,
+  email: string,
+  now: Date,
+) {
+  return executeSql(client, {
+    sql: "INSERT INTO users(id,canonical_identifier,created_at,updated_at) VALUES(?,?,?,?)",
+    args: [id, email, now.getTime(), now.getTime()],
+  });
+}
+function historicalUsers(client: ReturnType<typeof openSqlite>) {
+  return executeSql(
+    client,
+    "SELECT id,canonical_identifier,status,password_hash,created_at,updated_at FROM users ORDER BY id",
+  ).then(({ rows }) => rows);
 }
 
 async function migrationHistory(client: ReturnType<typeof openSqlite>) {
@@ -145,9 +164,7 @@ it.each([2, 4])(
       await migrateFixture(client, { migrationsFolder: previous });
       const id = randomUUID();
       const now = new Date();
-      await db
-        .insert(schema.users)
-        .values({ id, canonicalIdentifier: id, createdAt: now, updatedAt: now });
+      await historicalUser(client, id, id, now);
       await db.insert(schema.sessions).values({
         sessionTokenHash: "a".repeat(64),
         userId: id,
@@ -158,7 +175,7 @@ it.each([2, 4])(
       seedHistoricalAudit(client, "logout", id, "original");
       const readData = () =>
         Promise.all([
-          db.select().from(schema.users),
+          historicalUsers(client),
           db.select().from(schema.sessions),
           historicalAudit(client),
         ]);
@@ -308,10 +325,8 @@ it("preserva los datos desde 0002 y restringe la autoridad inicial a una cuenta 
     const id = randomUUID();
     const adminId = randomUUID();
     const now = new Date();
-    await db.insert(schema.users).values([
-      { id, canonicalIdentifier: id, createdAt: now, updatedAt: now },
-      { id: adminId, canonicalIdentifier: adminId, createdAt: now, updatedAt: now },
-    ]);
+    await historicalUser(client, id, id, now);
+    await historicalUser(client, adminId, adminId, now);
     await db.insert(schema.sessions).values({
       sessionTokenHash: "a".repeat(64),
       userId: id,
@@ -322,7 +337,7 @@ it("preserva los datos desde 0002 y restringe la autoridad inicial a una cuenta 
     seedHistoricalAudit(client, "logout", id, "before-0003");
     const readData = () =>
       Promise.all([
-        db.select().from(schema.users).orderBy(schema.users.id),
+        historicalUsers(client),
         db.select().from(schema.sessions),
         historicalAudit(client),
       ]);
@@ -353,8 +368,8 @@ it("preserva los datos desde 0002 y restringe la autoridad inicial a una cuenta 
     }
     await expect(isInitialAdministrator(db, adminId)).resolves.toBe(false);
     await executeSql(client, {
-      sql: "UPDATE users SET status='active' WHERE id=?",
-      args: [adminId],
+      sql: "UPDATE users SET status='active',password_hash=? WHERE id=?",
+      args: [await hashPassword(randomUUID()), adminId],
     });
     await expect(isInitialAdministrator(db, adminId)).resolves.toBe(true);
     await expect(isInitialAdministrator(db, id)).resolves.toBe(false);
@@ -377,16 +392,10 @@ it.each(["vacía", "desde 0003", "desde 0009"])("tokens SQLite %s", async (scena
     const userId = randomUUID();
     const issuedAt = new Date("2026-11-21T12:00:00Z");
     const expiresAt = new Date("2026-11-22T12:00:00Z");
-    const seedUser = () =>
-      db.insert(schema.users).values({
-        id: userId,
-        canonicalIdentifier: "activation@example.test",
-        createdAt: issuedAt,
-        updatedAt: issuedAt,
-      });
+    const seedUser = () => historicalUser(client, userId, "activation@example.test", issuedAt);
     const readData = () =>
       Promise.all([
-        db.select().from(schema.users),
+        historicalUsers(client),
         db.select().from(schema.sessions),
         db.select().from(schema.initialAdministrator),
         historicalAudit(client),
@@ -428,7 +437,14 @@ it.each(["vacía", "desde 0003", "desde 0009"])("tokens SQLite %s", async (scena
       db.insert(schema.activationTokens).values({ ...values, ...overrides });
     await insert();
     expect(await db.select().from(schema.activationTokens)).toEqual([
-      { ...values, status: "open", closedAt: null },
+      {
+        ...values,
+        status: "open",
+        closedAt: null,
+        purpose: "activation",
+        method: "password",
+        issuedBy: null,
+      },
     ]);
     const other = "b".repeat(64);
     await expect(insert({ tokenDigest: other })).rejects.toThrow();

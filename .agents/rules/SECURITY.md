@@ -774,3 +774,9 @@ export async function getOrganizationInvoices(ctx: ActorContext, db: Database) {
 ### Recuperación administrada · D-138
 
 La emisión suspende inmediatamente el acceso del destinatario ordinario activo, revoca sesiones, retira credenciales y audita en una única transacción. Solo se reemite desde pending_recovery conservando el método. Resumen SHA-256 de 32 bytes aleatorios, propósito separado, 15 minutos, fragmento, entrega privada manual y consumo único POST. Verificar al titular fuera del canal comprometido antes de confirmar. Al consumir se revalida al principal. Caducar o suspender nunca restaura acceso. Sin sesión automática, reposición de permisos ni excepción futura de MFA.
+
+### Extensión de D-136 y D-137 · D-139 y D-140
+
+Principal solo local. Se admite una cuenta ordinaria activa sin contraseña únicamente con identidad Google válida en una modalidad habilitada. El último método queda protegido. En modo mixto, añadir la primera contraseña exige la sesión original y nueva prueba del mismo issuer y sub. La recuperación de una cuenta con contraseña retira Google. Sin contraseña exige reinscripción Google mediante enlace autorizado.
+
+Para invitación, reinscripción y alta se añade email a openid. Exigir email_verified booleano verdadero y Gmail o Workspace con hd coincidente. Invitación y recuperación exigen además correo coincidente, propósito, enlace vigente y UUID. Nunca asociar por coincidencia de correo. El alta requiere intención propia y composición explícita, sin rol, permiso ni sesión automática. Sin RBAC una ruta que solo exige sesión admite a cualquier usuario autenticado. Aplicar autorización de recurso.

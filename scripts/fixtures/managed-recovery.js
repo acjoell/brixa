@@ -22,16 +22,17 @@ assert.ok(password);
 const id = randomUUID(),
   now = new Date(),
   env = { LOGIN_ABUSE_HMAC_KEY: randomBytes(32).toString("hex") };
-await db
-  .insert(users)
-  .values({
-    id,
-    canonicalIdentifier: id + "@example.test",
-    status: "active",
-    passwordHash: await hashPassword(password),
-    createdAt: now,
-    updatedAt: now,
-  });
+await db.insert(users).values({
+  id,
+  canonicalIdentifier: id + "@example.test",
+  status: "active",
+  passwordHash: await hashPassword(password),
+  createdAt: now,
+  updatedAt: now,
+});
+await assert.rejects(
+  async () => await db.update(users).set({ passwordHash: null }).where(eq(users.id, id)),
+);
 const sessions = createSessionService(db, env);
 const admin = await sessions.createSession(principal),
   local = await sessions.createSession(id);

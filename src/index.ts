@@ -71,6 +71,8 @@ export async function main(): Promise<number> {
       rbac,
       result.value.publicOrigin,
       result.value.google,
+      result.value.googleOnly,
+      result.value.publicRegistration,
     ),
   );
   return 0;

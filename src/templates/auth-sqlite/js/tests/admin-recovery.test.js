@@ -1,3 +1,4 @@
+import { historicalBootstrap } from "./historical-bootstrap.js";
 import assert from "node:assert/strict";
 import { openSqlite } from "../src/db/sqlite-files.js";
 import { authDatabase } from "../src/db/activation-write.js";
@@ -72,7 +73,7 @@ it("recupera al administrador y conserva la auditoría SQLite al migrar desde 00
             ? "CREATE TRIGGER reject_recovery BEFORE INSERT ON audit_log_system WHEN NEW.event='initial_admin_password_recovered' BEGIN SELECT RAISE(ABORT, 'fixture'); END"
             : "DROP TRIGGER reject_recovery",
         ),
-      // @@INSERT:legacySeed@@
+      historicalBootstrap(first),
     );
   } finally {
     second.close();

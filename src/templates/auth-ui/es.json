@@ -63,5 +63,17 @@
   "changedTitle": "Contraseña cambiada",
   "changed": "Se cerraron todas tus sesiones. Inicia sesión con la nueva contraseña.",
   "changeUnknown": "No pudimos confirmar el cambio. Comprueba tu sesión antes de reintentar.",
-  "cancel": "Cancelar"
+  "cancel": "Cancelar",
+  "issueRecovery": "Generar enlace de recuperación",
+  "deliver": "Copia ahora y entrega por un canal privado independiente. Caduca en 15 minutos.",
+  "dismissRecovery": "Ocultar definitivamente",
+  "targetId": "UUID del usuario",
+  "verifiedOwner": "Verifiqué al titular por otra vía y confirmé el control del método de recuperación.",
+  "confirmRecovery": "Confirmo el bloqueo inmediato, la retirada de credenciales y la revocación de sesiones y enlaces anteriores.",
+  "issueFailed": "No se pudo confirmar. Comprueba el estado antes de reintentar.",
+  "principalIntro": "Utiliza tu cuenta externa. La contraseña se reserva al administrador principal.",
+  "recoverTitle": "Recuperar tu cuenta",
+  "recoverAction": "Guardar nueva contraseña",
+  "recoverIntro": "Elige y confirma una contraseña nueva.",
+  "chooseMethod": "Confirma tu identidad mediante uno de los métodos disponibles."
 }

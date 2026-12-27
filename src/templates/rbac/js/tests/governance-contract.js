@@ -1,3 +1,4 @@
+import { hashPassword } from "../src/auth/password-crypto.js";
 import { checkActivationLocks } from "./auth-administration-contract.js";
 import { checkDelegation } from "./delegation-contract.js";
 import { randomUUID } from "node:crypto";
@@ -33,9 +34,14 @@ export async function checkGovernance(owner, first, second, waitForAssignment, f
   const [member, shared, manager, other] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
   const now = new Date();
   for (const id of [member, shared, manager, other])
-    await owner
-      .insert(users)
-      .values({ id, canonicalIdentifier: id, status: "active", createdAt: now, updatedAt: now });
+    await owner.insert(users).values({
+      id,
+      canonicalIdentifier: id,
+      passwordHash: await hashPassword(randomUUID()),
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+    });
   const active = async () =>
     (await owner.select().from(sessions).where(isNull(sessions.revokedAt)))
       .map((s) => s.userId)

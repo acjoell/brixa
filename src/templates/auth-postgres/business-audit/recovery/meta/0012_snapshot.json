@@ -567,6 +567,10 @@
         "users_identifier_nonempty": {
           "name": "users_identifier_nonempty",
           "value": "length(trim(canonical_identifier)) > 0"
+        },
+        "active_local_method": {
+          "name": "active_local_method",
+          "value": "status <> 'active' OR (password_hash IS NOT NULL AND length(trim(password_hash)) > 0)"
         }
       },
       "isRLSEnabled": false

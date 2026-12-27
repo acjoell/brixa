@@ -1,0 +1,114 @@
+import { useEffect, useState } from "react";
+
+import { apiRequest, readJson } from "../../http.js";
+import { useAppContent } from "../../useAppContent.jsx";
+import { PasswordField } from "./AuthForm.jsx";
+import { userIdPattern } from "./authClient.js";
+import messages from "./messages.json";
+
+const root = "/api/auth/recovery/";
+export function RecoveryIssue({ target }) {
+  const { t } = useAppContent();
+  const label = (key) => t(`auth.${key}`, messages[key]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    if (!url) return;
+    const timer = globalThis.setTimeout(() => setUrl(""), 900000);
+    return () => globalThis.clearTimeout(timer);
+  }, [url]);
+  async function issue(event) {
+    event.preventDefault();
+    if (busy) return;
+    const form = event.currentTarget,
+      data = new globalThis.FormData(form);
+    const userId = target ?? String(data.get("userId")).trim();
+    if (!userIdPattern.test(userId)) {
+      setError(true);
+      return;
+    }
+    setBusy(true);
+    setError(false);
+    const details = form.closest("details");
+    form.reset();
+    const response = await apiRequest(root + "issue", "POST", [200], undefined, {
+      userId,
+      password: data.get("password"),
+      verified: data.has("verified"),
+      confirmed: data.has("confirmed"),
+    });
+    const parsed = response.kind === "ok" ? await readJson(response.data) : response;
+    const result = parsed.kind === "ok" && parsed.data;
+    setBusy(false);
+    if (
+      details?.open &&
+      result &&
+      typeof result === "object" &&
+      "url" in result &&
+      typeof result.url === "string" &&
+      result.url.startsWith(globalThis.location.origin + "/") &&
+      /#recovery=[a-zA-Z0-9_-]{43}$/.test(result.url)
+    )
+      setUrl(result.url);
+    else setError(true);
+  }
+  return (
+    <details
+      className="my-4 min-w-0 rounded-lg border border-line p-4"
+      onToggle={(event) => {
+        if (!event.currentTarget.open) setUrl("");
+      }}
+    >
+      <summary className="cursor-pointer py-2 font-semibold text-accent">
+        {label("issueRecovery")}
+      </summary>
+      {url ? (
+        <div role="status">
+          <p>{label("deliver")}</p>
+          <textarea
+            className="w-full bg-canvas text-heading"
+            aria-label={label("issueRecovery")}
+            readOnly
+            value={url}
+          />
+
+          <button className="min-h-11 text-accent" onClick={() => setUrl("")}>
+            {label("dismissRecovery")}
+          </button>
+        </div>
+      ) : (
+        <form method="post" className="grid gap-3" onSubmit={(event) => void issue(event)}>
+          {!target && (
+            <label>
+              {label("targetId")}
+              <input
+                name="userId"
+                required
+                className="block min-h-11 w-full bg-canvas text-heading"
+              />
+            </label>
+          )}
+          <PasswordField
+            label={label("passwordLabel")}
+            name="password"
+            autoComplete="current-password"
+            showLabel={label("showPassword")}
+            hideLabel={label("hidePassword")}
+          />
+
+          <label>
+            <input type="checkbox" required name="verified" /> {label("verifiedOwner")}
+          </label>
+          <label>
+            <input type="checkbox" required name="confirmed" /> {label("confirmRecovery")}
+          </label>
+          <button disabled={busy} className="min-h-11 rounded bg-brand px-3 text-white">
+            {label(busy ? "operationPending" : "issueRecovery")}
+          </button>
+          {error && <p role="alert">{label("issueFailed")}</p>}
+        </form>
+      )}
+    </details>
+  );
+}
