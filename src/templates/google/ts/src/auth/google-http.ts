@@ -45,7 +45,7 @@ function callback(_req: Request, res: Response) {
   });
   if (response.status === 204) return location.replace("/app");
   if (response.status === 201) return location.replace("/login?signin=ready");
-  if (response.status === 202) return location.replace("/app?signin=first");
+  if (response.status === 202) return location.replace("/app/account?signin=first");
   if (response.status === 200) return location.replace("/login?signin=linked");
   if (response.status === 409) return location.replace("/login?signin=cancelled");
  } catch {}

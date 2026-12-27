@@ -1,4 +1,7 @@
 {
+  "accountSettings": "Account settings",
+  "passwordEnabled": "Password set",
+  "passwordDisabled": "No password set",
   "loginTitle": "Sign in",
   "loginIntro": "Enter your email and password to access your workspace.",
   "loginAction": "Sign in",

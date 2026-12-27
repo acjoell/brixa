@@ -450,7 +450,7 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
             ? " Los usuarios ordinarios se activan y recuperan exclusivamente con Google."
             : " El invitado elige su primer método. Para vincular o retirar Google confirma la contraseña. Para establecer la primera contraseña vuelve a acreditar la misma identidad Google. Cambiar los métodos cierra todas las sesiones. Cambiar la contraseña conserva Google. Recuperar una cuenta con contraseña retira Google.") +
           (options.publicRegistration
-            ? "\n\nTras el bootstrap, el registro explícito con Google crea la cuenta sin roles ni permisos y abre una sesión propia. La invitación y la recuperación requieren iniciar sesión después." +
+            ? "\n\nTras el bootstrap, Sign up en /login abre /signup. El registro explícito con Google crea la cuenta sin roles ni permisos y abre una sesión propia. La invitación y la recuperación requieren iniciar sesión después." +
               (options.rbac
                 ? " Autoriza cada recurso explícitamente."
                 : " Sin RBAC, las rutas que solo exigen autenticación son accesibles a todas las cuentas autenticadas. Comprueba propiedad y reglas de negocio en el servidor.")
@@ -464,7 +464,7 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
           ". " +
           "La sesión se comprueba antes de presentar " +
           code("/app") +
-          ". La consulta comienza al entrar y el indicador aparece si tarda unos 250 ms. Express autentica cada petición y el controlador autoriza el recurso. Inicio y la marca llevan a la portada pública o, en modo privado con sesión, al espacio de trabajo. Desde allí puedes cerrar sesión o abrir " +
+          ". La consulta comienza al entrar y el indicador aparece si tarda unos 250 ms. Express autentica cada petición y el controlador autoriza el recurso. Inicio y la marca llevan a la portada pública o, en modo privado con sesión, al espacio de trabajo. Desde allí puedes cerrar sesión. En Account settings (/app/account) puedes consultar tus métodos y abrir " +
           code("/app/password") +
           " para cambiar tu contraseña si dispones de ella. Introduce la actual y confirma la nueva. Si se aplica el cambio, se cierran todas tus sesiones y debes volver a iniciar sesión. La recuperación de acceso sigue siendo una operación privilegiada."
       : "",

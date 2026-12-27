@@ -291,15 +291,40 @@ it.each(['token', 'recovery'])(
 it('protege el cambio de contraseña y ofrece la acción solo en el espacio privado', () => {
   const active = { status: 'authenticated', identity: { userId: 'test-user' } } as const
   const password = renderRoute('/app/password', active)
-  expect(renderRoute('/app', active)).toContain('href="/app/password"')
-  expect(password).toContain('name="currentPassword"')
-  expect(password.match(/autoComplete="new-password"/g)).toHaveLength(2)
+  const workspace = renderRoute('/app', active)
+  expect(workspace).toContain('href="/app/account"')
+  expect(workspace).not.toContain('href="/app/password"')
+  const account = renderRoute('/app/account', active)
+  expect(account).toContain(messages.accountSettings)
+  expect(account).not.toContain('type="password"')
+  expect(renderRoute('/app/account', { status: 'unauthenticated' })).not.toContain('<main')
+  if (navigation.accountMethods) {
+    expect(password).not.toContain('name="currentPassword"')
+  } else {
+    expect(password).toContain('name="currentPassword"')
+    expect(password.match(/autoComplete="new-password"/g)).toHaveLength(2)
+  }
   expect(password).not.toContain(messages.logoutAction)
   expect(renderRoute('/app/password', { status: 'unauthenticated' })).not.toContain('<form')
   expect(renderRoute('/login', { status: 'unauthenticated', passwordChanged: true })).toContain(
     messages.changed,
   )
 })
+
+if (navigation.alternateEntry) {
+  it('separa el alta del acceso sin ofrecer contraseña en el alta', () => {
+    const guest = { status: 'unauthenticated' } as const
+    const entry = navigation.alternateEntry!
+    const login = renderRoute('/login', guest)
+    expect(login).toContain('href="' + entry.path + '"')
+    expect(login.match(/src="\/google-g.svg"/g)).toHaveLength(1)
+    const html = renderRoute(entry.path, guest)
+    expect(html).toContain('href="/login"')
+    expect(html).toContain('/google-g.svg')
+    expect(html).not.toContain('type="password"')
+    expect(html).not.toContain('type="email"')
+  })
+}
 
 // @@INSERT:methodTests@@
 

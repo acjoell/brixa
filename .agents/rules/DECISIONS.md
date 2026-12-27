@@ -2110,7 +2110,7 @@ Estas ejecuciones cubren únicamente esas dos configuraciones en sus topologías
 
 **Decisión:**
 - Preguntar por la modalidad exclusivamente cuando se genere fullstack con Auth. Ofrecer **Aplicación privada** (predeterminada), con login, activación y área protegida, sin landing pública, y **Landing pública + aplicación protegida**, que añade una landing pública al mismo flujo.
-- En modalidad privada, `/` redirige a `/app`. En modalidad pública, `/` muestra la bienvenida de T-029 con acceso a `/login`. Ambas comparten `/login`, `/app`, `/app/password` para el cambio autenticado de D-108, `/activate` y una vista 404 para rutas desconocidas. Sin `returnTo` dinámico.
+- En modalidad privada, `/` redirige a `/app`. En modalidad pública, `/` muestra la bienvenida de T-029 con acceso a `/login`. Ambas comparten `/login`, `/app`, `/app/account` para los métodos propios sin requisitos RBAC, `/app/password` para el cambio autenticado de D-108, `/activate` y una vista 404 para rutas desconocidas. Sin `returnTo` dinámico.
 - Compartir el núcleo Auth en ambas modalidades. La elección solo compone la interfaz, mantiene los contratos D-089, D-090, D-103 y D-107 y es independiente del registro público contemplado en D-086.
 - Los proyectos React sin Auth generan una bienvenida funcional, sin infraestructura Auth. El backend independiente conserva su alcance de API.
 
@@ -2504,3 +2504,5 @@ Extensión aprobada de D-136 y D-137. Principal siempre local. Activación admin
 ### D-140 — Alta pública explícita con Google (T-026, INV-11)
 
 Extensión aprobada de D-086 y D-137. Solo Fullstack con portada pública, Google, cookies y HTTPS. Opción desactivada por defecto, posterior al bootstrap local. El inicio de sesión nunca crea cuentas. El alta requiere una intención separada, sin invitación ni sesión, y correo verificado por Google (Gmail o Workspace con hd coincidente). Conservar issuer y sub como clave externa. Colisiones abortan sin vincular. Revisión aprobada tras los recorridos reales de INV-11. El alta pública explícita usa la prueba OIDC recién validada para confirmar UUID, vínculo, activación, sesión propia y auditoría en una sola transacción sin roles ni permisos. Solo después del commit se entrega la cookie y se accede al dashboard. Invitación y recuperación siguen sin sesión automática. El alta pública local sigue pospuesta.
+
+La interfaz solo compone la ruta /signup y su enlace desde /login si se elige el registro. El alta ofrece exclusivamente Google. Los cambios de método se inician desde /app/account y exigen las pruebas de D-136 y D-139. La gestión propia es independiente de la autoridad de recuperación sobre terceros.

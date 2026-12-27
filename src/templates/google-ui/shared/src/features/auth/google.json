@@ -1,4 +1,7 @@
 {
+  "linked": "Google linked",
+  "unlinked": "Google not linked",
+  "cancel": "Cancel",
   "login": "Sign in with Google",
   "link": "Link Google",
   "remove": "Remove Google",
@@ -6,7 +9,7 @@
   "password": "Current password",
   "show": "Show password",
   "hide": "Hide password",
-  "hint": "Changing your password keeps Google linked. To remove it, sign in again and select Remove Google in your workspace.",
+  "hint": "Changing your password keeps Google linked. To remove it, sign in again and select Remove Google in Account settings.",
   "pending": "Please wait…",
   "error": "Operation failed. Restart the process.",
   "cancelled": "Google sign-in cancelled.",

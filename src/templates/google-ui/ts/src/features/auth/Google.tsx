@@ -114,10 +114,11 @@ export function GoogleLogin({ endpoint }: { endpoint?: string }) {
 export function GoogleSettings() {
   const label = useLabels()
   const { search } = useLocation()
+  const [editing, setEditing] = useState(false)
   const notice =
     search === '?signin=cancelled' ? 'cancelled' : search === '?signin=error' ? 'error' : undefined
   const [mode, setMode] = useState<
-    'first' | 'newPassword' | 'link' | 'remove' | 'unavailable' | 'error'
+    'first' | 'newPassword' | 'link' | 'remove' | 'linked' | 'unavailable' | 'error'
   >()
   const [state, setState] = useState<'pending' | 'error'>()
   useEffect(() => {
@@ -145,7 +146,9 @@ export function GoogleSettings() {
             : data.linked
               ? 'remove'
               : 'link'
-          : 'unavailable',
+          : data.linked
+            ? 'linked'
+            : 'unavailable',
       )
     }
     void check()
@@ -164,9 +167,11 @@ export function GoogleSettings() {
     }
     setState('error')
   }
+  if (mode === 'linked') return <p className="m-0 text-muted">{label('linked')}</p>
   if (mode === 'first')
     return (
       <>
+        <p className="m-0 text-muted">{label('linked')}</p>
         <GoogleButton
           text={label('first')}
           disabled={state === 'pending'}
@@ -182,6 +187,21 @@ export function GoogleSettings() {
     )
   if (mode === 'unavailable') return null
   if (!mode || mode === 'error') return <p role="status">{label(mode ?? notice ?? 'pending')}</p>
+  if (!editing && mode !== 'newPassword') {
+    return (
+      <>
+        {notice && <p role="status">{label(notice)}</p>}
+        <p className="m-0 text-muted">{label(mode === 'link' ? 'unlinked' : 'linked')}</p>
+        {mode === 'link' ? (
+          <GoogleButton text={label(mode)} disabled={false} onClick={() => setEditing(true)} />
+        ) : (
+          <button className={button} type="button" onClick={() => setEditing(true)}>
+            {label(mode)}
+          </button>
+        )}
+      </>
+    )
+  }
   return (
     <form
       method="post"
@@ -213,6 +233,19 @@ export function GoogleSettings() {
       ) : (
         <button type="submit" disabled={state === 'pending'} className={button}>
           {label(mode)}
+        </button>
+      )}
+      {mode !== 'newPassword' && (
+        <button
+          type="button"
+          className={button}
+          disabled={state === 'pending'}
+          onClick={() => {
+            setState(undefined)
+            setEditing(false)
+          }}
+        >
+          {label('cancel')}
         </button>
       )}
       {state && <span role={state === 'error' ? 'alert' : 'status'}>{label(state)}</span>}

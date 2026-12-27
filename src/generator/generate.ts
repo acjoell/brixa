@@ -770,21 +770,32 @@ async function applyAuthUiOverlay(
     if (publicRegistration) {
       const file = path.join(authDir, "google.json");
       const labels = JSON.parse(await fs.readFile(file, "utf8")) as Record<string, string>;
-      labels.signup = "Create account with Google";
+      labels.signup = "Sign up with Google";
+      labels.signupTitle = "Create an account";
+      labels.signupLink = "Sign up";
       await fs.writeFile(file, JSON.stringify(labels, null, 2) + "\n");
     }
     insertions.imports.push({
       contributor: "google-ui",
       lines: [
+        ...(publicRegistration ? ["import googleLabels from './features/auth/google.json'"] : []),
         `import { GoogleLogin, GoogleSettings, PasswordHint, GoogleEnrollment } from './features/auth/Google.${ext}'`,
       ],
     });
     insertions.landing.push({
       contributor: "google-ui",
       lines: [
-        publicRegistration
-          ? 'additionalLogin: <><GoogleLogin /><GoogleLogin endpoint="signup" /></>,'
-          : "additionalLogin: <GoogleLogin />,",
+        "additionalLogin: <GoogleLogin />,",
+        ...(publicRegistration
+          ? [
+              "alternateEntry: {",
+              "  path: '/signup',",
+              "  title: (t) => t('auth.google.signupTitle', googleLabels.signupTitle),",
+              "  link: (t) => t('auth.google.signupLink', googleLabels.signupLink),",
+              '  action: <GoogleLogin endpoint="signup" />,',
+              "},",
+            ]
+          : []),
         "Enrollment:GoogleEnrollment,",
         ...(googleOnly ? ["externalOnly:true,"] : []),
         "accountMethods: <GoogleSettings />,",
@@ -843,7 +854,7 @@ async function applyAuthUiOverlay(
           `it.each(['cancelled', 'error']${language === "ts" ? " as const" : ""})('muestra %s al volver de Google', (notice) => {`,
           "  const query = '?signin=' + notice",
           "  expect(renderRoute('/login' + query, { status: 'unauthenticated' })).toContain(googleMessages[notice])",
-          "  expect(renderRoute('/app' + query, { status: 'authenticated', identity: {userId:'test-user'} })).toContain(googleMessages[notice])",
+          "  expect(renderRoute('/app/account' + query, { status: 'authenticated', identity: {userId:'test-user'} })).toContain(googleMessages[notice])",
           "})",
         ],
       },
@@ -878,7 +889,11 @@ async function applyAuthUiOverlay(
         const file =
           locale === "en" ? path.join(authDir, "google.json") : path.join(googleUi, "es.json");
         const googleLabels = JSON.parse(await fs.readFile(file, "utf8")) as Record<string, string>;
-        if (publicRegistration && locale === "es") googleLabels.signup = "Crear cuenta con Google";
+        if (publicRegistration && locale === "es") {
+          googleLabels.signup = "Registrarse con Google";
+          googleLabels.signupTitle = "Crear una cuenta";
+          googleLabels.signupLink = "Registrarse";
+        }
         auth.google = googleLabels;
       }
       contents.auth = auth;

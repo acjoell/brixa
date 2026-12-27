@@ -304,6 +304,8 @@ async function verifyBrowser(page, { origin, ca, csp, variant, admin, messages, 
   await at("/login", loginInput);
   await login(member.email, member.password);
   await at("/app", "main button");
+  await evaluate(`document.querySelector('a[href="/app/account"]').click()`);
+  await at("/app/account", 'main a[href="/app/password"]');
   await evaluate(`document.querySelector('main a[href="/app/password"]').click()`);
   await at("/app/password", 'input[name="currentPassword"]');
   const replacement = secret();

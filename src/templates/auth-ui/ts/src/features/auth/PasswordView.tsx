@@ -83,7 +83,7 @@ export function PasswordView() {
         />
       </fieldset>
       {!pending && (
-        <Link to="/app" className="text-sm font-semibold text-accent hover:underline">
+        <Link to="/app/account" className="text-sm font-semibold text-accent hover:underline">
           {label('cancel')}
         </Link>
       )}

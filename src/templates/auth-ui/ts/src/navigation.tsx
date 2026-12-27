@@ -11,6 +11,12 @@ export const navigation: {
   Enrollment?: ComponentType<{ token: string; recovery: boolean }>
   externalOnly?: boolean
   additionalLogin?: ReactNode
+  alternateEntry?: {
+    path: string
+    title: (t: AppContent['t']) => string
+    link: (t: AppContent['t']) => string
+    action: ReactNode
+  }
   passwordHint?: ReactNode
   accountMethods?: ReactNode
   Welcome?: ComponentType<{ loginLink?: ReactNode }>

@@ -1,4 +1,7 @@
 {
+  "accountSettings": "Configuración de cuenta",
+  "passwordEnabled": "Contraseña configurada",
+  "passwordDisabled": "Sin contraseña",
   "loginTitle": "Iniciar sesión",
   "loginIntro": "Introduce tu correo y tu contraseña para acceder a tu espacio de trabajo.",
   "loginAction": "Acceder",

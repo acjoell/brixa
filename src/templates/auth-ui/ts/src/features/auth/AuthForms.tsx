@@ -60,12 +60,22 @@ export function LoginForm({
       title={translate('loginTitle')}
       description={exclusive ? undefined : translate('loginIntro')}
       afterAction={
-        !exclusive && additionalLogin ? (
-          <>
-            {divider}
-            {additionalLogin}
-          </>
-        ) : undefined
+        <>
+          {!exclusive && additionalLogin && (
+            <>
+              {divider}
+              {additionalLogin}
+            </>
+          )}
+          {additionalLogin && navigation.alternateEntry && (
+            <Link
+              to={navigation.alternateEntry.path}
+              className="py-2 text-center text-sm font-semibold text-accent hover:underline"
+            >
+              {navigation.alternateEntry.link(t)}
+            </Link>
+          )}
+        </>
       }
       action={translate(pending ? 'loginPending' : 'loginAction')}
       onSubmit={onSubmit}
@@ -116,7 +126,8 @@ export function LoginForm({
   )
 }
 
-export function LoginView() {
+export function LoginView({ alternate = false }: { alternate?: boolean }) {
+  const { t } = useAppContent()
   const { state, login } = useSession()
   const { state: navigationState, search } = useLocation()
   const [feedback, setFeedback] = useState<LoginFeedback>()
@@ -184,10 +195,23 @@ export function LoginView() {
       navigation.accountMethods && (search === '?signin=cancelled' || search === '?signin=error')
         ? search
         : ''
-    return <Navigate to={'/app' + notice} replace />
+    return <Navigate to={notice ? '/app/account' + notice : '/app'} replace />
   }
   if (state.status === 'error' || (state.status === 'checking' && feedback !== 'loginPending')) {
     return <SessionNotice titleKey="loginTitle" />
+  }
+  if (alternate && navigation.alternateEntry) {
+    return (
+      <AuthForm title={navigation.alternateEntry.title(t)}>
+        {navigation.alternateEntry.action}
+        <Link
+          className="py-2 text-center text-sm font-semibold text-accent hover:underline"
+          to="/login"
+        >
+          {t('auth.loginAction', messages.loginAction)}
+        </Link>
+      </AuthForm>
+    )
   }
   return (
     <LoginForm

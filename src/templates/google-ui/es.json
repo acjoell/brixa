@@ -1,4 +1,7 @@
 {
+  "linked": "Google vinculado",
+  "unlinked": "Google sin vincular",
+  "cancel": "Cancelar",
   "login": "Iniciar sesión con Google",
   "link": "Vincular Google",
   "remove": "Retirar Google",
@@ -6,7 +9,7 @@
   "password": "Contraseña actual",
   "show": "Mostrar contraseña",
   "hide": "Ocultar contraseña",
-  "hint": "Cambiar la contraseña mantiene el vínculo con Google. Para eliminarlo, vuelve a entrar y elige Retirar Google en tu espacio de trabajo.",
+  "hint": "Cambiar la contraseña mantiene el vínculo con Google. Para eliminarlo, vuelve a entrar y elige Retirar Google en Configuración de cuenta.",
   "pending": "Espera un momento…",
   "error": "La operación falló. Reinicia el proceso.",
   "cancelled": "Se canceló el acceso con Google.",

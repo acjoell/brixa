@@ -10,14 +10,13 @@ import {
   useLocation,
   useRoutes,
 } from 'react-router'
-import { PasswordView } from './PasswordView.tsx'
 import { AppFrame, BrandMark } from '../../AppFrame.tsx'
 import { useAppContent } from '../../useAppContent.tsx'
 import { ActivationView } from './ActivationView.tsx'
 import { LoginView } from './AuthForms.tsx'
 import { ProtectedRoute } from './ProtectedRoute.tsx'
 import { SessionNotice } from './SessionNotice.tsx'
-import { WorkspaceView } from './WorkspaceView.tsx'
+import { AccountView, WorkspaceView } from './WorkspaceView.tsx'
 import { SessionProvider } from './SessionProvider.tsx'
 import { useSession } from './sessionContext.js'
 import messages from './messages.json'
@@ -77,17 +76,13 @@ const routes = createRoutesFromElements(
     <Route id="session-required">
       {!navigation.Welcome && <Route path="/" element={<PrivateEntry />} />}
       <Route path="/login" element={<LoginView />} />
+      {navigation.alternateEntry && (
+        <Route path={navigation.alternateEntry.path} element={<LoginView alternate />} />
+      )}
       <Route element={<ProtectedRoute />}>
-        <Route
-          path="/app"
-          element={
-            <WorkspaceView>
-              {navigation.workspaceLinks}
-              {navigation.accountMethods}
-            </WorkspaceView>
-          }
-        />
-        <Route path="/app/password" element={<PasswordView />} />
+        <Route path="/app" element={<WorkspaceView>{navigation.workspaceLinks}</WorkspaceView>} />
+        <Route path="/app/account" element={<AccountView />} />
+        <Route path="/app/password" element={<AccountView changePassword />} />
         {navigation.protectedRoutes}
       </Route>
     </Route>
@@ -118,6 +113,10 @@ export function AuthRoutes({ projectName, initialThemePreference }: AppProps) {
     '/': Welcome ? t('home.title') : translate('sessionTitle'),
     '/login': login,
     '/app': app,
+    '/app/account': translate('accountSettings'),
+    ...(navigation.alternateEntry && {
+      [navigation.alternateEntry.path]: navigation.alternateEntry.title(t),
+    }),
     '/app/password': translate('changePassword'),
     '/activate': activation,
   }
@@ -146,7 +145,9 @@ export function AuthRoutes({ projectName, initialThemePreference }: AppProps) {
     <AppFrame
       pageTitle={title}
       landing={!!Welcome && path === '/'}
-      compact={path === '/login' || path === '/activate'}
+      compact={
+        path === navigation.alternateEntry?.path || path === '/login' || path === '/activate'
+      }
       projectName={projectName}
       initialThemePreference={initialThemePreference}
       preferencesLabel={translate('preferences')}
@@ -164,6 +165,11 @@ export function AuthRoutes({ projectName, initialThemePreference }: AppProps) {
           <Link to={home} className="hover:text-heading">
             {translate('home')}
           </Link>
+          {state.status === 'authenticated' && path !== '/app/account' && (
+            <Link to="/app/account" className="hover:text-heading">
+              {translate('accountSettings')}
+            </Link>
+          )}
           {Welcome && state.status === 'authenticated' && path !== '/app' && (
             <Link to="/app" className="hover:text-heading">
               {app}

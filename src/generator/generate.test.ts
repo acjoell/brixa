@@ -3065,11 +3065,12 @@ describe("Google OIDC", () => {
     expect(result.ok).toBe(true);
     const folder = path.join(outputDir, "backend/src/auth");
     expect((await fs.readdir(folder)).includes("signup.ts")).toBe(publicRegistration);
-    expect(
-      (await fs.readFile(path.join(outputDir, "frontend/src/navigation.tsx"), "utf8")).includes(
-        'endpoint="signup"',
-      ),
-    ).toBe(publicRegistration);
+    const navigation = await fs.readFile(
+      path.join(outputDir, "frontend/src/navigation.tsx"),
+      "utf8",
+    );
+    expect(navigation.includes("'/signup'")).toBe(publicRegistration);
+    expect(navigation.includes('endpoint="signup"')).toBe(publicRegistration);
     expect(
       (
         await fs.readFile(path.join(outputDir, "frontend/src/features/auth/google.json"), "utf8")
