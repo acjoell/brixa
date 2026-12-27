@@ -450,7 +450,7 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
             ? " Los usuarios ordinarios se activan y recuperan exclusivamente con Google."
             : " El invitado elige su primer método. Para vincular o retirar Google confirma la contraseña. Para establecer la primera contraseña vuelve a acreditar la misma identidad Google. Cambiar los métodos cierra todas las sesiones. Cambiar la contraseña conserva Google. Recuperar una cuenta con contraseña retira Google.") +
           (options.publicRegistration
-            ? "\n\nTras el bootstrap, el botón de registro permite crear una cuenta Google sin roles, permisos ni sesión inicial. Exige un inicio de sesión posterior." +
+            ? "\n\nTras el bootstrap, el registro explícito con Google crea la cuenta sin roles ni permisos y abre una sesión propia. La invitación y la recuperación requieren iniciar sesión después." +
               (options.rbac
                 ? " Autoriza cada recurso explícitamente."
                 : " Sin RBAC, las rutas que solo exigen autenticación son accesibles a todas las cuentas autenticadas. Comprueba propiedad y reglas de negocio en el servidor.")

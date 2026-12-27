@@ -2031,8 +2031,8 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
         add(
           "signupFinish",
           "if(attempt.userId===null && attempt.linkDigest===null){",
-          "await signup(db,email,subject,id,deadline);",
-          "return res.status(201).end();",
+          "const token=await signup(db,email,subject,id,deadline,env);",
+          "return transport.establishSession(res,token);",
           "}",
         );
       }

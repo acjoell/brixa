@@ -256,8 +256,10 @@ async function checkSignup() {
   ])
     assert.equal((await register({ ...claims, ...invalid })).status, 401);
   const results = await Promise.all([register(claims), register(claims)]);
-  assert.deepEqual(results.map((r) => r.status).sort(), [201, 401]);
-  assert.ok(results.every((r) => !cookie(r, "")));
+  assert.deepEqual(results.map((r) => r.status).sort(), [204, 401]);
+  assert.equal(cookie(results.find((r) => r.status === 401), ""), undefined);
+  const session = cookie(results.find((r) => r.status === 204), "");
+  assert.ok(session);
   assert.equal((await register({ ...claims, sub: randomUUID() })).status, 401);
   assert.equal((await register({ ...claims, email: randomUUID() + "@gmail.com" })).status, 401);
   assert.equal(await count(), total + 1);
@@ -267,6 +269,7 @@ async function checkSignup() {
     .where(eq(users.canonicalIdentifier, claims.email));
   assert.equal(account.status, "active");
   assert.equal(account.passwordHash, null);
+  assert.equal(await local.validateSession(session.split("=")[1]), account.id);
   if (existsSync("src/rbac")) {
     const { effectivePermissions } = await import("./src/rbac/effective-permissions.js");
     assert.deepEqual(
