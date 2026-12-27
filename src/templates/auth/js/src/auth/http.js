@@ -181,6 +181,7 @@ export function createAuthHttpApp(
     const { email, password } = parseInput(credentials, req.body);
     const token = await services.login(email, password, requestId(res), clientIp(req));
     if (!token) return unauthorized(res);
+    // @@INSERT:secondFactor@@
     await transport.establishSession(res, token);
   });
 

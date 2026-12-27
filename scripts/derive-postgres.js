@@ -71,6 +71,21 @@ const groups = {
     modules: ["swagger-ui-express"],
     fragments: ["app.imports", "app.routes", "index.imports", "index.startup"],
   },
+  "totp-sqlite": {
+    files: ["src/db/totp-schema.ts"],
+    overlays: ["auth-sqlite"],
+    modules: ["drizzle-orm", "drizzle-orm/sqlite-core"],
+  },
+  "totp-postgres": {
+    files: ["src/db/totp-schema.ts"],
+    overlays: ["auth-postgres"],
+    modules: ["drizzle-orm", "drizzle-orm/pg-core"],
+  },
+  totp: {
+    files: ["src/auth/totp-crypto.ts", "src/auth/totp.ts", "src/auth/totp-http.ts"],
+    overlays: ["auth", "auth-postgres", "auth-sqlite", "totp-postgres", "totp-sqlite"],
+    modules: ["otpauth", "drizzle-orm", "zod", "express"],
+  },
   "google-sqlite": {
     files: ["src/db/google-schema.ts"],
     overlays: ["auth-sqlite"],

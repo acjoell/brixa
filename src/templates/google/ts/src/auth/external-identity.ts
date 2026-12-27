@@ -1,3 +1,4 @@
+// @@INSERT:factorImport@@
 import { and, eq } from "drizzle-orm";
 import { lockAccount } from "../db/activation-write.js";
 import { externalIdentities } from "../db/google-schema.js";
@@ -122,6 +123,7 @@ export function externalIdentity(database: AuthDatabase, env = process.env) {
         Date.now() >= deadline
       )
         throw new SystemAuditDenied("login_failed");
+      // @@INSERT:secondFactor@@
       const token = await insertSession(tx, match.id, config, Date.now());
       await recordSystemAudit(tx, { actorId: match.id, requestId, event: "login_succeeded" });
       return token;

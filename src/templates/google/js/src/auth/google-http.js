@@ -42,7 +42,8 @@ function callback(_req, res) {
    headers:{"Content-Type":"application/json","X-Requested-With":"XMLHttpRequest"},
    body:JSON.stringify({query})
   });
-  if (response.status === 204) return location.replace("/app");
+  // @@INSERT:challengeRedirect@@
+if (response.status === 204) return location.replace("/app");
   if (response.status === 201) return location.replace("/login?signin=ready");
   if (response.status === 202) return location.replace("/app/account?signin=first");
   if (response.status === 200) return location.replace("/login?signin=linked");
@@ -121,6 +122,7 @@ export function googleRoutes(db, transport, sessions, abuse, cookieName, env, ex
       const token = transport.readToken(req);
       return !!token && !!(await sessions.validateSession(token));
     }
+    // @@INSERT:reauthenticate@@
     app.post("/google/first-password", admit, json, async (req, res) => {
       const input = remove.safeParse(req.body);
       const proof = await identity.current(transport.readToken(req)),
@@ -130,6 +132,7 @@ export function googleRoutes(db, transport, sessions, abuse, cookieName, env, ex
       res.clearCookie(name, cookie);
       const id = String(res.getHeader("X-Request-Id"));
       if (
+        // @@INSERT:rejectOtherProof@@
         !receipt ||
         !(await abuse.consumePasswordChange(proof.userId, id)).accepted ||
         !(await firstPassword(db, proof, receipt, input.data.password, id, env))
@@ -216,6 +219,7 @@ export function googleRoutes(db, transport, sessions, abuse, cookieName, env, ex
           await enroll(db, attempt, email, subject, id);
           return res.status(201).end();
         }
+        // @@INSERT:reauthenticated@@
         if (attempt.purpose === "first") {
           if (
             !proof ||
@@ -236,6 +240,7 @@ export function googleRoutes(db, transport, sessions, abuse, cookieName, env, ex
         } else {
           if (attempt.purpose !== "login") return reject(res);
           const token = await identity.login(subject, id, deadline, deadline - lifetime);
+          // @@INSERT:secondFactor@@
           await transport.establishSession(res, token);
         }
       } catch (error) {

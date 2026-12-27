@@ -50,7 +50,7 @@ export async function invitation(
 }
 
 export async function bind(
-  tx: Pick<SessionWrite, "select" | "insert" | "update">,
+  tx: Pick<SessionWrite, "select" | "insert" | "update" | "delete">,
   userId: string,
   subject: string,
   requestId: string,

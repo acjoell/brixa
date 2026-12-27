@@ -1,0 +1,252 @@
+{
+  "totp_backups": {
+    "name": "totp_backups",
+    "columns": {
+      "digest": {
+        "name": "digest",
+        "type": "text",
+        "primaryKey": true,
+        "notNull": true,
+        "autoincrement": false
+      },
+      "user_id": {
+        "name": "user_id",
+        "type": "text",
+        "primaryKey": false,
+        "notNull": true,
+        "autoincrement": false
+      },
+      "version": {
+        "name": "version",
+        "type": "text",
+        "primaryKey": false,
+        "notNull": true,
+        "autoincrement": false
+      },
+      "reservation": {
+        "name": "reservation",
+        "type": "text",
+        "primaryKey": false,
+        "notNull": false,
+        "autoincrement": false
+      },
+      "until": {
+        "name": "until",
+        "type": "integer",
+        "primaryKey": false,
+        "notNull": false,
+        "autoincrement": false
+      }
+    },
+    "indexes": {
+      "totp_backup_user": {
+        "name": "totp_backup_user",
+        "columns": [
+          "user_id"
+        ],
+        "isUnique": false
+      }
+    },
+    "foreignKeys": {
+      "totp_backups_user_id_users_id_fk": {
+        "name": "totp_backups_user_id_users_id_fk",
+        "tableFrom": "totp_backups",
+        "tableTo": "users",
+        "columnsFrom": [
+          "user_id"
+        ],
+        "columnsTo": [
+          "id"
+        ],
+        "onDelete": "no action",
+        "onUpdate": "no action"
+      }
+    },
+    "compositePrimaryKeys": {},
+    "uniqueConstraints": {},
+    "checkConstraints": {}
+  },
+  "totp_challenges": {
+    "name": "totp_challenges",
+    "columns": {
+      "digest": {
+        "name": "digest",
+        "type": "text",
+        "primaryKey": true,
+        "notNull": true,
+        "autoincrement": false
+      },
+      "user_id": {
+        "name": "user_id",
+        "type": "text",
+        "primaryKey": false,
+        "notNull": true,
+        "autoincrement": false
+      },
+      "version": {
+        "name": "version",
+        "type": "text",
+        "primaryKey": false,
+        "notNull": true,
+        "autoincrement": false
+      },
+      "method": {
+        "name": "method",
+        "type": "text",
+        "primaryKey": false,
+        "notNull": true,
+        "autoincrement": false
+      },
+      "transport": {
+        "name": "transport",
+        "type": "text",
+        "primaryKey": false,
+        "notNull": true,
+        "autoincrement": false
+      },
+      "purpose": {
+        "name": "purpose",
+        "type": "text",
+        "primaryKey": false,
+        "notNull": true,
+        "autoincrement": false
+      },
+      "binding": {
+        "name": "binding",
+        "type": "text",
+        "primaryKey": false,
+        "notNull": false,
+        "autoincrement": false
+      },
+      "pending": {
+        "name": "pending",
+        "type": "text",
+        "primaryKey": false,
+        "notNull": false,
+        "autoincrement": false
+      },
+      "expires": {
+        "name": "expires",
+        "type": "integer",
+        "primaryKey": false,
+        "notNull": true,
+        "autoincrement": false
+      },
+      "tries": {
+        "name": "tries",
+        "type": "integer",
+        "primaryKey": false,
+        "notNull": true,
+        "autoincrement": false,
+        "default": 0
+      }
+    },
+    "indexes": {
+      "totp_user": {
+        "name": "totp_user",
+        "columns": [
+          "user_id"
+        ],
+        "isUnique": false
+      },
+      "totp_expiry": {
+        "name": "totp_expiry",
+        "columns": [
+          "expires"
+        ],
+        "isUnique": false
+      }
+    },
+    "foreignKeys": {
+      "totp_challenges_user_id_users_id_fk": {
+        "name": "totp_challenges_user_id_users_id_fk",
+        "tableFrom": "totp_challenges",
+        "tableTo": "users",
+        "columnsFrom": [
+          "user_id"
+        ],
+        "columnsTo": [
+          "id"
+        ],
+        "onDelete": "no action",
+        "onUpdate": "no action"
+      }
+    },
+    "compositePrimaryKeys": {},
+    "uniqueConstraints": {},
+    "checkConstraints": {
+      "totp_attempts": {
+        "name": "totp_attempts",
+        "value": "tries between 0 and 5"
+      },
+      "totp_context": {
+        "name": "totp_context",
+        "value": "method in ('password','google') and transport in ('cookie','bearer') and purpose in ('login','setup','replace','restore','emergency')"
+      }
+    }
+  },
+  "totp_factors": {
+    "name": "totp_factors",
+    "columns": {
+      "user_id": {
+        "name": "user_id",
+        "type": "text",
+        "primaryKey": true,
+        "notNull": true,
+        "autoincrement": false
+      },
+      "version": {
+        "name": "version",
+        "type": "text",
+        "primaryKey": false,
+        "notNull": true,
+        "autoincrement": false
+      },
+      "key_id": {
+        "name": "key_id",
+        "type": "text",
+        "primaryKey": false,
+        "notNull": true,
+        "autoincrement": false
+      },
+      "sealed": {
+        "name": "sealed",
+        "type": "text",
+        "primaryKey": false,
+        "notNull": false,
+        "autoincrement": false
+      },
+      "last_step": {
+        "name": "last_step",
+        "type": "integer",
+        "primaryKey": false,
+        "notNull": true,
+        "autoincrement": false
+      }
+    },
+    "indexes": {},
+    "foreignKeys": {
+      "totp_factors_user_id_users_id_fk": {
+        "name": "totp_factors_user_id_users_id_fk",
+        "tableFrom": "totp_factors",
+        "tableTo": "users",
+        "columnsFrom": [
+          "user_id"
+        ],
+        "columnsTo": [
+          "id"
+        ],
+        "onDelete": "no action",
+        "onUpdate": "no action"
+      }
+    },
+    "compositePrimaryKeys": {},
+    "uniqueConstraints": {},
+    "checkConstraints": {
+      "totp_state": {
+        "name": "totp_state",
+        "value": "(sealed is null and last_step = -1) or (sealed is not null and last_step >= 0)"
+      }
+    }
+  }
+}

@@ -26,6 +26,7 @@ export function variantLabel(opts: VerifiedVariant): string {
     if (opts.authAppMode) parts.push(opts.authAppMode);
   }
   if (opts.rbac) parts.push("rbac");
+  if (opts.totp) parts.push("totp");
   if (opts.google) parts.push(opts.googleOnly ? "google-only" : "google");
   if (opts.publicRegistration) parts.push("signup");
   if (opts.publicOrigin) parts.push("seo");

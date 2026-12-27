@@ -1,3 +1,4 @@
+import { contributeTotp, appendTotpMigration } from "./totp.js";
 import { writeProjectDocs } from "./documentation.js";
 /**
  * Brixa — orquestación de la generación de proyectos.
@@ -1559,9 +1560,11 @@ async function applyAuthOverlay(
     await fs.readFile(path.join(overlay, "package.json"), "utf8"),
   ) as PackageJsonOverlay;
   const local = mergePackageJson(base, additions, "auth");
-  const merged = options.google
+  let merged = options.google
     ? mergePackageJson(local, { dependencies: { "openid-client": "6.9.1" } }, "google")
     : local;
+  if (options.totp)
+    merged = mergePackageJson(merged, { dependencies: { otpauth: "9.6.0" } }, "totp");
   const persistence = path.join(templatesDir(), `auth-${database}`);
   if (database === "postgres") {
     await fs.copyFile(
@@ -2127,6 +2130,8 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
           );
       }
     }
+    if (options.totp)
+      contributeTotp(file, options, (key, ...lines) => contribute(key, "totp", lines));
     await fs.writeFile(target, resolveInsertionPoints(content, contributions));
   }
 
@@ -2298,6 +2303,7 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
           path.basename(backend),
         );
       await compose("auth/google-http", {});
+      await compose("auth/external-identity", {});
       for (const name of ["external_identity", "oidc_attempts"]) {
         const idx = journal.entries.length;
         const prefix = String(idx).padStart(4, "0");
@@ -2360,6 +2366,12 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
         tag,
         breakpoints: true,
       });
+    }
+    if (options.totp) {
+      const folder = path.join(templatesDir(), "totp-" + database);
+      for (const dir of [folder, path.join(templatesDir(), "totp")])
+        await copyDir(path.join(dir, language), backend, path.basename(backend));
+      await appendTotpMigration(folder, history, recoveryTag, journal.entries, postgres);
     }
     await fs.writeFile(journalFile, JSON.stringify(journal, null, 2) + "\n");
   }
@@ -2536,6 +2548,7 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
     target: ["targetUserId:userId,"],
   });
 
+  await compose("auth/sessions", {});
   await compose("auth/login", {});
   await compose("auth/login-abuse", {});
   await compose("auth/http", http);

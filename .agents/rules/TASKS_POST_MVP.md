@@ -76,8 +76,8 @@ En v0.3.x, **aprobado** indica qué se autorizó, **implementado** exige código
 | INV-09 e INV-10 | COMPLETADAS | Revisión de v0.3.0 y comparación con Better Auth 1.7.31 |
 | T-024 | COMPLETADA | Identidad y vinculación aceptadas (D-136). Evidencia focalizada en §7 |
 | T-025 | COMPLETADA | Aceptado el alcance inicial (D-137). Prueba real focalizada con límites y acreditación integral pendiente (§7) |
-| T-026 y T-027 | IMPLEMENTADAS | Aceptación preliminar. Verificación focalizada y límites en §7 |
-| T-028 | PENDIENTE | Propuesta TOTP de INV-12 pendiente de aprobación (§7) |
+| T-026 y T-027 | COMPLETADAS | Aceptación definitiva. Verificación focalizada y límites en §7 |
+| T-028 | EN CURSO | TOTP aprobado en INV-12 (§7) |
 | T-030 | COMPLETADA | A–D e incrementos ①–③ aceptados dentro del alcance verificado |
 | T-031 | COMPLETADA | T-029 completada. Independiente de las extensiones de Auth |
 | T-032 | PENDIENTE | Frontend. Diseño PWA pendiente de aprobación |
@@ -118,7 +118,7 @@ Cada ficha indica qué pregunta resuelve, qué condiciona, qué evidencia debe e
 | INV-09 | ¿Qué consolidar tras v0.3.0 para acelerar el desarrollo de aplicaciones reales y extensibles sin perder garantías? | Priorización previa a T-014c y T-014d | Contraste estático del tag, contratos, plantillas, derivación, matriz y evidencia histórica | No | Análisis completado. D-128 aprobó la prioridad. La revisión posterior aprobó el bloque A y el alcance de consolidación (D-129 a D-133). |
 | INV-10 | ¿Conservar o sustituir Auth y RBAC, o reutilizar componentes de Better Auth? | Estrategia de seguridad y T-024 a T-028 | Comparación estática de Brixa v0.3.0 con Better Auth 1.7.31, documentación, código, pruebas publicadas y avisos. Evidencia y límites en D-131 | No | COMPLETADA. A + D aprobadas. B y C descartadas para v0.3.x. Sin dependencia seleccionada. |
 | INV-11 | ¿Cómo admitir altas y recuperación sin correo automatizado ni pérdida de identidad? | T-026 y T-027 | [Contrato y evidencia](../../docs/t026-t027.md) | D-138 a D-140 | Investigación cerrada y contratos aprobados |
-| INV-12 | ¿Cómo interponer TOTP sin eludir MFA al recuperar? | T-028 | [Propuesta y fuentes](../../docs/t028.md) | Revisión de contratos y bibliotecas, sin implementación | Pendiente de aprobación conjunta |
+| INV-12 | ¿Cómo interponer TOTP sin eludir MFA al recuperar? | T-028 | [Propuesta y fuentes](../../docs/t028.md) | D-141 | Contrato aprobado |
 
 ### Seguimiento tras las investigaciones ejecutadas
 
@@ -1047,7 +1047,7 @@ Se generaron y validaron cuatro muestras aisladas sin instalar dependencias: ful
 
 ### Extensiones futuras de Auth (D-111)
 
-**Dirección aprobada en D-111, D-131 y D-132.** T-024 y el alcance inicial de T-025 completados y aceptados por el responsable (D-136 y D-137). Verificación focalizada satisfactoria en `89bcf20`, `caf0944` y `2c38bb6`. La aceptación no amplía las variantes acreditadas de D-053. T-026 y T-027 tienen aceptación preliminar. T-028 sigue pendiente. T-014a está completada. Conservar las garantías de Auth v1 y reutilizar sesiones y auditoría. Cada ampliación requiere diseño aprobado y evidencia por variante. La numeración identifica tareas, sin imponer una cadena lineal.
+**Dirección aprobada en D-111, D-131 y D-132.** T-024 y el alcance inicial de T-025 completados y aceptados por el responsable (D-136 y D-137). Verificación focalizada satisfactoria en `89bcf20`, `caf0944` y `2c38bb6`. La aceptación no amplía las variantes acreditadas de D-053. T-026 y T-027 aceptadas. T-028 aprobada. T-014a está completada. Conservar las garantías de Auth v1 y reutilizar sesiones y auditoría. Cada ampliación requiere diseño aprobado y evidencia por variante. La numeración identifica tareas, sin imponer una cadena lineal.
 
 | Tarea | Alcance de v0.3.x y decisiones pendientes |
 |---|---|
@@ -1055,7 +1055,7 @@ Se generaron y validaron cuatro muestras aisladas sin instalar dependencias: ful
 | T-025 | **Métodos (alcance inicial aceptado, D-137).** Correo y contraseña con Google opcional mediante openid-client 6.9.1 (D-131). Integrar con identidad, sesiones y RBAC propios, sin sustituir sesiones por tokens del proveedor. Facilitar extensiones futuras sin añadir otras redes sociales sin demanda justificada. La evaluación de passkeys queda pospuesta fuera de v0.3.x. |
 | T-026 | **Registro público opcional.** Alta expresa con Google en Fullstack público, por defecto desactivada. Sin privilegios. Sesión propia tras alta explícita con Google. Autorregistro local pospuesto. |
 | T-027 | **Recuperación administrada.** Enlaces privados emitidos por el principal en Fullstack. Recuperación privilegiada local vigente. Sin comunicaciones automatizadas. |
-| T-028 | **MFA opcional.** Revisar la [propuesta TOTP de INV-12](../../docs/t028.md) sobre ambos métodos y recuperación sin correo ni SMS. WebAuthn queda como alternativa a evaluar según necesidad, sin adelantar passkeys. Preservar sesiones, revocación y auditoría. Distinguir un método de inicio de sesión de un segundo factor. Mecanismos, bibliotecas y configuración pendientes de aprobación. |
+| T-028 | **MFA opcional.** Aplicar el [contrato TOTP de INV-12](../../docs/t028.md) sobre ambos métodos y recuperación sin correo ni SMS. WebAuthn queda como alternativa a evaluar según necesidad, sin adelantar passkeys. Preservar sesiones, revocación y auditoría. Distinguir un método de inicio de sesión de un segundo factor. Perfil y biblioteca según D-141. |
 
 **Evidencia focalizada de T-024 y T-025.** Fullstack con cookies. PostgreSQL TS privado con RBAC, SQLite JS con portada pública sin RBAC y contraste del backend SQLite TS con RBAC. Usar bases desechables migradas y copiar `scripts/fixtures/external-identity.js` y `scripts/fixtures/google-oidc.js` al backend para ejecutarlos en ese orden con BRIXA_FIXTURE=disposable. Las composiciones RBAC del ejercicio incluyen API Docs. El proceso de prueba PostgreSQL usa BRIXA_FIXTURE_OWNER para las operaciones privilegiadas, nunca el servidor de la aplicación.
 
@@ -1065,7 +1065,7 @@ Se generaron y validaron cuatro muestras aisladas sin instalar dependencias: ful
 - **[Recorrido real de Google en 2c38bb6](../../docs/google-oidc.md).** Fullstack TS privado, PostgreSQL 17.4, cookies, RBAC, HTTPS con Compose, sin i18n ni API Docs. El responsable operó el navegador. Se contrastaron API, eventos, sesiones y registros del entorno temporal. Vínculo y revocación, dos accesos Google, UUID y autoridad conservados, cierre explícito, retirada y rechazo posterior sin alta implícita. Sin indicadores de filtración en la revisión acotada.
 - **Límites.** Cancelación indicada por el responsable sin retorno 409 observado. Falta corroborar access_denied real. Sin acreditación integral de variantes nuevas ni de Compose. El acceso exclusivamente Google requiere activación y recuperación aprobadas y verificadas. Se mantiene el alta administrada.
 
-**T-026 y T-027 · INV-11.** Implementadas conforme a D-138 a D-140. [Verificación focalizada](../../docs/t026-t027.md) en PostgreSQL TS y SQLite JS/TS. La limitación de contraseña de la evidencia histórica anterior corresponde al alcance inicial. Aceptación preliminar. Verificada la migración PostgreSQL desde 0005 y la recuperación posterior, con los límites del informe. Completados los cuatro recorridos reales en JS SQLite RBAC con el contrato anterior. Acceso directo tras alta probado por separado con proveedor simulado. Pendientes aceptación definitiva y acreditación integral. Ninguna de estas comprobaciones acredita MFA.
+**T-026 y T-027 · INV-11.** Implementadas conforme a D-138 a D-140. [Verificación focalizada](../../docs/t026-t027.md) en PostgreSQL TS y SQLite JS/TS. La limitación de contraseña de la evidencia histórica anterior corresponde al alcance inicial. Aceptación definitiva. Verificada la migración PostgreSQL desde 0005 y la recuperación posterior, con los límites del informe. Completados los cuatro recorridos reales en JS SQLite RBAC con el contrato anterior. Acceso directo tras alta probado por separado con proveedor simulado. Pendientes acceso directo tras alta con Google real y acreditación integral. Ninguna de estas comprobaciones acredita MFA.
 
 **Alcance diferido de D-111.** Se conserva el historial de identificadores (correo, teléfono y nombre de usuario), OTP y canales opcionales. En v0.3.x quedan fuera inicio de sesión y verificación por teléfono, OTP por SMS, proveedores SMS, recuperación autónoma por correo o SMS, SMTP, correo transaccional y comunicaciones automatizadas. Las aplicaciones pueden usar teléfonos y correos como datos de negocio.
 

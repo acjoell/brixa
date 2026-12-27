@@ -18,6 +18,7 @@ export interface RawOptions extends Pick<
   | "publicOrigin"
   | "publicRegistration"
   | "googleOnly"
+  | "totp"
   | "google"
   | "rbac"
   | "auth"
@@ -38,6 +39,7 @@ export interface RawOptions extends Pick<
 export interface UserOptions {
   publicRegistration?: boolean | undefined;
   googleOnly?: boolean | undefined;
+  totp?: boolean | undefined;
   google?: boolean | undefined;
   /** Origen HTTPS de la portada indexable. */
   publicOrigin?: string | undefined;

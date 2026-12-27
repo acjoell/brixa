@@ -50,12 +50,7 @@ export async function createLoginService(
       withActivationWrite(database, operation),
   };
 
-  return async function login(
-    email: unknown,
-    password: unknown,
-    requestId: string,
-    ip: string,
-  ): Promise<string | null> {
+  return async function login(email: unknown, password: unknown, requestId: string, ip: string) {
     const identifier = emailSchema.safeParse(email);
     let reservation: { id: string; keyDigest: string } | undefined;
     async function finish(failed: boolean) {
@@ -114,29 +109,28 @@ export async function createLoginService(
       const rehash = needsPasswordRehash(phc, verified) ? await hashPassword(password) : null;
       await finish(false);
       const userId = candidate.id;
-      return await withSystemAudit(
-        writer,
-        { event: "login_succeeded", actorId: userId, requestId },
-        async (tx) => {
-          // @@INSERT:principalOnly@@
-          const current = await lockAccount(tx, userId);
-          if (
-            current?.status !== "active" ||
-            current.passwordHash !== phc ||
-            current.canonicalIdentifier !== identifier.data
-          )
-            throw new SystemAuditDenied("login_failed", null);
+      return await withSystemAudit(writer, { actorId: userId, requestId }, async (tx) => {
+        // @@INSERT:principalOnly@@
+        const current = await lockAccount(tx, userId);
+        if (
+          current?.status !== "active" ||
+          current.passwordHash !== phc ||
+          current.canonicalIdentifier !== identifier.data
+        )
+          throw new SystemAuditDenied("login_failed", null);
 
-          const now = clock();
-          if (rehash !== null) {
-            await tx
-              .update(users)
-              .set({ passwordHash: rehash, updatedAt: new Date(now) })
-              .where(eq(users.id, userId));
-          }
-          return insertSession(tx, userId, config, now);
-        },
-      );
+        const now = clock();
+        if (rehash !== null) {
+          await tx
+            .update(users)
+            .set({ passwordHash: rehash, updatedAt: new Date(now) })
+            .where(eq(users.id, userId));
+        }
+        // @@INSERT:secondFactor@@
+        const token = await insertSession(tx, userId, config, now);
+        await recordSystemAudit(tx, { event: "login_succeeded", actorId: userId, requestId });
+        return token;
+      });
     } catch (error) {
       if (error instanceof SystemAuditDenied && error.event === "login_failed") return null;
       if (reservation) {

@@ -1,3 +1,4 @@
+// @@INSERT:factorImport@@
 import { Buffer } from "node:buffer";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
@@ -71,6 +72,7 @@ export function isSessionValid({ idleMs, lifetimeMs }, session, now) {
 }
 
 export async function revokeUserSessions(tx, userId, timestamp) {
+  // @@INSERT:invalidate@@
   await tx
     .update(sessions)
     .set({ revokedAt: timestamp })
@@ -87,6 +89,7 @@ export function createSessionService(database, env = process.env, clock = Date.n
         .from(users)
         .where(and(eq(users.id, userId), eq(users.status, "active")));
       if (!active) return null;
+      // @@INSERT:factorGuard@@
       return insertSession(tx, userId, config, clock());
     });
   }
