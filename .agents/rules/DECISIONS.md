@@ -2425,7 +2425,7 @@ Reutilizar CLI, overlays, fragmentos deterministas, puntos de inserción, deriva
 
 ### D-136 — Identidad externa y titularidad (T-024)
 
-**Aprobada.** Extensión opcional de D-100 según D-111, D-131 y D-132. Conservar UUID, correo canónico, estado, sesiones y concesiones locales. La pareja emisor y subject identifica una única cuenta, con un vínculo por emisor y usuario ordinario. El correo externo no acredita titularidad. El principal institucional sigue siendo local.
+**Implementada y aceptada con verificación focalizada.** Extensión opcional de D-100 según D-111, D-131 y D-132. Conservar UUID, correo canónico, estado, sesiones y concesiones locales. La pareja emisor y subject identifica una única cuenta, con un vínculo por emisor y usuario ordinario. El correo externo no acredita titularidad. El principal institucional sigue siendo local.
 
 **Invariante.** Toda cuenta activa necesita al menos un método válido habilitado. Por ahora el alta y la recuperación requieren contraseña. El modelo permite evolucionar hacia cuentas ordinarias exclusivamente Google al aprobar y acreditar ese ciclo de vida. El estado se lee de status, nunca se deduce de un hash ausente.
 
@@ -2435,9 +2435,9 @@ Reutilizar CLI, overlays, fragmentos deterministas, puntos de inserción, deriva
 
 ### D-137 — Google OpenID Connect opcional (T-025)
 
-**Aprobada.** Extensión de D-100 y D-136 bajo D-131/D-132. Solo Fullstack con cookies, mismo origen HTTPS y contraseña local disponible, con o sin RBAC y portada pública. Sin alta implícita. Una confirmación del CLI, desactivada por defecto. Backend independiente y Bearer quedan fuera.
+**Alcance inicial implementado y aceptado con verificación focalizada.** Extensión de D-100 y D-136 bajo D-131/D-132. Solo Fullstack con cookies, mismo origen HTTPS y contraseña local disponible, con o sin RBAC y portada pública. Sin alta implícita. Una confirmación del CLI, desactivada por defecto. Backend independiente y Bearer quedan fuera.
 
-Cliente confidencial openid-client 6.9.1. Metadatos fijos de Google, JWKS remoto y verificación explícita de firma. Authorization Code con scope openid, S256, state y nonce. Retorno GET mínimo, finalización POST y sesión propia tras acreditar la identidad. No conservar tokens externos. Acreditación real con Google pendiente.
+Cliente confidencial openid-client 6.9.1. Metadatos fijos de Google, JWKS remoto y verificación explícita de firma. Authorization Code con scope openid, S256, state y nonce. Retorno GET mínimo, finalización POST y sesión propia tras acreditar la identidad. No conservar tokens externos. Recorrido real favorable en una composición. Pendientes la confirmación del retorno de cancelación del proveedor y la acreditación integral por variante. Véase [evidencia y límites](TASKS_POST_MVP.md#extensiones-futuras-de-auth-d-111).
 
 ## 5. Cuestiones pendientes
 
