@@ -2496,3 +2496,7 @@ No es obligatorio completar todos los campos si no aportan valor, pero deben que
 ### D-138 — Recuperación administrada (INV-11, T-027)
 
 Aprobada la extensión de D-121 y D-126 en Fullstack. Solo el principal institucional con reautenticación local y, con RBAC, permiso reservado users.recover. Verificación independiente del titular y confirmación obligatorias. Sin delegación, autoservicio ni recuperación HTTP del principal. El CLI privilegiado se conserva. Ver [contrato](../../docs/t026-t027.md).
+
+### D-139 — Métodos ordinarios e inscripción privada (INV-11)
+
+Extensión aprobada de D-136 y D-137. Principal siempre local. Activación administrada por invitación y acreditación Google de la dirección invitada, o contraseña según modalidad. Para añadir la primera contraseña en modo mixto se requiere la misma sesión y una nueva prueba del mismo issuer y sub. Nunca retirar el último método activo. En recuperación conservar el método anterior a la suspensión, priorizando contraseña si existía. Reinscribir Google solo tras verificar al titular y recuperar el control del correo. Sin sesión automática. Los nuevos flujos requieren acreditación real independiente del vínculo original.

@@ -68,7 +68,14 @@ export function canEnableAuth(modality: Modality, database: Database = "none"): 
 export function validateAuthOptions(
   options: Pick<
     UserOptions,
-    "modality" | "database" | "google" | "rbac" | "auth" | "authTransport" | "authAppMode"
+    | "modality"
+    | "database"
+    | "googleOnly"
+    | "google"
+    | "rbac"
+    | "auth"
+    | "authTransport"
+    | "authAppMode"
   >,
 ): Result<UserOptions["authAppMode"], AuthOptionsError> {
   const { modality, database, auth, authTransport, authAppMode } = options;
@@ -93,6 +100,11 @@ export function validateAuthOptions(
     options.google !== undefined &&
     (typeof options.google !== "boolean" ||
       (options.google && (modality !== "fullstack" || auth !== true)))
+  )
+    return { ok: false, error: { kind: "invalid_google" } };
+  if (
+    options.googleOnly !== undefined &&
+    (typeof options.googleOnly !== "boolean" || (options.googleOnly && !options.google))
   )
     return { ok: false, error: { kind: "invalid_google" } };
   if (authAppMode !== undefined && (!fullstackAuth || !VALID_AUTH_APP_MODES.has(authAppMode))) {
@@ -170,6 +182,7 @@ export function validateOptions(
       apiDocs,
       ...(raw.publicOrigin ? { publicOrigin: new URL(raw.publicOrigin).origin } : {}),
       i18n,
+      ...(raw.googleOnly ? { googleOnly: true } : {}),
       ...(raw.google ? { google: true } : {}),
       ...(raw.rbac ? { rbac: true } : {}),
       auth: raw.auth,

@@ -27,8 +27,9 @@ export const attempts = pgTable(
     stateHash: text("state_hash").primaryKey().notNull(),
     browserHash: text("browser_hash").notNull(),
     nonce: text("nonce").notNull(),
-    purpose: text("purpose", { enum: ["login", "link"] }).notNull(),
+    purpose: text("purpose", { enum: ["login", "link", "first", "verified", "enroll"] }).notNull(),
     userId: uuid("user_id").references(() => users.id),
+    linkDigest: text("link_digest"),
     sessionHash: text("session_hash"),
     expiresAt: instant("expires_at").notNull(),
   },
@@ -37,7 +38,7 @@ export const attempts = pgTable(
     uniqueIndex("oidc_browser").on(table.browserHash),
     check(
       "oidc_purpose",
-      sql`(purpose = 'login' AND user_id IS NULL AND session_hash IS NULL) OR (purpose = 'link' AND user_id IS NOT NULL AND session_hash IS NOT NULL)`,
+      sql`(purpose = 'login' AND user_id IS NULL AND session_hash IS NULL) OR (purpose IN ('link','first','verified') AND user_id IS NOT NULL AND session_hash IS NOT NULL) OR (purpose = 'enroll' AND session_hash IS NULL)`,
     ),
     check(
       "oidc_hashes",

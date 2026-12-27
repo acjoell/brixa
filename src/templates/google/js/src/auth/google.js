@@ -38,14 +38,14 @@ export function googleProvider(db, origin, env) {
   config.timeout = 10;
   oidc.enableNonRepudiationChecks(config);
 
-  async function start(proof, previous) {
+  async function start(proof, previous, purpose = proof ? "link" : "login", invitation) {
     const state = oidc.randomState(),
       nonce = oidc.randomNonce(),
       verifier = oidc.randomPKCECodeVerifier();
     const url = oidc.buildAuthorizationUrl(config, {
       response_type: "code",
       redirect_uri: callback,
-      scope: "openid",
+      scope: purpose === "enroll" ? "openid email" : "openid",
       state,
       nonce,
       code_challenge_method: "S256",
@@ -65,8 +65,9 @@ export function googleProvider(db, origin, env) {
         stateHash: digest(state),
         browserHash: digest(verifier),
         nonce,
-        purpose: proof ? "link" : "login",
-        userId: proof?.userId,
+        purpose,
+        linkDigest: invitation?.linkDigest,
+        userId: proof?.userId ?? invitation?.userId,
         sessionHash: proof?.sessionHash,
         expiresAt: new Date(Date.now() + lifetime),
       });
@@ -88,7 +89,8 @@ export function googleProvider(db, origin, env) {
           )
           .returning(),
     );
-    if (!attempt || attempt.expiresAt.getTime() <= Date.now()) return null;
+    if (!attempt || attempt.purpose === "verified" || attempt.expiresAt.getTime() <= Date.now())
+      return null;
     const allowed = [
       "state",
       "code",
@@ -135,9 +137,31 @@ export function googleProvider(db, origin, env) {
           !/^[!-~]{1,255}$/.test(claims.sub)
         )
           throw new Error("OIDC_INVALID_IDENTITY");
-        return claims.sub;
+        return claims;
       },
     };
   }
-  return { start, consume };
+  async function receipt(attempt) {
+    const value = oidc.randomState();
+    await db.transaction(async (tx) => {
+      await tx.insert(attempts).values({
+        ...attempt,
+        stateHash: digest(value),
+        browserHash: digest(value),
+        purpose: "verified",
+      });
+    });
+    return value;
+  }
+  async function redeem(value) {
+    const [row] = await db.transaction(
+      async (tx) =>
+        await tx
+          .delete(attempts)
+          .where(and(eq(attempts.purpose, "verified"), eq(attempts.browserHash, digest(value))))
+          .returning(),
+    );
+    return row && row.expiresAt.getTime() > Date.now() ? row : null;
+  }
+  return { start, consume, receipt, redeem };
 }

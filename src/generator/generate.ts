@@ -1903,11 +1903,6 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
     if (google) {
       const add = (key: string, ...lines: string[]) =>
         (contributions[key] ??= []).push({ contributor: "google", lines });
-      if (file === "db/schema" && postgres)
-        add(
-          "localMethod",
-          "check(\"active_local_method\", sql`status <> 'active' OR (password_hash IS NOT NULL AND length(trim(password_hash)) > 0)`),",
-        );
       if (file === "db/schema") add("tables", 'export * from "./google-schema.js";');
       if (file === "auth/audit-events")
         add(
@@ -1916,7 +1911,20 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
           'external_identity_removed: { category: "identity", severity: "high" },',
           'external_identity_denied: { category: "security", severity: "warning", denial: true },',
         );
+      if (file === "auth/http-runtime" && options.googleOnly) add("activationPolicy", "false,");
+      if (file === "auth/login" && options.googleOnly) {
+        add(
+          "principalImport",
+          'import {isInitialAdministrator} from "./initial-administrator.js";',
+        );
+        add(
+          "principalOnly",
+          'if(!await isInitialAdministrator(tx,userId))throw new SystemAuditDenied("login_failed",null);',
+        );
+      }
       if (file === "auth/managed-recovery") {
+        add("allowed", '"google",');
+
         add(
           "imports",
           'import {removeExternal} from "./external-identity.js";',
@@ -1933,7 +1941,9 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
         add("providerOption", "enableGoogle = false,");
         add(
           "accounts",
-          "google: enableGoogle ? googleRoutes(database, transport, sessions, abuse, cookieName, env) : undefined,",
+          "google: enableGoogle ? googleRoutes(database, transport, sessions, abuse, cookieName, env, " +
+            String(!!options.googleOnly) +
+            ") : undefined,",
         );
       }
       if (file === "auth/http") {
@@ -2178,6 +2188,31 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
       tag: recoveryTag,
       breakpoints: true,
     });
+    if (google) {
+      const idx = journal.entries.length,
+        number = String(idx).padStart(4, "0"),
+        tag = number + "_google_lifecycle";
+      const folder = path.join(templatesDir(), "google-" + database);
+      let sql = await fs.readFile(path.join(folder, "lifecycle.sql"), "utf8");
+      if (options.googleOnly)
+        sql +=
+          "--> statement-breakpoint\n" +
+          (await fs.readFile(path.join(folder, "exclusive.sql"), "utf8"));
+      await fs.writeFile(path.join(history, tag + ".sql"), sql, { flag: "wx" });
+      const snapshot = "meta/" + number + "_snapshot.json";
+      await fs.copyFile(
+        path.join(recovery, snapshot),
+        path.join(history, snapshot),
+        fs.constants.COPYFILE_EXCL,
+      );
+      journal.entries.push({
+        idx,
+        version: previous.version,
+        when: 1798000000000 + idx,
+        tag,
+        breakpoints: true,
+      });
+    }
     await fs.writeFile(journalFile, JSON.stringify(journal, null, 2) + "\n");
   }
 
@@ -2352,6 +2387,8 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
     authority: ['if(!await hasPermission(tx,{userId:id,requestId},"users.recover"))return false;'],
     target: ["targetUserId:userId,"],
   });
+
+  await compose("auth/login", {});
   await compose("auth/login-abuse", {});
   await compose("auth/http", http);
   await compose("auth/bootstrap", {

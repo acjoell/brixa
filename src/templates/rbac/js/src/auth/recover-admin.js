@@ -61,6 +61,7 @@ export async function updateLocalAccount(database, currentEmail, change, request
       const account = await lockAccount(tx, candidate.id);
       if (
         account?.status !== "active" ||
+        !account.passwordHash ||
         account.canonicalIdentifier !== candidate.email ||
         (currentEmail === null && !principal)
       )

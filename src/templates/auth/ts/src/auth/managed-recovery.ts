@@ -81,8 +81,15 @@ export function managedRecovery(
           !["active", "pending_recovery"].includes(account.status)
         )
           throw deny();
-        const method = account.status === "pending_recovery" ? account.recoveryMethod : "password";
-        if (method !== "password") throw deny();
+        const permitted = [
+          "password",
+          // @@INSERT:allowed@@
+        ];
+        const method =
+          account.status === "pending_recovery"
+            ? account.recoveryMethod
+            : permitted[account.passwordHash ? 0 : 1];
+        if (!method || !permitted.includes(method)) throw deny();
         const issuedAt = new Date(),
           expiresAt = new Date(issuedAt.getTime() + 900000);
         const closed = await tx
@@ -102,17 +109,15 @@ export function managedRecovery(
           .where(eq(users.id, userId));
         // @@INSERT:invalidate@@
         await revokeUserSessions(tx, userId, issuedAt);
-        await tx
-          .insert(activationTokens)
-          .values({
-            userId,
-            tokenDigest: activationTokenDigest(token)!,
-            issuedAt,
-            expiresAt,
-            purpose: "recovery",
-            issuedBy: actorId,
-            method,
-          });
+        await tx.insert(activationTokens).values({
+          userId,
+          tokenDigest: activationTokenDigest(token)!,
+          issuedAt,
+          expiresAt,
+          purpose: "recovery",
+          issuedBy: actorId,
+          method,
+        });
         await recordSystemAudit(tx, { ...audit, event: "recovery_issued" });
         return { token, expiresAt };
       });

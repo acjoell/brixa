@@ -2,6 +2,9 @@ import { randomBytes } from "node:crypto";
 import type { Express, Request, RequestHandler, Response } from "express";
 import { z } from "zod";
 import type { AuthDatabase } from "../db/session-write.js";
+import { eq } from "drizzle-orm";
+import { users } from "../db/schema.js";
+import { invitation, enroll, firstPassword, trustedEmail } from "./enrollment.js";
 import { externalIdentity } from "./external-identity.js";
 import { googleProvider, lifetime } from "./google.js";
 import type { AuthHttpTransport } from "./http.js";
@@ -9,6 +12,8 @@ import type { createLoginAbuseService } from "./login-abuse.js";
 import { recordSystemAudit, SystemAuditDenied } from "./system-audit.js";
 
 const start = z.discriminatedUnion("purpose", [
+  z.strictObject({ purpose: z.enum(["activation", "recovery"]), token: z.string() }),
+  z.strictObject({ purpose: z.literal("first") }),
   z.strictObject({ purpose: z.literal("login") }),
   z.strictObject({ purpose: z.literal("link"), password: z.string() }),
 ]);
@@ -38,6 +43,8 @@ function callback(_req: Request, res: Response) {
    body:JSON.stringify({query})
   });
   if (response.status === 204) return location.replace("/app");
+  if (response.status === 201) return location.replace("/login?signin=ready");
+  if (response.status === 202) return location.replace("/app?signin=first");
   if (response.status === 200) return location.replace("/login?signin=linked");
   if (response.status === 409) return location.replace("/login?signin=cancelled");
  } catch {}
@@ -53,6 +60,7 @@ export function googleRoutes(
   abuse: ReturnType<typeof createLoginAbuseService>,
   cookieName: string,
   env: NodeJS.ProcessEnv,
+  exclusive = false,
 ) {
   const origin = transport.publicOrigin ?? "";
   const provider = googleProvider(db, origin, env);
@@ -72,7 +80,14 @@ export function googleRoutes(
     app.get("/google/callback", noBody, callback);
     app.get("/google/status", noBody, async (req, res) => {
       const proof = await identity.current(transport.readToken(req));
-      res.json({ available: !!proof, linked: proof ? await identity.linked(proof.userId) : false });
+      const [account] = proof
+        ? await db.select({ phc: users.passwordHash }).from(users).where(eq(users.id, proof.userId))
+        : [];
+      res.json({
+        available: !!proof && !exclusive,
+        local: !!account?.phc,
+        linked: proof ? await identity.linked(proof.userId) : false,
+      });
     });
     const admit: RequestHandler = async (req, res, next) => {
       if (req.headersDistinct.origin?.length !== 1 || req.get("origin") !== origin || !req.ip) {
@@ -114,20 +129,50 @@ export function googleRoutes(
       const token = transport.readToken(req);
       return !!token && !!(await sessions.validateSession(token));
     }
+    app.post("/google/first-password", admit, json, async (req, res) => {
+      const input = remove.safeParse(req.body);
+      const proof = await identity.current(transport.readToken(req)),
+        value = browser(req);
+      if (exclusive || !proof || !value || !input.success) return reject(res);
+      const receipt = await provider.redeem(value);
+      res.clearCookie(name, cookie);
+      const id = String(res.getHeader("X-Request-Id"));
+      if (
+        !receipt ||
+        !(await abuse.consumePasswordChange(proof.userId, id)).accepted ||
+        !(await firstPassword(db, proof, receipt, input.data.password, id, env))
+      )
+        return reject(res);
+      transport.clearSession(res);
+      res.status(204).end();
+    });
     app.post("/google/start", admit, json, async (req, res) => {
       const input = start.safeParse(req.body);
       if (!input.success) return res.sendStatus(400);
+      const data = input.data;
+      const authenticated = data.purpose === "link" || data.purpose === "first";
       const proof =
-        input.data.purpose === "link" ? await local(req, res, input.data.password) : null;
-      if (input.data.purpose === "link" ? !proof : await active(req)) return reject(res);
-      const { url, verifier } = await provider.start(proof, browser(req));
+        data.purpose === "link"
+          ? await local(req, res, data.password)
+          : data.purpose === "first"
+            ? await identity.current(transport.readToken(req))
+            : null;
+      if (authenticated ? exclusive || !proof : await active(req)) return reject(res);
+      const invite = "token" in data ? await invitation(db, data.token, data.purpose) : undefined;
+      if (invite === null) return reject(res);
+      const { url, verifier } = await provider.start(
+        proof,
+        browser(req),
+        "token" in data ? "enroll" : data.purpose,
+        invite,
+      );
       res.cookie(name, verifier, { ...cookie, maxAge: lifetime }).json({ url });
     });
     app.post("/google/remove", admit, json, async (req, res) => {
       const input = remove.safeParse(req.body);
       if (!input.success) return res.sendStatus(400);
       const proof = await local(req, res, input.data.password);
-      if (!proof) return reject(res);
+      if (!proof || exclusive) return reject(res);
       try {
         if (
           await identity.change(
@@ -150,30 +195,53 @@ export function googleRoutes(
       if (!input.success || !verifier) return reject(res);
       const result = await provider.consume(input.data.query, verifier);
       if (!result) return reject(res);
-      res.clearCookie(name, cookie);
+      if (result === "cancelled" || result.attempt.purpose !== "first")
+        res.clearCookie(name, cookie);
       if (result === "cancelled") return res.sendStatus(409);
       const { attempt } = result;
       const proof = await identity.current(transport.readToken(req));
       if (
-        attempt.purpose === "link"
+        attempt.purpose === "link" || attempt.purpose === "first"
           ? !proof || proof.userId !== attempt.userId || proof.sessionHash !== attempt.sessionHash
           : await active(req)
       )
         return reject(res);
-      let subject: string;
+      let claims;
       try {
-        subject = await result.exchange();
+        claims = await result.exchange();
       } catch {
         return reject(res, proof?.userId);
       }
       const id = String(res.getHeader("X-Request-Id"));
       const deadline = attempt.expiresAt.getTime();
       try {
+        const subject = claims.sub;
+        if (attempt.purpose === "enroll") {
+          const email = trustedEmail(claims);
+          if (!email || Date.now() >= deadline) return reject(res);
+          await enroll(db, attempt, email, subject, id);
+          return res.status(201).end();
+        }
+        if (attempt.purpose === "first") {
+          if (
+            !proof ||
+            exclusive ||
+            Date.now() >= deadline ||
+            !(await identity.matches(proof.userId, subject))
+          )
+            return reject(res);
+          const value = await provider.receipt(attempt);
+          return res
+            .cookie(name, value, { ...cookie, maxAge: deadline - Date.now() })
+            .status(202)
+            .end();
+        }
         if (attempt.purpose === "link" && proof) {
           if (await identity.change(proof, subject, id, deadline)) transport.clearSession(res);
           res.status(200).json({ linked: true });
         } else {
-          const token = await identity.login(subject, id, deadline);
+          if (attempt.purpose !== "login") return reject(res);
+          const token = await identity.login(subject, id, deadline, deadline - lifetime);
           await transport.establishSession(res, token);
         }
       } catch (error) {

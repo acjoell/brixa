@@ -1,3 +1,4 @@
+// @@INSERT:principalImport@@
 import { eq } from "drizzle-orm";
 import { lockAccount, readActivation, withActivationWrite } from "../db/activation-write.js";
 import type { ActivationDatabase } from "../db/activation-write.js";
@@ -117,6 +118,7 @@ export async function createLoginService(
         writer,
         { event: "login_succeeded", actorId: userId, requestId },
         async (tx) => {
+          // @@INSERT:principalOnly@@
           const current = await lockAccount(tx, userId);
           if (
             current?.status !== "active" ||

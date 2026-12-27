@@ -318,3 +318,7 @@ Una combinación no debe anunciarse como soportada solo porque sus plantillas ex
 Debe poder generarse, instalarse y ejecutarse siguiendo las instrucciones documentadas, y superar las comprobaciones definidas para esa combinación.
 
 Las combinaciones no verificadas deben permanecer deshabilitadas o identificarse claramente como experimentales.
+
+### Ciclo de credenciales (D-138 y D-139)
+
+El UUID y el estado de users son independientes de password_hash. recovery_method conserva la vía autorizada incluso si una suspensión interrumpe la recuperación. activation_tokens distingue propósito, emisor y método. oidc_attempts liga la invitación al UUID y al resumen del enlace. La prueba para añadir contraseña queda ligada a la sesión y caduca con el intento original. Antes de activar se inserta el vínculo y antes de retirarlo por recuperación se bloquea la cuenta. PostgreSQL comprueba el método bajo bloqueo de fila y SQLite mediante triggers en la escritura inmediata. Al migrar se descartan intentos OIDC transitorios. Se mantienen los registros de auditoría.

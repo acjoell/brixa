@@ -65,12 +65,13 @@ export function createAccountActivationService(
   database,
   clock = Date.now,
   policy = parsePasswordPolicy(),
+  allowLocal = true,
 ) {
   // requestId es correlación de confianza del llamador. Aún no existe sesión.
   return async function activateAccount(token, password, requestId) {
     const digest = activationTokenDigest(token);
     if (digest === null) return false;
-
+    if (!allowLocal) return false;
     try {
       const candidate = await readCandidate(database, digest);
       if (candidate?.status !== "open") return false;

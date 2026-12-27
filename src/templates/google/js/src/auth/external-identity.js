@@ -94,7 +94,7 @@ export function externalIdentity(database, env = process.env) {
       return true;
     });
   }
-  async function login(subject, requestId, deadline) {
+  async function login(subject, requestId, deadline, started = Infinity) {
     return withSystemAudit(database, { actorId: null, requestId }, async (tx) => {
       const [match] = await tx
         .select({ id: externalIdentities.userId })
@@ -102,11 +102,12 @@ export function externalIdentity(database, env = process.env) {
         .where(and(eq(externalIdentities.issuer, issuer), eq(externalIdentities.subject, subject)));
       if (!match) throw new SystemAuditDenied("login_failed");
       const account = await lockAccount(tx, match.id);
+      const linked = await identity(tx, match.id);
       if (
         account?.status !== "active" ||
-        !account.passwordHash ||
         (await isInitialAdministrator(tx, match.id)) ||
-        (await identity(tx, match.id))?.subject !== subject ||
+        linked?.subject !== subject ||
+        linked.createdAt.getTime() > started ||
         Date.now() >= deadline
       )
         throw new SystemAuditDenied("login_failed");
@@ -120,6 +121,7 @@ export function externalIdentity(database, env = process.env) {
     reauthenticate,
     change,
     login,
+    matches: async (userId, subject) => (await identity(database, userId))?.subject === subject,
     linked: async (userId) => !!(await identity(database, userId)),
   };
 }

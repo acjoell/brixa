@@ -82,7 +82,12 @@ const groups = {
     modules: ["drizzle-orm", "drizzle-orm/pg-core"],
   },
   google: {
-    files: ["src/auth/external-identity.ts", "src/auth/google.ts", "src/auth/google-http.ts"],
+    files: [
+      "src/auth/enrollment.ts",
+      "src/auth/external-identity.ts",
+      "src/auth/google.ts",
+      "src/auth/google-http.ts",
+    ],
     overlays: ["auth", "auth-postgres", "auth-sqlite", "google-postgres", "google-sqlite"],
     modules: ["drizzle-orm", "openid-client", "zod"],
   },

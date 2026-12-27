@@ -67,8 +67,15 @@ export function managedRecovery(db, abuse, env = process.env) {
           !["active", "pending_recovery"].includes(account.status)
         )
           throw deny();
-        const method = account.status === "pending_recovery" ? account.recoveryMethod : "password";
-        if (method !== "password") throw deny();
+        const permitted = [
+          "password",
+          // @@INSERT:allowed@@
+        ];
+        const method =
+          account.status === "pending_recovery"
+            ? account.recoveryMethod
+            : permitted[account.passwordHash ? 0 : 1];
+        if (!method || !permitted.includes(method)) throw deny();
         const issuedAt = new Date(),
           expiresAt = new Date(issuedAt.getTime() + 900000);
         const closed = await tx
