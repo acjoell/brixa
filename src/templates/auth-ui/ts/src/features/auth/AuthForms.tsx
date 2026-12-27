@@ -1,5 +1,6 @@
+import { navigation } from '../../navigation.tsx'
 import { useRef, useState } from 'react'
-import type { FormEvent, FormEventHandler } from 'react'
+import type { FormEvent, FormEventHandler, ReactNode } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { useAppContent } from '../../useAppContent.tsx'
 import { AuthForm, EmailField, PasswordField } from './AuthForm.tsx'
@@ -31,11 +32,13 @@ function retryDelay(value: string | null) {
 }
 
 export function LoginForm({
+  additionalLogin,
   feedback,
   fieldErrors,
   retryAfter,
   onSubmit,
 }: {
+  additionalLogin?: ReactNode
   feedback?: LoginFeedback
   fieldErrors?: LoginErrors
   retryAfter?: number
@@ -69,6 +72,7 @@ export function LoginForm({
           : undefined
       }
     >
+      {additionalLogin}
       <EmailField
         label={translate('emailLabel')}
         error={fieldErrors?.email && translate(fieldErrors.email)}
@@ -92,7 +96,7 @@ export function LoginForm({
 
 export function LoginView() {
   const { state, login } = useSession()
-  const { state: navigationState } = useLocation()
+  const { state: navigationState, search } = useLocation()
   const [feedback, setFeedback] = useState<LoginFeedback>()
   const [fieldErrors, setFieldErrors] = useState<LoginErrors>()
   const [retryAfter, setRetryAfter] = useState<number>()
@@ -153,12 +157,19 @@ export function LoginView() {
     }
   }
 
-  if (state.status === 'authenticated') return <Navigate to="/app" replace />
+  if (state.status === 'authenticated') {
+    const notice =
+      navigation.accountMethods && (search === '?signin=cancelled' || search === '?signin=error')
+        ? search
+        : ''
+    return <Navigate to={'/app' + notice} replace />
+  }
   if (state.status === 'error' || (state.status === 'checking' && feedback !== 'loginPending')) {
     return <SessionNotice titleKey="loginTitle" />
   }
   return (
     <LoginForm
+      additionalLogin={navigation.additionalLogin}
       onSubmit={(event) => void submit(event)}
       fieldErrors={fieldErrors}
       retryAfter={retryAfter}

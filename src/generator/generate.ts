@@ -36,7 +36,6 @@ import {
 
 export type GenerateError =
   | { kind: "invalid_public_origin" }
-  | { kind: "invalid_google" }
   | AuthOptionsError
   | { kind: "unsupported_combination"; modality: string; language: string; database?: string }
   | { kind: "copy_error"; message: string };
@@ -735,6 +734,7 @@ async function applyAuthUiOverlay(
   mode: NonNullable<UserOptions["authAppMode"]>,
   i18n: boolean | undefined,
   rbac: boolean,
+  google: boolean,
 ): Promise<void> {
   const overlay = path.join(templatesDir(), "auth-ui");
   await copyDir(path.join(overlay, language), frontend, path.basename(frontend));
@@ -761,6 +761,25 @@ async function applyAuthUiOverlay(
           landing: [{ contributor: "auth-ui", lines: ["Welcome,"] }],
         }
       : { imports: [], landing: [] };
+  const googleUi = path.join(templatesDir(), "google-ui");
+  if (google) {
+    for (const dir of [language, "shared"])
+      await copyDir(path.join(googleUi, dir), frontend, path.basename(frontend));
+    insertions.imports.push({
+      contributor: "google-ui",
+      lines: [
+        `import { GoogleLogin, GoogleSettings, PasswordHint } from './features/auth/Google.${ext}'`,
+      ],
+    });
+    insertions.landing.push({
+      contributor: "google-ui",
+      lines: [
+        "additionalLogin: <GoogleLogin />,",
+        "accountMethods: <GoogleSettings />,",
+        "passwordHint: <PasswordHint />,",
+      ],
+    });
+  }
   const admin = path.join(templatesDir(), "admin-ui");
   if (rbac) {
     for (const dir of [language, "shared"])
@@ -789,7 +808,26 @@ async function applyAuthUiOverlay(
   const testImports = i18n
     ? { imports: [{ contributor: "i18n", lines: [`import '../../i18n.${language}'`] }] }
     : {};
-  await fs.writeFile(test, resolveInsertionPoints(await fs.readFile(test, "utf-8"), testImports));
+  const loginTests: InsertionMap = { ...testImports };
+  if (google) {
+    loginTests.imports = [
+      ...(loginTests.imports ?? []),
+      { contributor: "google-ui", lines: ["import googleMessages from './google.json'"] },
+    ];
+    loginTests.methodTests = [
+      {
+        contributor: "google-ui",
+        lines: [
+          `it.each(['cancelled', 'error']${language === "ts" ? " as const" : ""})('muestra %s al volver de Google', (notice) => {`,
+          "  const query = '?signin=' + notice",
+          "  expect(renderRoute('/login' + query, { status: 'unauthenticated' })).toContain(googleMessages[notice])",
+          "  expect(renderRoute('/app' + query, { status: 'authenticated', identity: {userId:'test-user'} })).toContain(googleMessages[notice])",
+          "})",
+        ],
+      },
+    ];
+  }
+  await fs.writeFile(test, resolveInsertionPoints(await fs.readFile(test, "utf-8"), loginTests));
   if (rbac)
     for (const suite of ["admin", "roles"]) {
       const adminTest = path.join(authDir, `../admin/${suite}.test.${ext}`);
@@ -813,6 +851,11 @@ async function applyAuthUiOverlay(
             ? path.join(authDir, "../admin/messages.json")
             : path.join(admin, "es.json");
         auth.admin = JSON.parse(await fs.readFile(file, "utf-8")) as unknown;
+      }
+      if (google) {
+        const file =
+          locale === "en" ? path.join(authDir, "google.json") : path.join(googleUi, "es.json");
+        auth.google = JSON.parse(await fs.readFile(file, "utf8")) as unknown;
       }
       contents.auth = auth;
       await fs.writeFile(catalog, JSON.stringify(contents, null, 2) + "\n");
@@ -1475,9 +1518,46 @@ async function applySetup(options: UserOptions): Promise<void> {
 
   const scripts = path.join(outputDir, "scripts");
   await fs.mkdir(scripts, { recursive: true });
-  for (const file of ["setup.mjs", "setup-terminal.mjs"]) {
-    await fs.copyFile(path.join(templatesDir(), "setup", file), path.join(scripts, file));
-  }
+  const setup = path.join(templatesDir(), "setup");
+  await fs.copyFile(
+    path.join(setup, "setup-terminal.mjs"),
+    path.join(scripts, "setup-terminal.mjs"),
+  );
+  const provider = (...lines: string[]) => [{ contributor: "google", lines }];
+  await fs.writeFile(
+    path.join(scripts, "setup.mjs"),
+    resolveInsertionPoints(
+      await fs.readFile(path.join(setup, "setup.mjs"), "utf8"),
+      options.google
+        ? {
+            providerSecrets: provider(
+              'const credentials = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"];',
+              "secretNames.push(...credentials);",
+            ),
+            providerConfig: provider(
+              'if (!values.AUTH_PUBLIC_ORIGIN?.startsWith("https://")) fail("Google requiere AUTH_PUBLIC_ORIGIN con HTTPS.");',
+              "for (const name of credentials) if (!values[name]?.trim()) issues.push(name);",
+            ),
+            providerPending: provider(
+              "if (creating) pending.push(...credentials.filter((name) => issues.includes(name)));",
+            ),
+            providerExample: provider(
+              'if (example.GOOGLE_CLIENT_SECRET) fail("Guarda GOOGLE_CLIENT_SECRET solo en el entorno privado del backend.");',
+            ),
+            frontendOrigin: provider(
+              'next.push("Usa el proxy HTTPS de AUTH_PUBLIC_ORIGIN. Consulta docs/authentication.md.");',
+            ),
+          }
+        : {
+            frontendOrigin: [
+              {
+                contributor: "frontend",
+                lines: ['next.push("http://localhost:5173 (puerto habitual)");'],
+              },
+            ],
+          },
+    ),
+  );
   if (docker)
     await fs.copyFile(
       path.join(templatesDir(), "setup", "setup-docker.mjs"),
@@ -1515,15 +1595,6 @@ async function applySetup(options: UserOptions): Promise<void> {
 const SETUP_DIRECTORY_MODE = 0o755;
 
 export async function generate(input: UserOptions): Promise<GenerateResult> {
-  if (
-    input.google !== undefined &&
-    (typeof input.google !== "boolean" ||
-      (input.google &&
-        (input.modality !== "fullstack" ||
-          input.auth !== true ||
-          (input.authTransport ?? "cookie") !== "cookie")))
-  )
-    return { ok: false, error: { kind: "invalid_google" } };
   const rbac = input.rbac === true;
   const authOptions = validateAuthOptions(input);
   if (!authOptions.ok) return authOptions;
@@ -1639,7 +1710,14 @@ export async function generate(input: UserOptions): Promise<GenerateResult> {
           options.docker ? outputDir : undefined,
         );
       if (options.authAppMode) {
-        await applyAuthUiOverlay(frontendDest, language, options.authAppMode, options.i18n, rbac);
+        await applyAuthUiOverlay(
+          frontendDest,
+          language,
+          options.authAppMode,
+          options.i18n,
+          rbac,
+          options.google === true,
+        );
       }
       await composeFrontendInsertionPoints(frontendDest, language, options);
       await composeBackendInsertionPoints(backendDest, options, rbac);
@@ -1834,7 +1912,7 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
         add("providerOption", "enableGoogle = false,");
         add(
           "accounts",
-          "google: enableGoogle ? googleRoutes(database,transport,sessions,abuse,cookieName,env) : undefined,",
+          "google: enableGoogle ? googleRoutes(database, transport, sessions, abuse, cookieName, env) : undefined,",
         );
       }
       if (file === "auth/http") {
@@ -1860,7 +1938,7 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
           "const external = await pool.query(`SELECT bool_and(",
           "relowner = 'table_owner'::regrole AND relkind = 'r'",
           "AND has_table_privilege(oid,'SELECT') AND has_table_privilege(oid,'INSERT')",
-          "AND has_table_privilege(oid,'DELETE') AND NOT has_table_privilege(oid,'DELETE WITH GRANT OPTION')",
+          "AND has_table_privilege(oid,'DELETE') AND NOT has_table_privilege(oid,'TRUNCATE,TRIGGER,MAINTAIN,DELETE WITH GRANT OPTION')",
           "AND NOT has_any_column_privilege(oid,'UPDATE,REFERENCES,SELECT WITH GRANT OPTION,INSERT WITH GRANT OPTION')",
           ") AS allowed FROM pg_class WHERE oid IN (" + tables + ")`);",
           'if (external.rows[0]?.allowed !== true) throw new Error("Privilegios de identidad externa incompatibles.");',
@@ -2548,13 +2626,12 @@ async function composeFrontendInsertionPoints(
 
 export function formatGenerateError(error: GenerateError): string {
   switch (error.kind) {
+    case "invalid_google":
     case "rbac_requires_auth":
     case "auth_requires_backend_database":
     case "invalid_auth_transport":
     case "invalid_auth_app_mode":
       return formatAuthOptionsError(error);
-    case "invalid_google":
-      return "Google requiere Fullstack con Auth y cookies.";
     case "invalid_public_origin":
       return originError;
     case "unsupported_combination": {
@@ -2590,6 +2667,7 @@ export function nextStepsMessage(
   authAppMode?: UserOptions["authAppMode"],
   rbac?: boolean,
   publicOrigin?: string,
+  google?: boolean,
 ): string {
   const name = path.basename(outputDir);
 
@@ -2605,6 +2683,7 @@ export function nextStepsMessage(
           auth,
           authTransport,
           rbac,
+          google,
           publicOrigin,
           authAppMode:
             auth && modality === "fullstack" ? (authAppMode ?? DEFAULT_AUTH_APP_MODE) : undefined,

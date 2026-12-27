@@ -120,6 +120,7 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
       postgres && "PostgreSQL y Drizzle",
       sqlite && "SQLite y Drizzle",
       options.rbac && "RBAC",
+      options.google && "Google OIDC (experimental)",
       auth && "Auth por " + (cookie ? "cookies" : "Bearer"),
       docker && "Docker Compose",
       i18n && "i18next",
@@ -135,6 +136,9 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
         ? "\n- Una base PostgreSQL dedicada y acceso al operador que aprovisiona los roles."
         : ""),
     "## Inicio rápido",
+    options.google
+      ? "Configura un cliente web de Google y un proxy HTTPS antes de iniciar Auth. Consulta [Google](docs/authentication.md#google). Solo se admiten cuentas locales activadas y vinculadas."
+      : "",
     "Desde la raíz, ejecuta " +
       code("npm run setup") +
       ". En Linux es la vía recomendada. En macOS y Windows la automatización completa no está acreditada." +
@@ -159,9 +163,11 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
           "\n\n" +
           shell("# Frontend", "cd frontend", dev) +
           "\n\n" +
-          "Vite sirve la aplicación en http://localhost:5173 y reenvía " +
+          (options.google
+            ? "Entra por el proxy HTTPS de AUTH_PUBLIC_ORIGIN. Envía /api/ directamente a Express eliminando el prefijo y el resto a Vite. Consulta "
+            : "Vite sirve la aplicación en http://localhost:5173 y reenvía ") +
           code("/api") +
-          " a Express en http://localhost:3000. " +
+          (options.google ? " solo por el proxy. " : " a Express en http://localhost:3000. ") +
           (auth ? "Usa exactamente el origen configurado para las cookies. " : "") +
           "El control de salud se consulta en " +
           code("/api/health") +
@@ -438,6 +444,9 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
 
   const authentication = doc(
     "# Autenticación",
+    options.google
+      ? "## Google\n\nCrea un cliente OAuth web y registra exactamente el origen HTTPS de AUTH_PUBLIC_ORIGIN seguido de /api/auth/google/callback. Usa el mismo origen para /activate. Configura GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET solo en el entorno del backend (con Compose, .env privado de raíz). No uses VITE_*. Limita AUTH_TRUSTED_PROXIES a las IP del proxy que sobrescribe X-Forwarded-Proto. Excluye consultas, cuerpos, cookies y respuestas de estas rutas de logs y telemetría. El retorno no debe cargar analítica. No uses el proxy HTTP de desarrollo para el canje.\n\nActiva la cuenta local e inicia sesión. En tu espacio, confirma la contraseña y elige la cuenta de Google que controlas. Completa la vinculación en cinco minutos. Cambiar los métodos cierra todas las sesiones. Puedes retirar Google con tu contraseña. El cambio ordinario de contraseña conserva Google, la recuperación privilegiada o el cambio efectivo de correo lo retiran. El principal usa solo contraseña. No hay registro público ni asociación por correo. Prueba el recorrido real en un entorno aislado antes de desplegar."
+      : "",
     full
       ? "## Modos del frontend\n\nEl proyecto usa el modo " +
           code(options.authAppMode ?? "private") +
@@ -767,20 +776,23 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
       auth
         ? "Genera 32 bytes aleatorios con un generador criptográfico y guarda su representación hexadecimal en " +
             code("LOGIN_ABUSE_HMAC_KEY") +
-            " con un editor privado, sin imprimir ni registrar el valor. Para desarrollo local usa " +
-            code("NODE_ENV=development") +
-            ", deja vacía la lista AUTH_TRUSTED_PROXIES cuando no haya terminación TLS y ajusta AUTH_PUBLIC_ORIGIN a " +
-            code(full ? "http://localhost:5173" : "http://localhost:3000") +
-            ". Mantén los procesos en una red de desarrollo controlada. Express no fija una interfaz de loopback. " +
-            (full
-              ? "Configura " +
-                code("ACTIVATION_PAGE_URL=http://localhost:5173/activate") +
-                " y ejecuta Vite con " +
-                code("--strictPort") +
-                " para conservar el origen."
-              : "Configura " +
-                code("ACTIVATION_PAGE_URL") +
-                " según el cliente que recibirá el enlace.")
+            " con un editor privado, sin imprimir ni registrar el valor. " +
+            (options.google
+              ? "Usa HTTPS también en desarrollo. Configura [Google](authentication.md#google) y ACTIVATION_PAGE_URL en el mismo origen."
+              : "Para desarrollo local usa " +
+                code("NODE_ENV=development") +
+                ", deja vacía la lista AUTH_TRUSTED_PROXIES cuando no haya terminación TLS y ajusta AUTH_PUBLIC_ORIGIN a " +
+                code(full ? "http://localhost:5173" : "http://localhost:3000") +
+                ". Mantén los procesos en una red de desarrollo controlada. Express no fija una interfaz de loopback. " +
+                (full
+                  ? "Configura " +
+                    code("ACTIVATION_PAGE_URL=http://localhost:5173/activate") +
+                    " y ejecuta Vite con " +
+                    code("--strictPort") +
+                    " para conservar el origen."
+                  : "Configura " +
+                    code("ACTIVATION_PAGE_URL") +
+                    " según el cliente que recibirá el enlace."))
         : "",
       db
         ? (auth
@@ -1049,9 +1061,11 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
             " y " +
             code("ACTIVATION_PAGE_URL") +
             ": origen canónico y URL del cliente, sin query ni fragmento. En modo cookie la activación comparte origen. " +
-            "Solo se admite HTTP en desarrollo explícito con " +
-            code("NODE_ENV=development") +
-            ", origen y conexión locales.\n" +
+            (options.google
+              ? "Google exige HTTPS y las variables GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET.\n"
+              : "Solo se admite HTTP en desarrollo explícito con " +
+                code("NODE_ENV=development") +
+                ", origen y conexión locales.\n") +
             "- " +
             code("AUTH_TRUSTED_PROXIES") +
             ": solo IP literales de proxies controlados, separadas por comas. Vacía con conexión directa. " +

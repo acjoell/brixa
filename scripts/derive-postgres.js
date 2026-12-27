@@ -261,6 +261,11 @@ const groups = {
     files: ["src/i18n.ts", "src/components/LanguageSelector.tsx", "src/useAppContent.tsx"],
     modules: ["i18next", "react-i18next", "i18next-browser-languagedetector"],
   },
+  "google-ui": {
+    files: ["src/features/auth/Google.tsx"],
+    modules: ["react-router"],
+    overlays: ["auth-ui"],
+  },
   "admin-ui": {
     files: [
       "src/features/admin/navigation.ts",
@@ -452,7 +457,12 @@ async function exists(file) {
 
 function templateGroup(directory, name) {
   const group = groups[name];
-  const frontend = name === "react" || name === "i18n" || name === "auth-ui" || name === "admin-ui";
+  const frontend =
+    name === "react" ||
+    name === "i18n" ||
+    name === "auth-ui" ||
+    name === "admin-ui" ||
+    name === "google-ui";
   const base = frontend ? groups.react : groups.express;
   const dir = (language) =>
     path.join(directory, group.base ? group.base + "-" + language : path.join(name, language));

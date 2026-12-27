@@ -38,10 +38,10 @@ function callback(_req: Request, res: Response) {
    body:JSON.stringify({query})
   });
   if (response.status === 204) return location.replace("/app");
-  if (response.status === 200) return location.replace("/login?google=linked");
-  if (response.status === 409) return location.replace("/login?google=cancelled");
+  if (response.status === 200) return location.replace("/login?signin=linked");
+  if (response.status === 409) return location.replace("/login?signin=cancelled");
  } catch {}
- location.replace("/login?google=error");
+ location.replace("/login?signin=error");
 })();
 </script></body></html>`);
 }

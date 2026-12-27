@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
+import { existsSync } from "node:fs";
 import { once } from "node:events";
 import { URL } from "node:url";
 import { eq } from "drizzle-orm";
@@ -158,6 +159,24 @@ try {
   const login = await post("/login", { email, password });
   const session = cookie(login, "");
   assert(session);
+  const roleId = randomUUID();
+  const rbac = existsSync("src/rbac");
+  const actor = { userId: id, requestId: randomUUID() };
+  if (rbac) {
+    const { roles, userRoles, rolePermissions } = await import("./src/db/rbac-schema.js");
+    if (pg)
+      await runtime.pool.query("INSERT INTO rbac_roles (id,name) VALUES ($1,$2)", [roleId, roleId]);
+    else await db.insert(roles).values({ id: roleId, name: roleId, isPrincipal: false });
+    await db.insert(rolePermissions).values({ roleId, permissionId: "swagger.read" });
+    if (pg)
+      await runtime.pool.query("INSERT INTO rbac_user_roles (user_id,role_id) VALUES ($1,$2)", [
+        id,
+        roleId,
+      ]);
+    else await db.insert(userRoles).values({ roleId, userId: id, isPrincipal: false });
+    const { hasPermission } = await import("./src/rbac/effective-permissions.js");
+    assert(await hasPermission(db, actor, "swagger.read"));
+  }
   const link = await start(session);
   assert.equal((await link.finish()).status, 200);
   assert.equal(await local.validateSession(session.split("=")[1]), null);
@@ -229,6 +248,13 @@ try {
     "",
   );
   assert.equal(await local.validateSession(google.split("=")[1]), id);
+  if (rbac) {
+    const { userRoles } = await import("./src/db/rbac-schema.js");
+    const { hasPermission } = await import("./src/rbac/effective-permissions.js");
+    assert(await hasPermission(db, actor, "swagger.read"));
+    await db.delete(userRoles).where(eq(userRoles.userId, id));
+    assert(!(await hasPermission(db, actor, "swagger.read")));
+  }
   const newPassword = randomUUID() + "A0!";
   assert.equal(
     (await post("/password", { currentPassword: password, newPassword }, google)).status,
@@ -237,6 +263,26 @@ try {
   password = newPassword;
   assert(await identity.linked(id));
   assert.equal(await local.validateSession(google.split("=")[1]), null);
+  if (rbac) {
+    const { updateLocalAccount } = await import("./src/auth/recover-admin.js");
+    const reset = randomUUID() + "Aa1!";
+    const during = await start("", "", async () => {
+      const recover = (tx) => updateLocalAccount(tx, email, { password: reset }, randomUUID());
+      const changed = pg
+        ? await (
+            await import("./src/db/bootstrap.js")
+          ).withPostgresAdministrator(recover, {
+            MIGRATION_DATABASE_URL: process.env.BRIXA_FIXTURE_OWNER,
+          })
+        : await recover(db);
+      assert(changed);
+    });
+    assert.equal((await during.finish()).status, 401);
+    assert(!(await identity.linked(id)));
+    password = reset;
+    const relink = await start("__Host-fixture=" + (await local.createSession(id)));
+    assert.equal((await relink.finish()).status, 200);
+  }
   const again = cookie(await (await start()).finish(), "");
   assert.equal((await post("/google/remove", { password }, again)).status, 204);
   assert.equal(await local.validateSession(again.split("=")[1]), null);

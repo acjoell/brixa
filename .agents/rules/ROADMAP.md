@@ -40,7 +40,7 @@ T-031 cerrada y aceptada con [verificación focalizada y límites documentados](
 
 ### 3. Ampliación funcional de Auth · T-024 a T-028
 
-Aplicar [el alcance actualizado de D-111](TASKS_POST_MVP.md#extensiones-futuras-de-auth-d-111) según D-131 y D-132. Conservar Auth y RBAC propios. Priorizar identidad y vinculación, Google por OAuth/OpenID Connect y registro público condicionado. Investigar recuperación administrada y MFA opcional, empezando por TOTP. Evaluar y aprobar componentes especializados antes de integrarlos.
+Aplicar [el alcance actualizado de D-111](TASKS_POST_MVP.md#extensiones-futuras-de-auth-d-111) según D-131 y D-132. Conservar Auth y RBAC propios. Identidad y vinculación (T-024) y Google opcional (T-025) implementados con verificación focalizada según D-136 y D-137. Quedan pendientes Google real y la acreditación integral por variante. El registro público condicionado sigue pendiente. Investigar recuperación administrada y MFA opcional, empezando por TOTP. Evaluar y aprobar componentes especializados antes de integrarlos.
 
 ### 4. PWA opcional · T-032
 

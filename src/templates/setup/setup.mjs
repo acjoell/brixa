@@ -12,6 +12,7 @@ const windows = process.platform === "win32";
 const reserved = ["MIGRATION_DATABASE_URL", "PGPASSWORD", "PGPASSFILE"];
 const secretNames = [...reserved, "POSTGRES_PASSWORD", "DATABASE_URL", "LOGIN_ABUSE_HMAC_KEY"];
 
+// @@INSERT:providerSecrets@@
 class SetupError extends Error {}
 const fail = (message) => {
   throw new SetupError(message);
@@ -88,6 +89,7 @@ function pendingValues(content, creating) {
   if (project.auth) {
     if (!/^[a-f0-9]{64}$/.test(values.LOGIN_ABUSE_HMAC_KEY ?? ""))
       issues.push("LOGIN_ABUSE_HMAC_KEY");
+    // @@INSERT:providerConfig@@
     const dockerTls = project.docker && project.modality === "fullstack";
     const origin = URL.parse(values.AUTH_PUBLIC_ORIGIN ?? "");
     const local =
@@ -125,6 +127,7 @@ function pendingValues(content, creating) {
     : composePg && !file.DATABASE_URL
       ? issues.filter((name) => name === "DATABASE_URL")
       : [];
+  // @@INSERT:providerPending@@
   const invalid = issues.filter((name) => !pending.includes(name));
   if (invalid.length) fail(`Revisa las variables requeridas: ${invalid.join(", ")}.`);
   return pending;
@@ -162,6 +165,7 @@ async function prepareEnvironment(directory) {
   const example = parseEnv(content);
   if (project.auth && example.LOGIN_ABUSE_HMAC_KEY)
     fail("Retira LOGIN_ABUSE_HMAC_KEY de .env.example y guárdala solo en un .env privado.");
+  // @@INSERT:providerExample@@
   const generatedKey =
     project.auth && (project.docker || process.env.LOGIN_ABUSE_HMAC_KEY === undefined);
   if (generatedKey)
@@ -484,7 +488,7 @@ function summarize(plan, complete, docker) {
       if (project.modality !== "backend") {
         if (fullstack) next.push("", "Terminal 2 · Frontend", "$ cd frontend");
         next.push(`$ npm run dev${fullstack && project.auth ? " -- --strictPort" : ""}`);
-        next.push("http://localhost:5173 (puerto habitual)");
+        // @@INSERT:frontendOrigin@@
       }
     }
   }

@@ -155,6 +155,10 @@ Con permisos PostgreSQL de INSERT por columna, revisar la lista emitida por Driz
 
 Auth y RBAC cuentan con variantes acreditadas según D-053. Multitenancy sigue pendiente.
 
+Con Google opcional (D-136 y D-137), el generador compone en Fullstack HTTPS con cookies las declaraciones de `google-schema`, las migraciones de `external_identities` y `oidc_attempts`, el cliente OIDC del backend y las vistas de acceso y gestión. La pregunta aparece solo con Auth y se desactiva por defecto. Sin Google se omiten sus artefactos y dependencia. Las combinaciones nuevas son experimentales.
+
+En el backend, `google-http` gestiona el transporte, `google` consume el intento y acredita el subject fuera de la transacción de identidad, y `external-identity` revalida la cuenta y, al cambiar métodos, la sesión concreta. El UUID local sigue siendo la referencia para ActorContext, RBAC y auditoría. Solo tras acreditar el método y revalidar al titular se emite la sesión local. El estado de cuenta es explícito. La exigencia actual de contraseña para cuentas activas es temporal para usuarios ordinarios. El principal conserva acceso exclusivamente local.
+
 Docker y Docker Compose son opcionales.
 
 Las capacidades futuras no deben introducir dependencias ni archivos innecesarios en los proyectos que no las seleccionen.

@@ -13,6 +13,7 @@ import {
 
 /** Razones de validación fallida. */
 export type AuthOptionsError =
+  | { kind: "invalid_google" }
   | { kind: "rbac_requires_auth" }
   | { kind: "auth_requires_backend_database" }
   | { kind: "invalid_auth_transport" }
@@ -67,7 +68,7 @@ export function canEnableAuth(modality: Modality, database: Database = "none"): 
 export function validateAuthOptions(
   options: Pick<
     UserOptions,
-    "modality" | "database" | "rbac" | "auth" | "authTransport" | "authAppMode"
+    "modality" | "database" | "google" | "rbac" | "auth" | "authTransport" | "authAppMode"
   >,
 ): Result<UserOptions["authAppMode"], AuthOptionsError> {
   const { modality, database, auth, authTransport, authAppMode } = options;
@@ -88,6 +89,12 @@ export function validateAuthOptions(
     return { ok: false, error: { kind: "invalid_auth_transport" } };
   }
   const fullstackAuth = modality === "fullstack" && auth;
+  if (
+    options.google !== undefined &&
+    (typeof options.google !== "boolean" ||
+      (options.google && (modality !== "fullstack" || auth !== true)))
+  )
+    return { ok: false, error: { kind: "invalid_google" } };
   if (authAppMode !== undefined && (!fullstackAuth || !VALID_AUTH_APP_MODES.has(authAppMode))) {
     return { ok: false, error: { kind: "invalid_auth_app_mode" } };
   }
@@ -98,6 +105,8 @@ export function formatAuthOptionsError(error: AuthOptionsError): string {
   switch (error.kind) {
     case "rbac_requires_auth":
       return "RBAC requiere Auth.";
+    case "invalid_google":
+      return "Google requiere Fullstack con Auth y cookies.";
     case "auth_requires_backend_database":
       return "Auth requiere un backend con base de datos.";
     case "invalid_auth_transport":
@@ -161,6 +170,7 @@ export function validateOptions(
       apiDocs,
       ...(raw.publicOrigin ? { publicOrigin: new URL(raw.publicOrigin).origin } : {}),
       i18n,
+      ...(raw.google ? { google: true } : {}),
       ...(raw.rbac ? { rbac: true } : {}),
       auth: raw.auth,
       authTransport: raw.authTransport,
@@ -226,6 +236,7 @@ export function formatValidationError(error: ValidationError): string {
     case "invalid_auth_transport":
     case "rbac_requires_auth":
     case "invalid_auth_app_mode":
+    case "invalid_google":
       return formatAuthOptionsError(error);
     case "invalid_public_origin":
       return originError;

@@ -70,6 +70,7 @@ export async function main(): Promise<number> {
       authAppMode,
       rbac,
       result.value.publicOrigin,
+      result.value.google,
     ),
   );
   return 0;

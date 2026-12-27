@@ -7,6 +7,9 @@ export const navigation: {
   pageTitle?: (path: string, t: AppContent['t']) => string | undefined
   protectedRoutes?: ReactNode
   workspaceLinks?: ReactNode
+  additionalLogin?: ReactNode
+  passwordHint?: ReactNode
+  accountMethods?: ReactNode
   Welcome?: ComponentType<{ loginLink?: ReactNode }>
 } = {
   // @@INSERT:landing@@

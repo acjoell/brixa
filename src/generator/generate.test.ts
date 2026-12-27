@@ -3015,3 +3015,54 @@ describe("documentación por variante", () => {
     if (!("auth" in options)) expect(text).not.toMatch(/auth:bootstrap|AUTH_TRUSTED_PROXIES/);
   });
 });
+
+describe("Google OIDC", () => {
+  it.each([true, false])("compone solo los recursos elegidos, google=%s", async (google) => {
+    const outputDir = await mkTmp("oidc");
+    const options = {
+      modality: "fullstack",
+      language: "js",
+      database: "sqlite",
+      auth: true,
+      google,
+      outputDir,
+      authAppMode: "public",
+    } as const;
+    expect(await generate(options)).toMatchObject({ ok: true });
+    const files = await fs.readdir(outputDir, { recursive: true });
+    const read = (file: string) => fs.readFile(path.join(outputDir, file), "utf8");
+    for (const name of [
+      "backend/src/auth/google.js",
+      "frontend/src/features/auth/Google.jsx",
+      "backend/src/db/google-schema.js",
+      "backend/src/auth/external-identity.js",
+    ]) {
+      expect(files.includes(name.split("/").join(path.sep))).toBe(google);
+    }
+    expect(JSON.parse(await read("backend/package.json")).dependencies["openid-client"]).toBe(
+      google ? "6.9.1" : undefined,
+    );
+    expect((await read("backend/.env.example")).includes("GOOGLE_CLIENT_SECRET=")).toBe(google);
+    expect((await read("backend/src/auth/http.js")).includes("services.google")).toBe(google);
+    expect((await read("scripts/setup.mjs")).includes("GOOGLE_CLIENT_ID")).toBe(google);
+    expect((await read("frontend/src/navigation.jsx")).includes("GoogleLogin")).toBe(google);
+    expect(files.some((name) => name.endsWith("_oidc_attempts.sql"))).toBe(google);
+    expect(files.some((name) => name.endsWith("_external_identity.sql"))).toBe(google);
+  });
+  it("rechaza Google sin Auth, con Bearer o en backend independiente", async () => {
+    const options = {
+      modality: "fullstack",
+      language: "ts",
+      database: "postgres",
+      google: true,
+      auth: true,
+      outputDir: await mkTmp("invalid"),
+    } as const;
+    for (const change of [
+      { auth: false },
+      { authTransport: "bearer" },
+      { modality: "backend" },
+    ] as const)
+      expect((await generate({ ...options, ...change })).ok).toBe(false);
+  });
+});

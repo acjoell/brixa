@@ -74,7 +74,8 @@ En v0.3.x, **aprobado** indica qué se autorizó, **implementado** exige código
 | T-014c | HABILITADA (sin iniciar) | T-014a, T-014-0 (diseño completado), T-018; decisiones de arquitectura RLS consolidadas en D-094 a D-097 y D-104 (comprobación de sintaxis Drizzle Kit pendiente en implementación) |
 | T-014d | BLOQUEADA | T-014b1, T-014c |
 | INV-09 e INV-10 | COMPLETADAS | Revisión de v0.3.0 y comparación con Better Auth 1.7.31 |
-| T-024 a T-028 | PENDIENTES | T-014a completada. Alcance y relaciones específicas en §7 |
+| T-024 y T-025 | IMPLEMENTADAS · verificación focalizada | D-136 y D-137. Pendientes Google real y acreditación integral por variante (§7) |
+| T-026 a T-028 | PENDIENTES | T-014a completada. Alcance y relaciones específicas en §7 |
 | T-030 | COMPLETADA | A–D e incrementos ①–③ aceptados dentro del alcance verificado |
 | T-031 | COMPLETADA | T-029 completada. Independiente de las extensiones de Auth |
 | T-032 | PENDIENTE | Frontend. Diseño PWA pendiente de aprobación |
@@ -1042,15 +1043,22 @@ Se generaron y validaron cuatro muestras aisladas sin instalar dependencias: ful
 
 ### Extensiones futuras de Auth (D-111)
 
-**Dirección aprobada en D-111, D-131 y D-132.** T-024 a T-028 siguen PENDIENTES. T-014a está completada. Conservar las garantías de Auth v1 y reutilizar sesiones y auditoría. Cada ampliación requiere diseño aprobado y evidencia por variante. La numeración identifica tareas, sin imponer una cadena lineal.
+**Dirección aprobada en D-111, D-131 y D-132.** T-024 y T-025 implementadas en su alcance inicial (D-136 y D-137). T-026 a T-028 siguen pendientes. T-014a está completada. Conservar las garantías de Auth v1 y reutilizar sesiones y auditoría. Cada ampliación requiere diseño aprobado y evidencia por variante. La numeración identifica tareas, sin imponer una cadena lineal.
 
 | Tarea | Alcance de v0.3.x y decisiones pendientes |
 |---|---|
-| T-024 | **Identidad y vinculación.** Mantener la identidad interna estable, independiente de identificadores, métodos y concesiones. Preservar el gobierno de sesiones y permisos de Brixa. Verificar titularidad antes de vincular, prevenir colisiones y apropiación de cuentas y rechazar fusiones automáticas por coincidencia de correo. Sin requisito telefónico. |
-| T-025 | **Métodos.** Conservar correo y contraseña e incorporar Google por OAuth/OpenID Connect con el contrato de T-024. Investigar primero bibliotecas especializadas (D-131). Integrar con identidad, sesiones y RBAC propios, sin sustituir sesiones por tokens del proveedor. Facilitar extensiones futuras sin añadir otras redes sociales sin demanda justificada. La evaluación de passkeys queda pospuesta fuera de v0.3.x. |
+| T-024 | **Identidad y vinculación (implementada, D-136).** Mantener la identidad interna estable, independiente de identificadores, métodos y concesiones. Preservar el gobierno de sesiones y permisos de Brixa. Verificar titularidad antes de vincular, prevenir colisiones y apropiación de cuentas y rechazar fusiones automáticas por coincidencia de correo. Sin requisito telefónico. |
+| T-025 | **Métodos (implementación inicial, D-137).** Correo y contraseña con Google opcional mediante openid-client 6.9.1 (D-131). Integrar con identidad, sesiones y RBAC propios, sin sustituir sesiones por tokens del proveedor. Facilitar extensiones futuras sin añadir otras redes sociales sin demanda justificada. La evaluación de passkeys queda pospuesta fuera de v0.3.x. |
 | T-026 | **Registro público opcional.** Mantener el administrado por defecto, sin multitenancy ni privilegios administrativos automáticos (D-086). Investigar primero proveedores de identidad verificados, especialmente Google con T-024/T-025. Aprobar las modalidades tras resolver verificación de identidad, titularidad, abuso y activación. Registro público por correo y contraseña sin aprobar. No incorporar SMTP ni servicios de correo. |
 | T-027 | **Recuperación administrada.** Conservar la recuperación privilegiada local acreditada. Solo se aprueba investigar enlaces administrados bajo los criterios siguientes. Se posponen la recuperación autónoma y las comunicaciones opcionales previstas en D-111. |
 | T-028 | **MFA opcional.** Priorizar la investigación de TOTP, su compatibilidad con los métodos de T-025 y la recuperación sin correo ni SMS. WebAuthn queda como alternativa a evaluar según necesidad, sin adelantar passkeys. Preservar sesiones, revocación y auditoría. Distinguir un método de inicio de sesión de un segundo factor. Mecanismos, bibliotecas y configuración pendientes de aprobación. |
+
+**Evidencia focalizada de T-024 y T-025.** Fullstack con cookies. PostgreSQL TS privado con RBAC, SQLite JS con portada pública sin RBAC y contraste del backend SQLite TS con RBAC. Usar bases desechables migradas y copiar `scripts/fixtures/external-identity.js` y `scripts/fixtures/google-oidc.js` al backend para ejecutarlos en ese orden con BRIXA_FIXTURE=disposable. Las composiciones RBAC del ejercicio incluyen API Docs. El proceso de prueba PostgreSQL usa BRIXA_FIXTURE_OWNER para las operaciones privilegiadas, nunca el servidor de la aplicación.
+
+- Identidad, titularidad concurrente, exclusión del principal, recuperación y cambio de correo con RBAC, revocación, rollback, protección de auditoría y rechazo de cuentas activas sin contraseña. Comprobaciones de privilegios PostgreSQL y conservación de una fila histórica al migrar SQLite. Drizzle Kit sin diferencias en los dos proyectos principales.
+- Proveedor simulado y firmas RSA reales. 18 solicitudes de canje por backend con RBAC y 16 sin RBAC, incluidas respuestas inválidas. Rechazos por firma, algoritmo, issuer, audiencia, azp, nonce, vigencia, PKCE, estado, navegador, parámetros ambiguos, identidad desconocida y replay. Consumo concurrente con un único canje. Logout y deshabilitación durante vinculación, recuperación durante canje y retirada de permiso con RBAC.
+- Dos composiciones principales con build y lint del frontend, 30 pruebas de AuthApp por composición, control i18n donde aplica y 5 pruebas de documentación API por backend. CLI con 44 pruebas de preguntas y opciones y 3 de composición y rechazo. Sincronización JS/TS, typecheck del CLI y backends TS, build del backend PostgreSQL y lint de los backends principales. Auditoría npm de ejecución en ambos backends sin avisos en la resolución comprobada (jose 6.3.1 y oauth4webapi 3.8.9).
+- **Pendiente.** Recorrido HTTPS real con cliente Google, redirecciones y revisión de logs del despliegue. Sin acreditación integral de variantes nuevas ni de Compose. Las pruebas de renderizado no cubren interacción real del navegador. El acceso exclusivamente Google requiere activación y recuperación aprobadas y verificadas. Se mantiene el alta administrada.
 
 **T-027 · Condiciones de investigación.** Contrastar D-107, D-109, D-121 y D-123 a D-126 antes de aprobar diseño alguno. Evaluar qué componentes de activación inicial se pueden reutilizar distinguiendo los fines de ambos flujos. La investigación no habilita un endpoint ni una acción remota del panel.
 

@@ -71,12 +71,22 @@ function PublicLanding({ Welcome }: { Welcome: NonNullable<typeof navigation.Wel
 
 const routes = createRoutesFromElements(
   <>
-    {navigation.Welcome && <Route path="/" element={<PublicLanding Welcome={navigation.Welcome} />} />}
+    {navigation.Welcome && (
+      <Route path="/" element={<PublicLanding Welcome={navigation.Welcome} />} />
+    )}
     <Route id="session-required">
       {!navigation.Welcome && <Route path="/" element={<PrivateEntry />} />}
       <Route path="/login" element={<LoginView />} />
       <Route element={<ProtectedRoute />}>
-        <Route path="/app" element={<WorkspaceView>{navigation.workspaceLinks}</WorkspaceView>} />
+        <Route
+          path="/app"
+          element={
+            <WorkspaceView>
+              {navigation.workspaceLinks}
+              {navigation.accountMethods}
+            </WorkspaceView>
+          }
+        />
         <Route path="/app/password" element={<PasswordView />} />
         {navigation.protectedRoutes}
       </Route>
@@ -116,7 +126,7 @@ export function AuthRoutes({ projectName, initialThemePreference }: AppProps) {
   const title = Object.hasOwn(titles, path)
     ? titles[path as keyof typeof titles]
     : sessionRequired
-      ? navigation.pageTitle?.(path, t) ?? app
+      ? (navigation.pageTitle?.(path, t) ?? app)
       : notFound
 
   useEffect(() => {

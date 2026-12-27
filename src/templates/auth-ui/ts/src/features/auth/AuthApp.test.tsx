@@ -276,3 +276,5 @@ it('protege el cambio de contraseña y ofrece la acción solo en el espacio priv
     messages.changed,
   )
 })
+
+// @@INSERT:methodTests@@

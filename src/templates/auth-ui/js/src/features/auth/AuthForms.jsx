@@ -1,3 +1,4 @@
+import { navigation } from "../../navigation.jsx";
 import { useRef, useState } from "react";
 
 import { Link, Navigate, useLocation } from "react-router";
@@ -16,7 +17,7 @@ function retryDelay(value) {
   return Number.isSafeInteger(seconds) && seconds > 0 ? seconds : undefined;
 }
 
-export function LoginForm({ feedback, fieldErrors, retryAfter, onSubmit }) {
+export function LoginForm({ additionalLogin, feedback, fieldErrors, retryAfter, onSubmit }) {
   const { t } = useAppContent();
   const translate = (key) => t(`auth.${key}`, messages[key]);
   const pending = feedback === "loginPending";
@@ -45,6 +46,7 @@ export function LoginForm({ feedback, fieldErrors, retryAfter, onSubmit }) {
           : undefined
       }
     >
+      {additionalLogin}
       <EmailField
         label={translate("emailLabel")}
         error={fieldErrors?.email && translate(fieldErrors.email)}
@@ -70,7 +72,7 @@ export function LoginForm({ feedback, fieldErrors, retryAfter, onSubmit }) {
 
 export function LoginView() {
   const { state, login } = useSession();
-  const { state: navigationState } = useLocation();
+  const { state: navigationState, search } = useLocation();
   const [feedback, setFeedback] = useState();
   const [fieldErrors, setFieldErrors] = useState();
   const [retryAfter, setRetryAfter] = useState();
@@ -131,12 +133,19 @@ export function LoginView() {
     }
   }
 
-  if (state.status === "authenticated") return <Navigate to="/app" replace />;
+  if (state.status === "authenticated") {
+    const notice =
+      navigation.accountMethods && (search === "?signin=cancelled" || search === "?signin=error")
+        ? search
+        : "";
+    return <Navigate to={"/app" + notice} replace />;
+  }
   if (state.status === "error" || (state.status === "checking" && feedback !== "loginPending")) {
     return <SessionNotice titleKey="loginTitle" />;
   }
   return (
     <LoginForm
+      additionalLogin={navigation.additionalLogin}
       onSubmit={(event) => void submit(event)}
       fieldErrors={fieldErrors}
       retryAfter={retryAfter}

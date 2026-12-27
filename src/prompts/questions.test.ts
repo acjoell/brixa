@@ -176,6 +176,7 @@ describe("runPrompts", () => {
         .mockResolvedValueOnce(false)
         .mockResolvedValueOnce(false)
         .mockResolvedValueOnce(true);
+      confirmMock.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
       inputMock.mockResolvedValueOnce("./my-app").mockResolvedValueOnce("https://example.org");
 
       expect(await runPrompts()).toMatchObject({
@@ -183,6 +184,7 @@ describe("runPrompts", () => {
         authTransport: undefined,
         ...(mode === "public" ? { publicOrigin: "https://example.org" } : {}),
         authAppMode: mode,
+        google: true,
       });
       expect(inputMock).toHaveBeenCalledTimes(mode === "public" ? 2 : 1);
       expect(selectMock).toHaveBeenCalledTimes(4);

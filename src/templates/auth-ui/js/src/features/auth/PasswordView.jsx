@@ -1,3 +1,4 @@
+import { navigation } from "../../navigation.jsx";
 import { useState } from "react";
 
 import { Link } from "react-router";
@@ -56,6 +57,7 @@ export function PasswordView() {
           : undefined
       }
     >
+      {navigation.passwordHint}
       <fieldset disabled={pending} className="m-0 grid min-w-0 gap-4 border-0 p-0">
         <PasswordField
           name="currentPassword"

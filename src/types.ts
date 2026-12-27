@@ -15,7 +15,7 @@ export type Database = "none" | "postgres" | "sqlite";
 /** Opciones crudas devueltas por el flujo de prompts. */
 export interface RawOptions extends Pick<
   UserOptions,
-  "publicOrigin" | "rbac" | "auth" | "authTransport" | "authAppMode"
+  "publicOrigin" | "google" | "rbac" | "auth" | "authTransport" | "authAppMode"
 > {
   modality: Modality;
   language: Language;
