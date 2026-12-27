@@ -21,6 +21,15 @@ export const issuer = "https://accounts.google.com";
 type Proof = { userId: string; sessionHash: string };
 type Write = Pick<AuthDatabase, "select" | "insert" | "update" | "delete">;
 
+// SQLite rechaza incluso INSERT OR REPLACE antes de resolver el conflicto único.
+export async function subjectTaken(tx: Pick<Write, "select">, subject: string) {
+  const [bound] = await tx
+    .select({ id: externalIdentities.userId })
+    .from(externalIdentities)
+    .where(and(eq(externalIdentities.issuer, issuer), eq(externalIdentities.subject, subject)));
+  return !!bound;
+}
+
 export async function removeExternal(tx: Write, userId: string) {
   const removed = await tx
     .delete(externalIdentities)
@@ -79,7 +88,7 @@ export function externalIdentity(database: AuthDatabase, env = process.env) {
       } else {
         const existing = await identity(tx, userId);
         if (existing?.subject === subject) return false;
-        if (existing) throw deny();
+        if (existing || (await subjectTaken(tx, subject))) throw deny();
         const rows = await tx
           .insert(externalIdentities)
           .values({ userId, issuer, subject, createdAt: new Date(now) })

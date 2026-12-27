@@ -15,7 +15,14 @@ export type Database = "none" | "postgres" | "sqlite";
 /** Opciones crudas devueltas por el flujo de prompts. */
 export interface RawOptions extends Pick<
   UserOptions,
-  "publicOrigin" | "googleOnly" | "google" | "rbac" | "auth" | "authTransport" | "authAppMode"
+  | "publicOrigin"
+  | "publicRegistration"
+  | "googleOnly"
+  | "google"
+  | "rbac"
+  | "auth"
+  | "authTransport"
+  | "authAppMode"
 > {
   modality: Modality;
   language: Language;
@@ -29,6 +36,7 @@ export interface RawOptions extends Pick<
 
 /** Opciones validadas y normalizadas listas para la generación. */
 export interface UserOptions {
+  publicRegistration?: boolean | undefined;
   googleOnly?: boolean | undefined;
   google?: boolean | undefined;
   /** Origen HTTPS de la portada indexable. */

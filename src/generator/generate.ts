@@ -1911,6 +1911,24 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
           'external_identity_removed: { category: "identity", severity: "high" },',
           'external_identity_denied: { category: "security", severity: "warning", denial: true },',
         );
+      if (file === "auth/google-http" && options.publicRegistration) {
+        add("signupImport", 'import {signup} from "./signup.js";');
+        add(
+          "signupRoute",
+          'app.post("/google/signup",admit,json,async(req,res)=>{',
+          'if(!z.strictObject({purpose:z.literal("signup")}).safeParse(req.body).success||await active(req))return reject(res);',
+          'const {url,verifier}=await provider.start(null,browser(req),"enroll");',
+          "res.cookie(name,verifier,{...cookie,maxAge:lifetime}).json({url});",
+          "});",
+        );
+        add(
+          "signupFinish",
+          "if(attempt.userId===null && attempt.linkDigest===null){",
+          "await signup(db,email,subject,id,deadline);",
+          "return res.status(201).end();",
+          "}",
+        );
+      }
       if (file === "auth/http-runtime" && options.googleOnly) add("activationPolicy", "false,");
       if (file === "auth/login" && options.googleOnly) {
         add(
@@ -2150,6 +2168,13 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
       const source = path.join(templatesDir(), "google-" + database);
       await copyDir(path.join(source, language), backend, path.basename(backend));
       await copyDir(path.join(templatesDir(), "google", language), backend, path.basename(backend));
+      if (options.publicRegistration)
+        await copyDir(
+          path.join(templatesDir(), "google-registration", language),
+          backend,
+          path.basename(backend),
+        );
+      await compose("auth/google-http", {});
       for (const name of ["external_identity", "oidc_attempts"]) {
         const idx = journal.entries.length;
         const prefix = String(idx).padStart(4, "0");

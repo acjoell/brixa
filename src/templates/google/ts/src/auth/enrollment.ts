@@ -5,7 +5,7 @@ import { lockAccount } from "../db/activation-write.js";
 import { activationTokens, users } from "../db/schema.js";
 import { externalIdentities, type attempts } from "../db/google-schema.js";
 import { activationTokenDigest } from "./activation-token.js";
-import { issuer } from "./external-identity.js";
+import { issuer, subjectTaken } from "./external-identity.js";
 import { emailSchema } from "./email.js";
 import { recoveryAuthority } from "./managed-recovery.js";
 import { isInitialAdministrator } from "./initial-administrator.js";
@@ -49,7 +49,7 @@ export async function invitation(
   return row ? { userId: row.userId, linkDigest } : null;
 }
 
-async function bind(
+export async function bind(
   tx: Pick<SessionWrite, "select" | "insert" | "update">,
   userId: string,
   subject: string,
@@ -57,6 +57,7 @@ async function bind(
   deadline: number,
 ) {
   const now = new Date();
+  if (await subjectTaken(tx, subject)) throw deny();
   const [linked] = await tx
     .insert(externalIdentities)
     .values({ userId, issuer, subject, createdAt: now })

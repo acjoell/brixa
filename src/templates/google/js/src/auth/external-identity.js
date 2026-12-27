@@ -19,6 +19,15 @@ import { recordSystemAudit, SystemAuditDenied, withSystemAudit } from "./system-
 
 export const issuer = "https://accounts.google.com";
 
+// SQLite rechaza incluso INSERT OR REPLACE antes de resolver el conflicto único.
+export async function subjectTaken(tx, subject) {
+  const [bound] = await tx
+    .select({ id: externalIdentities.userId })
+    .from(externalIdentities)
+    .where(and(eq(externalIdentities.issuer, issuer), eq(externalIdentities.subject, subject)));
+  return !!bound;
+}
+
 export async function removeExternal(tx, userId) {
   const removed = await tx
     .delete(externalIdentities)
@@ -77,7 +86,7 @@ export function externalIdentity(database, env = process.env) {
       } else {
         const existing = await identity(tx, userId);
         if (existing?.subject === subject) return false;
-        if (existing) throw deny();
+        if (existing || (await subjectTaken(tx, subject))) throw deny();
         const rows = await tx
           .insert(externalIdentities)
           .values({ userId, issuer, subject, createdAt: new Date(now) })

@@ -70,6 +70,7 @@ export function validateAuthOptions(
     UserOptions,
     | "modality"
     | "database"
+    | "publicRegistration"
     | "googleOnly"
     | "google"
     | "rbac"
@@ -105,6 +106,12 @@ export function validateAuthOptions(
   if (
     options.googleOnly !== undefined &&
     (typeof options.googleOnly !== "boolean" || (options.googleOnly && !options.google))
+  )
+    return { ok: false, error: { kind: "invalid_google" } };
+  if (
+    options.publicRegistration !== undefined &&
+    (typeof options.publicRegistration !== "boolean" ||
+      (options.publicRegistration && (!options.google || authAppMode !== "public")))
   )
     return { ok: false, error: { kind: "invalid_google" } };
   if (authAppMode !== undefined && (!fullstackAuth || !VALID_AUTH_APP_MODES.has(authAppMode))) {
@@ -182,6 +189,7 @@ export function validateOptions(
       apiDocs,
       ...(raw.publicOrigin ? { publicOrigin: new URL(raw.publicOrigin).origin } : {}),
       i18n,
+      ...(raw.publicRegistration ? { publicRegistration: true } : {}),
       ...(raw.googleOnly ? { googleOnly: true } : {}),
       ...(raw.google ? { google: true } : {}),
       ...(raw.rbac ? { rbac: true } : {}),

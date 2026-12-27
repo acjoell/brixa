@@ -11,6 +11,7 @@ import type { AuthHttpTransport } from "./http.js";
 import type { createLoginAbuseService } from "./login-abuse.js";
 import { recordSystemAudit, SystemAuditDenied } from "./system-audit.js";
 
+// @@INSERT:signupImport@@
 const start = z.discriminatedUnion("purpose", [
   z.strictObject({ purpose: z.enum(["activation", "recovery"]), token: z.string() }),
   z.strictObject({ purpose: z.literal("first") }),
@@ -146,6 +147,7 @@ export function googleRoutes(
       transport.clearSession(res);
       res.status(204).end();
     });
+    // @@INSERT:signupRoute@@
     app.post("/google/start", admit, json, async (req, res) => {
       const input = start.safeParse(req.body);
       if (!input.success) return res.sendStatus(400);
@@ -219,6 +221,7 @@ export function googleRoutes(
         if (attempt.purpose === "enroll") {
           const email = trustedEmail(claims);
           if (!email || Date.now() >= deadline) return reject(res);
+          // @@INSERT:signupFinish@@
           await enroll(db, attempt, email, subject, id);
           return res.status(201).end();
         }

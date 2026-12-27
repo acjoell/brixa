@@ -3049,6 +3049,25 @@ describe("Google OIDC", () => {
     expect(files.some((name) => name.endsWith("_oidc_attempts.sql"))).toBe(google);
     expect(files.some((name) => name.endsWith("_external_identity.sql"))).toBe(google);
   });
+  it.each([false, true])("alta Google explícita=%s", async (publicRegistration) => {
+    const outputDir = await mkTmp("signup");
+    const result = await generate({
+      modality: "fullstack",
+      language: "ts",
+      database: "postgres",
+      auth: true,
+      google: true,
+      authAppMode: "public",
+      publicRegistration,
+      outputDir,
+    });
+    expect(result.ok).toBe(true);
+    const folder = path.join(outputDir, "backend/src/auth");
+    expect((await fs.readdir(folder)).includes("signup.ts")).toBe(publicRegistration);
+    expect(
+      (await fs.readFile(path.join(folder, "google-http.ts"), "utf8")).includes("/google/signup"),
+    ).toBe(publicRegistration);
+  });
   it("rechaza Google sin Auth, con Bearer o en backend independiente", async () => {
     const options = {
       modality: "fullstack",
@@ -3060,6 +3079,9 @@ describe("Google OIDC", () => {
     } as const;
     for (const change of [
       { auth: false },
+      { publicRegistration: true, authAppMode: "private" },
+      { publicRegistration: true, google: false, authAppMode: "public" },
+      { googleOnly: true, google: false },
       { authTransport: "bearer" },
       { modality: "backend" },
     ] as const)

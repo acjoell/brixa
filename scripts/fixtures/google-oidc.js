@@ -121,7 +121,7 @@ function post(path, data, cookies = "", source = origin) {
 }
 async function start(session = "", fault = "", hook, intent) {
   const res = await post(
-    "/google/start",
+    intent?.purpose === "signup" ? "/google/signup" : "/google/start",
     intent ?? (session ? { purpose: "link", password } : { purpose: "login" }),
     session,
   );
@@ -219,8 +219,51 @@ async function checkLifecycle() {
   }
   console.log("OK Google lifecycle", lifecycle, exchanges);
 }
+async function checkSignup() {
+  const intent = { purpose: "signup" };
+  if (lifecycle === "private") {
+    assert.equal((await post("/google/signup", intent)).status, 404);
+    return;
+  }
+  const claims = { email: randomUUID() + "@gmail.com", sub: randomUUID() };
+  const count = async () => (await db.select({ id: users.id }).from(users)).length;
+  const total = await count();
+  const register = async (data) => (await start("", data, undefined, intent)).finish();
+  assert.equal((await (await start("", claims)).finish()).status, 401);
+  assert.equal(await count(), total);
+  for (const invalid of [
+    { email_verified: false },
+    { email_verified: "true" },
+    { email: randomUUID() + "@example.test" },
+  ])
+    assert.equal((await register({ ...claims, ...invalid })).status, 401);
+  const results = await Promise.all([register(claims), register(claims)]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [201, 401]);
+  assert.ok(results.every((r) => !cookie(r, "")));
+  assert.equal((await register({ ...claims, sub: randomUUID() })).status, 401);
+  assert.equal((await register({ ...claims, email: randomUUID() + "@gmail.com" })).status, 401);
+  assert.equal(await count(), total + 1);
+  const [account] = await db
+    .select()
+    .from(users)
+    .where(eq(users.canonicalIdentifier, claims.email));
+  assert.equal(account.status, "active");
+  assert.equal(account.passwordHash, null);
+  if (existsSync("src/rbac")) {
+    const { effectivePermissions } = await import("./src/rbac/effective-permissions.js");
+    assert.deepEqual(
+      await effectivePermissions(db, { userId: account.id, requestId: randomUUID() }),
+      [],
+    );
+  }
+  const login = await (await start("", claims)).finish();
+  assert.equal(login.status, 204);
+  assert.equal(await local.validateSession(cookie(login, "").split("=")[1]), account.id);
+  console.log("OK public registration", exchanges);
+}
 try {
-  if (lifecycle) await checkLifecycle();
+  if (lifecycle === "signup" || lifecycle === "private") await checkSignup();
+  else if (lifecycle) await checkLifecycle();
   else {
     const response = await fetch(base + "/google/callback?code=example-private-code", {
       headers: { "X-Forwarded-Proto": "https" },

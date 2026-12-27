@@ -1,0 +1,27 @@
+import { randomUUID } from "node:crypto";
+
+import { users, initialAdministrator } from "../db/schema.js";
+import { isInitialAdministrator } from "./initial-administrator.js";
+import { bind } from "./enrollment.js";
+import { recordSystemAudit, SystemAuditDenied, withSystemAudit } from "./system-audit.js";
+
+// Solo desde el retorno validado de una intención de alta sin invitación.
+export async function signup(db, email, subject, requestId, deadline) {
+  await withSystemAudit(db, { actorId: null, requestId }, async (tx) => {
+    const [principal] = await tx.select().from(initialAdministrator);
+    if (!principal || !(await isInitialAdministrator(tx, principal.userId)))
+      throw new SystemAuditDenied("external_identity_denied");
+    const userId = randomUUID(),
+      now = new Date();
+    const [row] = await tx
+      .insert(users)
+      .values({ id: userId, canonicalIdentifier: email, createdAt: now, updatedAt: now })
+      .onConflictDoNothing()
+      .returning({ id: users.id });
+    if (!row) throw new SystemAuditDenied("external_identity_denied");
+    const audit = { actorId: userId, requestId };
+    await recordSystemAudit(tx, { ...audit, event: "user_created" });
+    await bind(tx, userId, subject, requestId, deadline);
+    await recordSystemAudit(tx, { ...audit, event: "account_activated" });
+  });
+}

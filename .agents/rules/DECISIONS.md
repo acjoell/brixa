@@ -2500,3 +2500,7 @@ Aprobada la extensión de D-121 y D-126 en Fullstack. Solo el principal instituc
 ### D-139 — Métodos ordinarios e inscripción privada (INV-11)
 
 Extensión aprobada de D-136 y D-137. Principal siempre local. Activación administrada por invitación y acreditación Google de la dirección invitada, o contraseña según modalidad. Para añadir la primera contraseña en modo mixto se requiere la misma sesión y una nueva prueba del mismo issuer y sub. Nunca retirar el último método activo. En recuperación conservar el método anterior a la suspensión, priorizando contraseña si existía. Reinscribir Google solo tras verificar al titular y recuperar el control del correo. Sin sesión automática. Los nuevos flujos requieren acreditación real independiente del vínculo original.
+
+### D-140 — Alta pública explícita con Google (T-026, INV-11)
+
+Extensión aprobada de D-086 y D-137. Solo Fullstack con portada pública, Google, cookies y HTTPS. Opción desactivada por defecto, posterior al bootstrap local. El inicio de sesión nunca crea cuentas. El alta requiere una intención separada, sin invitación ni sesión, y correo verificado por Google (Gmail o Workspace con hd coincidente). Conservar issuer y sub como clave externa. Colisiones abortan sin vincular. UUID, vínculo y auditoría se confirman juntos sin roles, permisos ni sesión. El alta pública local sigue pospuesta.

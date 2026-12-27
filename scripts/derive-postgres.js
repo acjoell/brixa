@@ -81,6 +81,18 @@ const groups = {
     overlays: ["auth-postgres"],
     modules: ["drizzle-orm", "drizzle-orm/pg-core"],
   },
+  "google-registration": {
+    files: ["src/auth/signup.ts"],
+    overlays: [
+      "google",
+      "auth",
+      "auth-postgres",
+      "auth-sqlite",
+      "google-postgres",
+      "google-sqlite",
+    ],
+    modules: ["drizzle-orm"],
+  },
   google: {
     files: [
       "src/auth/enrollment.ts",
