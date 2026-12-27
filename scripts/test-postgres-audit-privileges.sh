@@ -217,7 +217,7 @@ try {
         }
       },
     ), { MIGRATION_DATABASE_URL: process.env.BRIXA_TEST_OWNER_URL });
-    console.log("PostgreSQL 17.4: recuperación privilegiada, carreras y migración 0005 → 0006 comprobadas.");
+    console.log("PostgreSQL 17.4: recuperación privilegiada, carreras y migración desde 0005 hasta el final del journal comprobadas.");
   } else if (process.env.ACTIVATION_SCENARIO === "change-password") {
     await checkRuntimeIdentity();
     await checkPasswordChange(privileged, database, other, database, other, (connection, gate) => gate(connection), (enabled, event = "password_changed") =>
