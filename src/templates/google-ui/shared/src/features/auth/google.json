@@ -16,5 +16,7 @@
   "ready": "Account ready. Sign in to continue.",
   "first": "Verify Google to add a password",
   "firstHint": "Choose a new password. This signs you out everywhere.",
-  "newPassword": "Save first password"
+  "newPassword": "Save first password",
+  "recoverHelp": "Recover access to this application. Your Google account will not change. Choose a Google account that verifies the email address originally registered here.",
+  "activationHelp": "Choose the Google account that verifies the email address on your invitation."
 }

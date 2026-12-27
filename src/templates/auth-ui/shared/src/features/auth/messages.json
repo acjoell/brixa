@@ -71,9 +71,16 @@
   "verifiedOwner": "I verified the owner independently and confirmed control of the recovery method.",
   "confirmRecovery": "Block access immediately, remove credentials and revoke all sessions and previous links.",
   "issueFailed": "Recovery could not be confirmed. Check account status before retrying.",
-  "principalIntro": "Use your external account. Password access is reserved for the principal administrator.",
+  "principalIntro": "Password sign-in is reserved for the principal administrator.",
   "recoverTitle": "Recover your account",
   "recoverAction": "Save new password",
   "recoverIntro": "Set and confirm a new password.",
-  "chooseMethod": "Confirm your identity using an available method."
+  "chooseMethod": "Confirm your identity using an available method.",
+  "adminPassword": "Your administrator password",
+  "adminHint": "Enter your own password to authorize this recovery. Never ask for the user’s password.",
+  "copyRecovery": "Copy link",
+  "copyDone": "Link copied.",
+  "copyManual": "Select the link and copy it manually.",
+  "adminAccess": "Administrator access",
+  "methodOr": "or"
 }

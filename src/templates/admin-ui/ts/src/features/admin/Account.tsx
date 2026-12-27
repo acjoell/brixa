@@ -1,12 +1,12 @@
 import { RecoveryIssue } from '../auth/RecoveryIssue.tsx'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { Link } from 'react-router'
 import { useSession } from '../auth/sessionContext.js'
 import { checks } from './client.js'
 import type { Detail, Role } from './client.js'
 import { AccountActions, Avatar, Copy, Operations, Query, Status } from './Controls.tsx'
 import type { Confirm } from './Controls.tsx'
-import { button, card, input, link, path, primary, useLabels } from './navigation.js'
+import { button, card, input, link, path, primary, revisions, useLabels } from './navigation.js'
 
 export function Account({ id, grants }: { id: string; grants: string[] }) {
   const resource = 'users/' + id
@@ -53,6 +53,7 @@ export function AccountView({
   confirm: Confirm
 }) {
   const t = useLabels()
+  const { refreshUsers } = useContext(revisions)
   const principal = roles?.some((role) => role.isPrincipal)
   const { activation } = user
   return (
@@ -109,7 +110,7 @@ export function AccountView({
             {principal && <p className={notice}>{t('protected')}</p>}
           </section>
           {user.actions.includes('users.recover') && (
-            <RecoveryIssue key={user.id} target={user.id} />
+            <RecoveryIssue key={user.id} target={user.id} onIssued={refreshUsers} />
           )}
           {activation && user.status === 'pending_activation' && (
             <section className={card}>
@@ -225,7 +226,15 @@ function Assignments({
         </Query>
       )}
       {user.status !== 'active' && (
-        <p className={notice}>{t(user.status === 'disabled' ? 'disabledHelp' : 'pendingHelp')}</p>
+        <p className={notice}>
+          {t(
+            user.status === 'disabled'
+              ? 'disabledHelp'
+              : user.status === 'pending_recovery'
+                ? 'pendingRecoveryHelp'
+                : 'pendingHelp',
+          )}
+        </p>
       )}
       {!roles.length && <p className="text-muted">{t('none')}</p>}
       {roles.map((role) => (

@@ -150,5 +150,6 @@
   "nativeRolesManageAdmin": "Administrar autoridad administrativa",
   "nativeSwaggerRead": "Consultar Swagger",
   "technical": "Información técnica",
-  "pending_recovery": "Pendiente de recuperación"
+  "pending_recovery": "Pendiente de recuperación",
+  "pendingRecoveryHelp": "La cuenta permanece bloqueada hasta completar la recuperación. Conserva sus roles asignados."
 }

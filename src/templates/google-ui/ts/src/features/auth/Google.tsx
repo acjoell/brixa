@@ -9,6 +9,28 @@ const root = '/api/auth/google/'
 const button =
   'min-h-12 cursor-pointer rounded-lg border border-control bg-canvas px-4 text-sm font-semibold text-heading disabled:opacity-70'
 
+function GoogleButton({
+  text,
+  disabled,
+  onClick,
+}: {
+  text: string
+  disabled: boolean
+  onClick?: () => void
+}) {
+  return (
+    <button
+      type={onClick ? 'button' : 'submit'}
+      disabled={disabled}
+      onClick={onClick}
+      className="inline-flex box-border min-h-12 w-full min-w-0 cursor-pointer items-center justify-center gap-2.5 rounded-lg border border-solid border-[light-dark(#747775,#8e918f)] bg-[light-dark(#fff,#131314)] px-3 py-2 text-sm leading-5 font-medium text-[light-dark(#1f1f1f,#e3e3e3)] [font-family:'Google_Sans',Arial,sans-serif] hover:shadow-sm focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
+    >
+      <img src="/google-g.svg" alt="" width="20" height="20" className="shrink-0" />
+      <span className="min-w-0 [overflow-wrap:anywhere]">{text}</span>
+    </button>
+  )
+}
+
 function useLabels() {
   const { t } = useAppContent()
   return (key: keyof typeof messages) => t(`auth.google.${key}`, messages[key])
@@ -46,14 +68,14 @@ export function GoogleEnrollment({ token, recovery }: { token: string; recovery:
   }
   return (
     <>
-      <button
-        type="button"
-        className={button}
+      <p className="m-0 text-sm leading-relaxed text-muted">
+        {label(recovery ? 'recoverHelp' : 'activationHelp')}
+      </p>
+      <GoogleButton
+        text={label(recovery ? 'reenroll' : 'activate')}
         disabled={state === 'pending'}
         onClick={() => void proceed()}
-      >
-        {label(recovery ? 'reenroll' : 'activate')}
-      </button>
+      />
       {state && <span role="status">{label(state)}</span>}
     </>
   )
@@ -79,14 +101,11 @@ export function GoogleLogin({ endpoint }: { endpoint?: string }) {
   }
   return (
     <>
-      <button
-        type="button"
+      <GoogleButton
+        text={label(endpoint ? (endpoint as keyof typeof messages) : 'login')}
         disabled={state === 'pending'}
-        className={button}
         onClick={() => void login()}
-      >
-        {label(endpoint ? (endpoint as keyof typeof messages) : 'login')}
-      </button>
+      />
       {notice && <span role={notice === 'error' ? 'alert' : 'status'}>{label(notice)}</span>}
     </>
   )
@@ -148,19 +167,16 @@ export function GoogleSettings() {
   if (mode === 'first')
     return (
       <>
-        <button
-          className={button}
+        <GoogleButton
+          text={label('first')}
           disabled={state === 'pending'}
-          type="button"
           onClick={() => {
             setState('pending')
             void start({ purpose: 'first' }).then((ok) => {
               if (!ok) setState('error')
             })
           }}
-        >
-          {label('first')}
-        </button>
+        />
         {(state || notice) && <p role="status">{label(state ?? notice ?? 'pending')}</p>}
       </>
     )
@@ -192,9 +208,13 @@ export function GoogleSettings() {
         showLabel={label('show')}
         hideLabel={label('hide')}
       />
-      <button type="submit" disabled={state === 'pending'} className={button}>
-        {label(mode)}
-      </button>
+      {mode === 'link' ? (
+        <GoogleButton text={label(mode)} disabled={state === 'pending'} />
+      ) : (
+        <button type="submit" disabled={state === 'pending'} className={button}>
+          {label(mode)}
+        </button>
+      )}
       {state && <span role={state === 'error' ? 'alert' : 'status'}>{label(state)}</span>}
     </form>
   )

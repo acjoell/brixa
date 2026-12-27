@@ -16,9 +16,10 @@ export function AuthForm({
   noValidate,
   ambient = false,
   children,
+  afterAction,
 }: {
   title: string
-  description: string
+  description?: string
   action?: string
   notice?: { text: string; error?: boolean; title?: string }
   onSubmit?: FormEventHandler<HTMLFormElement>
@@ -27,6 +28,7 @@ export function AuthForm({
   noValidate?: boolean
   ambient?: boolean
   children?: ReactNode
+  afterAction?: ReactNode
 }) {
   const noticeId = useId()
   return (
@@ -45,7 +47,9 @@ export function AuthForm({
         >
           {title}
         </h1>
-        <p className="mt-2 mb-0 text-sm leading-relaxed text-muted">{description}</p>
+        {description && (
+          <p className="mt-2 mb-0 text-sm leading-relaxed text-muted">{description}</p>
+        )}
         {notice?.title && (
           <div
             id={noticeId}
@@ -83,6 +87,7 @@ export function AuthForm({
               {notice.text}
             </p>
           )}
+          {afterAction}
         </form>
       </section>
     </main>

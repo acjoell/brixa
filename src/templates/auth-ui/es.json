@@ -71,9 +71,16 @@
   "verifiedOwner": "Verifiqué al titular por otra vía y confirmé el control del método de recuperación.",
   "confirmRecovery": "Confirmo el bloqueo inmediato, la retirada de credenciales y la revocación de sesiones y enlaces anteriores.",
   "issueFailed": "No se pudo confirmar. Comprueba el estado antes de reintentar.",
-  "principalIntro": "Utiliza tu cuenta externa. La contraseña se reserva al administrador principal.",
+  "principalIntro": "El acceso con contraseña está reservado al administrador principal.",
   "recoverTitle": "Recuperar tu cuenta",
   "recoverAction": "Guardar nueva contraseña",
   "recoverIntro": "Elige y confirma una contraseña nueva.",
-  "chooseMethod": "Confirma tu identidad mediante uno de los métodos disponibles."
+  "chooseMethod": "Confirma tu identidad mediante uno de los métodos disponibles.",
+  "adminPassword": "Tu contraseña de administrador",
+  "adminHint": "Introduce tu propia contraseña para autorizar la recuperación. Nunca pidas la del usuario.",
+  "copyRecovery": "Copiar enlace",
+  "copyDone": "Enlace copiado.",
+  "copyManual": "Selecciona el enlace y cópialo manualmente.",
+  "adminAccess": "Acceso del administrador",
+  "methodOr": "o"
 }

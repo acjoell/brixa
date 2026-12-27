@@ -44,4 +44,9 @@ export const input =
 export const card = "min-w-0 rounded-2xl border border-solid border-line bg-panel p-4 sm:p-6";
 export const link =
   "font-semibold text-accent hover:underline underline-offset-4 [overflow-wrap:anywhere]";
-export const revisions = createContext({ role: 0, scope: 0, user: 0 });
+export const revisions = createContext({
+  role: 0,
+  scope: 0,
+  user: 0,
+  refreshUsers: undefined,
+});

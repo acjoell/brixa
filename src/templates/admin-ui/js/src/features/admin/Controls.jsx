@@ -207,7 +207,12 @@ export function Operations({ children, onDeleted }) {
         </Notice>
       )}
       <div className="contents" inert={!!error}>
-        <revisions.Provider value={revision}>
+        <revisions.Provider
+          value={{
+            ...revision,
+            refreshUsers: () => refresh((old) => ({ ...old, user: old.user + 1 })),
+          }}
+        >
           {children((command, target) => {
             if (error) return;
             setReceipt(undefined);

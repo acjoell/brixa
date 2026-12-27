@@ -1,12 +1,12 @@
 import { RecoveryIssue } from "../auth/RecoveryIssue.jsx";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Link } from "react-router";
 import { useSession } from "../auth/sessionContext.js";
 import { checks } from "./client.js";
 
 import { AccountActions, Avatar, Copy, Operations, Query, Status } from "./Controls.jsx";
 
-import { button, card, input, link, path, primary, useLabels } from "./navigation.js";
+import { button, card, input, link, path, primary, revisions, useLabels } from "./navigation.js";
 
 export function Account({ id, grants }) {
   const resource = "users/" + id;
@@ -43,6 +43,7 @@ const notice = "mb-0 rounded-lg bg-hero p-4 text-sm text-muted";
 
 export function AccountView({ user, roles, grants, confirm }) {
   const t = useLabels();
+  const { refreshUsers } = useContext(revisions);
   const principal = roles?.some((role) => role.isPrincipal);
   const { activation } = user;
   return (
@@ -99,7 +100,7 @@ export function AccountView({ user, roles, grants, confirm }) {
             {principal && <p className={notice}>{t("protected")}</p>}
           </section>
           {user.actions.includes("users.recover") && (
-            <RecoveryIssue key={user.id} target={user.id} />
+            <RecoveryIssue key={user.id} target={user.id} onIssued={refreshUsers} />
           )}
           {activation && user.status === "pending_activation" && (
             <section className={card}>
@@ -205,7 +206,15 @@ function Assignments({ user, roles, grants, confirm }) {
         </Query>
       )}
       {user.status !== "active" && (
-        <p className={notice}>{t(user.status === "disabled" ? "disabledHelp" : "pendingHelp")}</p>
+        <p className={notice}>
+          {t(
+            user.status === "disabled"
+              ? "disabledHelp"
+              : user.status === "pending_recovery"
+                ? "pendingRecoveryHelp"
+                : "pendingHelp",
+          )}
+        </p>
       )}
       {!roles.length && <p className="text-muted">{t("none")}</p>}
       {roles.map((role) => (

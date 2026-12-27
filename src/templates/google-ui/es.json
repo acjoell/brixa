@@ -16,5 +16,7 @@
   "ready": "Cuenta preparada. Inicia sesión para continuar.",
   "first": "Verificar Google para añadir contraseña",
   "firstHint": "Elige una contraseña nueva. Se cerrarán todas tus sesiones.",
-  "newPassword": "Guardar primera contraseña"
+  "newPassword": "Guardar primera contraseña",
+  "recoverHelp": "Recupera el acceso a esta aplicación. Tu cuenta de Google no cambiará. Elige una cuenta de Google que acredite el correo registrado originalmente aquí.",
+  "activationHelp": "Elige la cuenta de Google que acredite el correo de tu invitación."
 }

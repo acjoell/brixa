@@ -7,7 +7,7 @@ import { userIdPattern } from "./authClient.js";
 import messages from "./messages.json";
 
 const root = "/api/auth/recovery/";
-export function RecoveryIssue({ target }) {
+export function RecoveryIssue({ target, onIssued }) {
   const { t } = useAppContent();
   const label = (key) => t(`auth.${key}`, messages[key]);
   const [busy, setBusy] = useState(false);
@@ -18,6 +18,15 @@ export function RecoveryIssue({ target }) {
     const timer = globalThis.setTimeout(() => setUrl(""), 900000);
     return () => globalThis.clearTimeout(timer);
   }, [url]);
+  const [copy, setCopy] = useState();
+  async function copyLink() {
+    try {
+      await globalThis.navigator.clipboard.writeText(url);
+      setCopy("copyDone");
+    } catch {
+      setCopy("copyManual");
+    }
+  }
   async function issue(event) {
     event.preventDefault();
     if (busy) return;
@@ -41,6 +50,8 @@ export function RecoveryIssue({ target }) {
     const parsed = response.kind === "ok" ? await readJson(response.data) : response;
     const result = parsed.kind === "ok" && parsed.data;
     setBusy(false);
+    if (response.kind === "ok") onIssued?.();
+    setCopy(undefined);
     if (
       details?.open &&
       result &&
@@ -64,7 +75,7 @@ export function RecoveryIssue({ target }) {
         {label("issueRecovery")}
       </summary>
       {url ? (
-        <div role="status">
+        <div className="grid min-w-0 gap-2">
           <p>{label("deliver")}</p>
           <textarea
             className="w-full bg-canvas text-heading"
@@ -73,7 +84,19 @@ export function RecoveryIssue({ target }) {
             value={url}
           />
 
-          <button className="min-h-11 text-accent" onClick={() => setUrl("")}>
+          <button
+            type="button"
+            className="min-h-11 cursor-pointer rounded-lg border border-solid border-control bg-canvas px-4 font-semibold text-accent"
+            onClick={() => void copyLink()}
+          >
+            {label("copyRecovery")}
+          </button>
+          <span role="status">{copy && label(copy)}</span>
+          <button
+            type="button"
+            className="min-h-11 cursor-pointer text-accent"
+            onClick={() => setUrl("")}
+          >
             {label("dismissRecovery")}
           </button>
         </div>
@@ -90,7 +113,8 @@ export function RecoveryIssue({ target }) {
             </label>
           )}
           <PasswordField
-            label={label("passwordLabel")}
+            label={label("adminPassword")}
+            hint={label("adminHint")}
             name="password"
             autoComplete="current-password"
             showLabel={label("showPassword")}

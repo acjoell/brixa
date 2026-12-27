@@ -220,7 +220,12 @@ export function Operations({
         </Notice>
       )}
       <div className="contents" inert={!!error}>
-        <revisions.Provider value={revision}>
+        <revisions.Provider
+          value={{
+            ...revision,
+            refreshUsers: () => refresh((old) => ({ ...old, user: old.user + 1 })),
+          }}
+        >
           {children((command, target) => {
             if (error) return
             setReceipt(undefined)
@@ -232,7 +237,9 @@ export function Operations({
       <dialog
         ref={dialog}
         aria-labelledby="confirm-action"
-        className={card + ' box-border w-[calc(100%-2rem)] max-w-md text-heading backdrop:bg-black/60'}
+        className={
+          card + ' box-border w-[calc(100%-2rem)] max-w-md text-heading backdrop:bg-black/60'
+        }
         onCancel={(e) => {
           if (sending.current) e.preventDefault()
           else {

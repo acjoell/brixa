@@ -1,3 +1,4 @@
+import { RecoveryIssue } from './RecoveryIssue.tsx'
 import { navigation } from '../../navigation.tsx'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router'
@@ -301,3 +302,30 @@ it('protege el cambio de contraseña y ofrece la acción solo en el espacio priv
 })
 
 // @@INSERT:methodTests@@
+
+it('separa los métodos según la modalidad de acceso', () => {
+  const html = renderRoute('/login', { status: 'unauthenticated' })
+  const provider = html.indexOf('<img src="/google-g.svg"')
+  const password = html.indexOf('name="password"')
+  const submit = html.indexOf('type="submit"')
+  expect(password).toBeGreaterThan(0)
+  expect(submit).toBeGreaterThan(password)
+  if (!navigation.additionalLogin) {
+    expect(provider).toBe(-1)
+  } else if (navigation.externalOnly) {
+    expect(provider).toBeGreaterThan(0)
+    expect(html.indexOf(messages.adminAccess)).toBeGreaterThan(provider)
+    expect(password).toBeGreaterThan(html.indexOf(messages.adminAccess))
+  } else {
+    const divider = html.indexOf('>' + messages.methodOr + '<')
+    expect(divider).toBeGreaterThan(submit)
+    expect(provider).toBeGreaterThan(divider)
+  }
+})
+
+it('pide la contraseña del emisor con una explicación accesible', () => {
+  const html = renderToStaticMarkup(<RecoveryIssue />)
+  expect(html).toContain(messages.adminPassword)
+  expect(html).toContain(messages.adminHint)
+  expect(html).toMatch(/aria-describedby="[^"]*-hint"/)
+})

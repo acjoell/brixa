@@ -23,45 +23,42 @@ export function ActivationView() {
   const current = validation?.key === key && token ? validation : undefined;
 
   useLayoutEffect(() => {
-    if (hash) {
-      captured.current = {
-        source: location,
-        token: readActivationToken(hash.replace(/^#recovery=/, "#token=")),
-      };
-      setFlow(undefined);
-      setFeedback(undefined);
-      setValidation(undefined);
-      // BrowserRouter subscribes in its parent layout effect. Replace before paint,
-      // after that subscription exists, and skip stale or replayed effects.
-      let cancelled = false;
-      globalThis.queueMicrotask(() => {
-        if (!cancelled) void navigate({ pathname, search, hash: "" }, { replace: true });
-      });
-      return () => {
-        cancelled = true;
-      };
-    }
+    // BrowserRouter subscribes in its parent layout effect. Skip stale or replayed work.
+    let cancelled = false;
+    globalThis.queueMicrotask(() => {
+      if (cancelled) return;
+      if (hash) {
+        captured.current = {
+          source: location,
+          token: readActivationToken(hash.replace(/^#recovery=/, "#token=")),
+        };
+        void navigate({ pathname, search, hash: "" }, { replace: true });
+        return;
+      }
 
-    // Transfer the in-memory token only to the replacement of the link we just read.
-    const pending = captured.current;
-    captured.current = undefined;
-    if (
-      pending &&
-      navigation === "REPLACE" &&
-      pending.source.key !== key &&
-      pending.source.pathname === pathname &&
-      pending.source.search === search
-    ) {
-      setFlow({
-        key,
-        token: pending.token,
-        recovery: pending.source.hash.startsWith("#recovery="),
-      });
-    } else if (flow && flow.key !== key) {
-      setFlow(undefined);
+      // Only the replacement of this exact link may receive its token.
+      const pending = captured.current;
+      captured.current = undefined;
+      if (!pending && (!flow || flow.key === key)) return;
       setFeedback(undefined);
       setValidation(undefined);
-    }
+      if (
+        pending &&
+        navigation === "REPLACE" &&
+        pending.source.key !== key &&
+        pending.source.pathname === pathname &&
+        pending.source.search === search
+      ) {
+        setFlow({
+          key,
+          token: pending.token,
+          recovery: pending.source.hash.startsWith("#recovery="),
+        });
+      } else setFlow(undefined);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [flow, hash, key, location, navigate, navigation, pathname, search]);
 
   useLayoutEffect(

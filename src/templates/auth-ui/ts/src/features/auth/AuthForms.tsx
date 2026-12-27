@@ -47,10 +47,26 @@ export function LoginForm({
   const { t } = useAppContent()
   const translate = (key: keyof typeof messages) => t(`auth.${key}`, messages[key])
   const pending = feedback === 'loginPending'
+  const exclusive = navigation.externalOnly
+  const divider = additionalLogin && (
+    <div className="flex items-center gap-3 text-sm font-medium text-muted">
+      <span className="h-px flex-1 bg-line" />
+      {translate(exclusive ? 'adminAccess' : 'methodOr')}
+      <span className="h-px flex-1 bg-line" />
+    </div>
+  )
   return (
     <AuthForm
       title={translate('loginTitle')}
-      description={translate(navigation.externalOnly ? 'principalIntro' : 'loginIntro')}
+      description={exclusive ? undefined : translate('loginIntro')}
+      afterAction={
+        !exclusive && additionalLogin ? (
+          <>
+            {divider}
+            {additionalLogin}
+          </>
+        ) : undefined
+      }
       action={translate(pending ? 'loginPending' : 'loginAction')}
       onSubmit={onSubmit}
       pending={pending}
@@ -72,7 +88,13 @@ export function LoginForm({
           : undefined
       }
     >
-      {additionalLogin}
+      {exclusive && (
+        <>
+          {additionalLogin}
+          {divider}
+          <p className="m-0 text-sm leading-relaxed text-muted">{translate('principalIntro')}</p>
+        </>
+      )}
       <EmailField
         label={translate('emailLabel')}
         error={fieldErrors?.email && translate(fieldErrors.email)}

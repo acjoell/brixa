@@ -150,5 +150,6 @@
   "nativeRolesManageAdmin": "Manage administrative authority",
   "nativeSwaggerRead": "View Swagger",
   "technical": "Technical information",
-  "pending_recovery": "Pending recovery"
+  "pending_recovery": "Pending recovery",
+  "pendingRecoveryHelp": "Access stays blocked until recovery is complete. Assigned roles are retained."
 }

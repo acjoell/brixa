@@ -9,10 +9,14 @@ export type Section = (typeof sections)[number]
 export function adminTitle(pathname: string, t: ReturnType<typeof useAppContent>['t']) {
   if (!pathname.startsWith(adminRoot + '/')) return
   const [, , section, id, action] = pathname.split('/')
-  const key = action === 'authority' ? 'authority'
-    : section === 'users' && id ? 'account'
-    : section === 'roles' && id ? 'global'
-    : sections.find(name => name === section) ?? 'admin'
+  const key =
+    action === 'authority'
+      ? 'authority'
+      : section === 'users' && id
+        ? 'account'
+        : section === 'roles' && id
+          ? 'global'
+          : (sections.find((name) => name === section) ?? 'admin')
   return t(`auth.admin.${key}`, messages[key])
 }
 
@@ -42,4 +46,9 @@ export const input =
 export const card = 'min-w-0 rounded-2xl border border-solid border-line bg-panel p-4 sm:p-6'
 export const link =
   'font-semibold text-accent hover:underline underline-offset-4 [overflow-wrap:anywhere]'
-export const revisions = createContext({ role: 0, scope: 0, user: 0 })
+export const revisions = createContext({
+  role: 0,
+  scope: 0,
+  user: 0,
+  refreshUsers: undefined as (() => void) | undefined,
+})
