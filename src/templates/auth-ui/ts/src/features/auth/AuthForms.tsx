@@ -232,7 +232,7 @@ export function ActivationForm({
     <AuthForm
       title={translate(recovery ? 'recoverTitle' : 'activationTitle')}
       description={translate(
-        alternative ? 'chooseMethod' : recovery ? 'recoverIntro' : 'activationIntro',
+        alternative || !onSubmit ? 'chooseMethod' : recovery ? 'recoverIntro' : 'activationIntro',
       )}
       action={onSubmit ? translate(recovery ? 'recoverAction' : 'activationAction') : undefined}
       onSubmit={onSubmit}

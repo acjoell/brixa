@@ -31,7 +31,6 @@ export function ActivationView() {
 
   useLayoutEffect(() => {
     if (hash) {
-      if (captured.current?.source === location) return
       captured.current = {
         source: location,
         token: readActivationToken(hash.replace(/^#recovery=/, '#token=')),
@@ -39,8 +38,15 @@ export function ActivationView() {
       setFlow(undefined)
       setFeedback(undefined)
       setValidation(undefined)
-      void navigate({ pathname, search, hash: '' }, { replace: true })
-      return
+      // BrowserRouter subscribes in its parent layout effect. Replace before paint,
+      // after that subscription exists, and skip stale or replayed effects.
+      let cancelled = false
+      globalThis.queueMicrotask(() => {
+        if (!cancelled) void navigate({ pathname, search, hash: '' }, { replace: true })
+      })
+      return () => {
+        cancelled = true
+      }
     }
 
     // Transfer the in-memory token only to the replacement of the link we just read.

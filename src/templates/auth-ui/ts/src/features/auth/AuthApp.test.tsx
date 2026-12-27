@@ -219,6 +219,8 @@ it('muestra comprobación neutra, reintento recuperable y acceso desde un enlace
   expect(policyForm).toMatch(/aria-describedby="[^"]*-hint [^"]*-error"/)
   const checking = renderToStaticMarkup(<ActivationForm feedback="activationChecking" />)
   expect(checking).toContain('role="status"')
+  expect(checking).not.toContain(messages.activationIntro)
+  expect(checking).toContain(messages.chooseMethod)
   expect(checking).not.toContain('type="submit"')
   const retry = renderToStaticMarkup(
     <ActivationForm feedback="rateLimited" onRetry={vi.fn()} retryDisabled />,
