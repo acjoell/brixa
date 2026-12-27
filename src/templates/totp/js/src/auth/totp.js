@@ -230,10 +230,12 @@ export async function createTotp(db, env, transport, abuse) {
           (action === "emergency" && c.purpose === "emergency" && !current.sealed))
       ) {
         const expires = time() + 300;
+        const replacement = randomBytes(32).toString("hex"),
+          nextDigest = hash(replacement);
         if (action === "restore") {
           const reserved = await tx
             .update(backups)
-            .set({ reservation: digest, until: expires })
+            .set({ reservation: nextDigest, until: expires })
             .where(
               and(
                 eq(backups.userId, userId),
@@ -248,10 +250,16 @@ export async function createTotp(db, env, transport, abuse) {
         const data = enrollment(account.canonicalIdentifier);
         await tx
           .update(challenges)
-          .set({ pending: key.seal(userId, digest, data.seed), purpose: action, expires })
+          .set({
+            digest: nextDigest,
+            tries: 0,
+            pending: key.seal(userId, nextDigest, data.seed),
+            purpose: action,
+            expires,
+          })
           .where(eq(challenges.digest, digest));
         await recordSystemAudit(tx, { ...audit, event: "totp_recovery_started" });
-        return { challenge: token, purpose: action, ...data };
+        return { challenge: replacement, purpose: action, ...data };
       }
       if (action !== "confirm" || !c.pending) return deny(tx, audit);
       const seed = key.open(userId, digest, c.pending);

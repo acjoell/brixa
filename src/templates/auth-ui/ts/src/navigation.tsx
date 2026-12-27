@@ -11,6 +11,10 @@ export const navigation: {
   Enrollment?: ComponentType<{ token: string; recovery: boolean }>
   externalOnly?: boolean
   additionalLogin?: ReactNode
+  security?: ComponentType<{ local: boolean; reauthenticate?: () => Promise<boolean> }>
+  recoveryCode?: ComponentType
+  reauthenticate?: () => Promise<boolean>
+  challenge?: { path: string; title: (t: AppContent['t']) => string; element: ReactNode }
   alternateEntry?: {
     path: string
     title: (t: AppContent['t']) => string

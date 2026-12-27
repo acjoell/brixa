@@ -13,6 +13,7 @@ import {
 
 /** Razones de validación fallida. */
 export type AuthOptionsError =
+  | { kind: "invalid_totp" }
   | { kind: "invalid_google" }
   | { kind: "rbac_requires_auth" }
   | { kind: "auth_requires_backend_database" }
@@ -72,6 +73,7 @@ export function validateAuthOptions(
     | "database"
     | "publicRegistration"
     | "googleOnly"
+    | "totp"
     | "google"
     | "rbac"
     | "auth"
@@ -97,6 +99,8 @@ export function validateAuthOptions(
     return { ok: false, error: { kind: "invalid_auth_transport" } };
   }
   const fullstackAuth = modality === "fullstack" && auth;
+  if (options.totp !== undefined && (typeof options.totp !== "boolean" || (options.totp && !auth)))
+    return { ok: false, error: { kind: "invalid_totp" } };
   if (
     options.google !== undefined &&
     (typeof options.google !== "boolean" ||
@@ -124,6 +128,8 @@ export function formatAuthOptionsError(error: AuthOptionsError): string {
   switch (error.kind) {
     case "rbac_requires_auth":
       return "RBAC requiere Auth.";
+    case "invalid_totp":
+      return "TOTP requiere Auth.";
     case "invalid_google":
       return "Google requiere Fullstack con Auth y cookies.";
     case "auth_requires_backend_database":
@@ -191,6 +197,7 @@ export function validateOptions(
       i18n,
       ...(raw.publicRegistration ? { publicRegistration: true } : {}),
       ...(raw.googleOnly ? { googleOnly: true } : {}),
+      ...(raw.totp ? { totp: true } : {}),
       ...(raw.google ? { google: true } : {}),
       ...(raw.rbac ? { rbac: true } : {}),
       auth: raw.auth,
@@ -257,6 +264,7 @@ export function formatValidationError(error: ValidationError): string {
     case "invalid_auth_transport":
     case "rbac_requires_auth":
     case "invalid_auth_app_mode":
+    case "invalid_totp":
     case "invalid_google":
       return formatAuthOptionsError(error);
     case "invalid_public_origin":

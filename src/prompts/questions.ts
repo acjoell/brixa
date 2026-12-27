@@ -121,6 +121,12 @@ export async function runPrompts(): Promise<RawOptions | null> {
       google &&
       authAppMode === "public" &&
       (await confirm({ message: "¿Permitir registro público con Google?", default: false }));
+    const totp =
+      auth &&
+      (await confirm({
+        message: "¿Habilitar autenticación de dos factores (TOTP)?",
+        default: false,
+      }));
     const outputDir = await input({
       message: "¿En qué directorio quieres generar el proyecto?",
       default: DEFAULT_OUTPUT_DIR,
@@ -144,6 +150,7 @@ export async function runPrompts(): Promise<RawOptions | null> {
       auth,
       ...(methods === "google" ? { googleOnly: true } : {}),
       ...(publicRegistration ? { publicRegistration: true } : {}),
+      ...(totp ? { totp: true } : {}),
       ...(google ? { google: true } : {}),
       ...(rbac ? { rbac: true } : {}),
       authTransport,

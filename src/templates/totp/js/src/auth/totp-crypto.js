@@ -9,8 +9,8 @@ export function encryptionKey(env) {
   if (
     !value ||
     !/^[a-f0-9]{64}$/.test(value) ||
-    value === env.LOGIN_ABUSE_HMAC_KEY ||
-    value === env.GOOGLE_CLIENT_SECRET
+    // @@INSERT:providerKey@@
+    value === env.LOGIN_ABUSE_HMAC_KEY
   )
     throw Error("AUTH_TOTP_ENCRYPTION_KEY ausente o inválida.");
   const key = Buffer.from(value, "hex");

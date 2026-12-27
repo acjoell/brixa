@@ -79,6 +79,9 @@ const routes = createRoutesFromElements(
       {navigation.alternateEntry && (
         <Route path={navigation.alternateEntry.path} element={<LoginView alternate />} />
       )}
+      {navigation.challenge && (
+        <Route path={navigation.challenge.path} element={navigation.challenge.element} />
+      )}
       <Route element={<ProtectedRoute />}>
         <Route path="/app" element={<WorkspaceView>{navigation.workspaceLinks}</WorkspaceView>} />
         <Route path="/app/account" element={<AccountView />} />
@@ -114,6 +117,7 @@ export function AuthRoutes({ projectName, initialThemePreference }: AppProps) {
     '/login': login,
     '/app': app,
     '/app/account': translate('accountSettings'),
+    ...(navigation.challenge && { [navigation.challenge.path]: navigation.challenge.title(t) }),
     ...(navigation.alternateEntry && {
       [navigation.alternateEntry.path]: navigation.alternateEntry.title(t),
     }),
@@ -146,7 +150,10 @@ export function AuthRoutes({ projectName, initialThemePreference }: AppProps) {
       pageTitle={title}
       landing={!!Welcome && path === '/'}
       compact={
-        path === navigation.alternateEntry?.path || path === '/login' || path === '/activate'
+        path === navigation.challenge?.path ||
+        path === navigation.alternateEntry?.path ||
+        path === '/login' ||
+        path === '/activate'
       }
       projectName={projectName}
       initialThemePreference={initialThemePreference}

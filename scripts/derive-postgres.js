@@ -83,6 +83,7 @@ const groups = {
   },
   totp: {
     files: [
+      "src/auth/rotate-totp.ts",
       "src/auth/totp-crypto.ts",
       "src/auth/totp.ts",
       "src/auth/totp-emergency.ts",
@@ -299,8 +300,13 @@ const groups = {
     files: ["src/i18n.ts", "src/components/LanguageSelector.tsx", "src/useAppContent.tsx"],
     modules: ["i18next", "react-i18next", "i18next-browser-languagedetector"],
   },
+  "totp-ui": {
+    files: ["src/features/auth/Totp.tsx"],
+    modules: ["react-router"],
+    overlays: ["auth-ui"],
+  },
   "google-ui": {
-    files: ["src/features/auth/Google.tsx"],
+    files: ["src/features/auth/Google.tsx", "src/features/auth/googleStart.ts"],
     modules: ["react-router"],
     overlays: ["auth-ui"],
   },
@@ -501,6 +507,7 @@ function templateGroup(directory, name) {
     name === "i18n" ||
     name === "auth-ui" ||
     name === "admin-ui" ||
+    name === "totp-ui" ||
     name === "google-ui";
   const base = frontend ? groups.react : groups.express;
   const dir = (language) =>

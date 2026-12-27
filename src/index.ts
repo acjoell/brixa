@@ -73,6 +73,7 @@ export async function main(): Promise<number> {
       result.value.google,
       result.value.googleOnly,
       result.value.publicRegistration,
+      result.value.totp,
     ),
   );
   return 0;

@@ -1,3 +1,4 @@
+import { start } from './googleStart.js'
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
 import { apiRequest, readJson } from '../../http.js'
@@ -39,24 +40,6 @@ function useLabels() {
 export function PasswordHint() {
   const label = useLabels()
   return <p className="text-sm text-muted">{label('hint')}</p>
-}
-
-async function start(body: object, endpoint = 'start') {
-  const res = await apiRequest(root + endpoint, 'POST', [200], undefined, body)
-  if (res.kind !== 'ok') return false
-  const result = await readJson(res.data)
-  if (result.kind !== 'ok') return false
-  const data = result.data
-  if (
-    !data ||
-    typeof data !== 'object' ||
-    !('url' in data) ||
-    typeof data.url !== 'string' ||
-    !data.url.startsWith('https://accounts.google.com/o/oauth2/v2/auth?')
-  )
-    return false
-  globalThis.location.assign(data.url)
-  return true
 }
 
 export function GoogleEnrollment({ token, recovery }: { token: string; recovery: boolean }) {

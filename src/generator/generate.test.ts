@@ -554,6 +554,14 @@ describe("overlay criptográfico de Auth", () => {
         "/auth/activation/regenerate",
         "/auth/activate",
         "/auth/activate/validate",
+        ...(modality === "fullstack"
+          ? [
+              "/auth/recovery/status",
+              "/auth/recovery/issue",
+              "/auth/recovery/validate",
+              "/auth/recovery/complete",
+            ]
+          : []),
       ]);
       expect(spec.servers).toEqual(modality === "fullstack" ? [{ url: "/api" }] : undefined);
       const validate = spec.paths["/auth/activate/validate"].post;
@@ -3018,6 +3026,44 @@ describe("documentación por variante", () => {
 });
 
 describe("Google OIDC", () => {
+  it.each([true, false])("compone TOTP condicionalmente %s", async (totp) => {
+    const outputDir = await mkTmp("factor");
+    expect(
+      await generate({
+        modality: "fullstack",
+        language: "js",
+        database: "sqlite",
+        auth: true,
+        authAppMode: "private",
+        apiDocs: true,
+        outputDir,
+        totp,
+      }),
+    ).toMatchObject({ ok: true });
+    const files = await fs.readdir(outputDir, { recursive: true });
+    const read = (name: string) => fs.readFile(path.join(outputDir, name), "utf8");
+    for (const name of [
+      "backend/src/auth/totp.js",
+      "frontend/src/features/auth/Totp.jsx",
+      "backend/src/db/totp-schema.js",
+    ])
+      expect(files.includes(name.split("/").join(path.sep))).toBe(totp);
+    if (totp)
+      expect(await read("backend/src/auth/rotate-totp.js")).toContain(
+        "await withAdministrator(rotate)",
+      );
+    expect(files.some((name) => name.endsWith("_totp.sql"))).toBe(totp);
+    expect(
+      Boolean(JSON.parse(await read("backend/src/docs/openapi.json")).paths["/auth/totp"]),
+    ).toBe(totp);
+    expect(JSON.parse(await read("backend/package.json")).dependencies.otpauth).toBe(
+      totp ? "9.6.0" : undefined,
+    );
+    for (const file of ["backend/.env.example", "scripts/setup.mjs"])
+      expect((await read(file)).includes("AUTH_TOTP_ENCRYPTION_KEY")).toBe(totp);
+    expect((await read("frontend/src/navigation.jsx")).includes("/login/totp")).toBe(totp);
+    expect((await read("backend/src/auth/http.js")).includes("services.totp")).toBe(totp);
+  });
   it.each([true, false])("compone solo los recursos elegidos, google=%s", async (google) => {
     const outputDir = await mkTmp("oidc");
     const options = {

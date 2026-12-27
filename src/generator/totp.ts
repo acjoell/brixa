@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import type { UserOptions } from "../types.js";
 
 const events = [
+  "totp_key_rotated",
   "totp_codes_regenerated",
   "totp_backup_used",
   "totp_recovery_started",
@@ -85,6 +86,18 @@ export function contributeTotp(
 ) {
   const ts = opts.language === "ts";
   switch (file) {
+    case "auth/totp-crypto":
+      if (opts.google) add("providerKey", "value === env.GOOGLE_CLIENT_SECRET ||");
+      break;
+    case "auth/rotate-totp":
+      add(
+        "administrator",
+        opts.database === "postgres"
+          ? 'const {withPostgresAdministrator:withAdministrator}=await import("../db/bootstrap.js");'
+          : 'const {withSqliteAdministrator:withAdministrator}=await import("../db/local-admin.js");',
+        "await withAdministrator(rotate);",
+      );
+      break;
     case "db/schema":
       add("tables", 'export * from "./totp-schema.js";');
       break;

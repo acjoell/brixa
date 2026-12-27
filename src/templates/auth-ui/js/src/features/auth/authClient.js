@@ -41,11 +41,12 @@ async function request(operation, signal, body) {
       operation === "activate/validate"
         ? 200
         : 204,
+      // @@INSERT:challengeStatus@@
     ],
-
     signal,
     body,
   );
+  // @@INSERT:challenge@@
   if (responseResult.kind !== "http") return responseResult;
   const failure = responseResult;
   const { status } = failure;

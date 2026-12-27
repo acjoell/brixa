@@ -128,13 +128,18 @@ describe("runPrompts", () => {
         .mockResolvedValueOnce(true);
       inputMock.mockResolvedValue("./my-app");
 
-      confirmMock.mockResolvedValueOnce(true);
+      confirmMock.mockResolvedValueOnce(true).mockResolvedValueOnce(true);
       await expect(runPrompts()).resolves.toMatchObject({
         auth: true,
         authTransport: mode,
         rbac: true,
+        totp: true,
       });
       expect(confirmMock).toHaveBeenLastCalledWith({
+        message: expect.stringContaining("TOTP"),
+        default: false,
+      });
+      expect(confirmMock).toHaveBeenCalledWith({
         message: expect.stringContaining("RBAC"),
         default: false,
       });
@@ -191,9 +196,9 @@ describe("runPrompts", () => {
       expect(inputMock).toHaveBeenCalledTimes(mode === "public" ? 2 : 1);
       expect(selectMock).toHaveBeenCalledTimes(5);
       expect(selectMock).toHaveBeenLastCalledWith(expect.objectContaining({ default: "local" }));
-      expect(confirmMock).toHaveBeenCalledTimes(mode === "public" ? 6 : 5);
+      expect(confirmMock).toHaveBeenCalledTimes(mode === "public" ? 7 : 6);
       if (mode === "public")
-        expect(confirmMock).toHaveBeenLastCalledWith({
+        expect(confirmMock).toHaveBeenCalledWith({
           message: "¿Permitir registro público con Google?",
           default: false,
         });

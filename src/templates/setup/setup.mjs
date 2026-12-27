@@ -13,6 +13,7 @@ const reserved = ["MIGRATION_DATABASE_URL", "PGPASSWORD", "PGPASSFILE"];
 const secretNames = [...reserved, "POSTGRES_PASSWORD", "DATABASE_URL", "LOGIN_ABUSE_HMAC_KEY"];
 
 // @@INSERT:providerSecrets@@
+// @@INSERT:factorSecrets@@
 class SetupError extends Error {}
 const fail = (message) => {
   throw new SetupError(message);
@@ -90,6 +91,7 @@ function pendingValues(content, creating) {
     if (!/^[a-f0-9]{64}$/.test(values.LOGIN_ABUSE_HMAC_KEY ?? ""))
       issues.push("LOGIN_ABUSE_HMAC_KEY");
     // @@INSERT:providerConfig@@
+// @@INSERT:factorConfig@@
     const dockerTls = project.docker && project.modality === "fullstack";
     const origin = URL.parse(values.AUTH_PUBLIC_ORIGIN ?? "");
     const local =
@@ -166,6 +168,7 @@ async function prepareEnvironment(directory) {
   if (project.auth && example.LOGIN_ABUSE_HMAC_KEY)
     fail("Retira LOGIN_ABUSE_HMAC_KEY de .env.example y guárdala solo en un .env privado.");
   // @@INSERT:providerExample@@
+// @@INSERT:factorExample@@
   const generatedKey =
     project.auth && (project.docker || process.env.LOGIN_ABUSE_HMAC_KEY === undefined);
   if (generatedKey)

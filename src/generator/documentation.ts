@@ -444,6 +444,29 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
 
   const authentication = doc(
     "# Autenticación",
+    options.totp
+      ? doc(
+          "## Segundo factor voluntario",
+          "El alta requiere sesión, contraseña actual" +
+            (options.google ? " o nueva acreditación Google para cuentas sin contraseña" : "") +
+            " y confirmación del primer código. Configura el autenticador con la clave Base32 o la URI privada, SHA-1, seis cifras y 30 segundos. Sincroniza el reloj. Guarda los diez respaldos fuera del dispositivo, solo se muestran una vez. Cambiar el factor o los respaldos cierra las sesiones. Usa el siguiente código para volver a entrar.",
+          options.modality === "fullstack"
+            ? "En Account settings gestiona el autenticador. Para recuperar tras perderlo, inicia sesión y elige la opción de respaldo. Los enlaces administrados conservan el segundo factor. El principal inscrito debe aportar un código vigente al emitirlos."
+            : "",
+          "GET /auth/totp requiere sesión. POST /auth/totp recibe JSON con action. Para setup, replace, regenerate o disable envía confirmed=true y la prueba primaria. Salvo setup añade el code vigente. Ante 202 de inscripción usa confirm con el nuevo code. Ante login 202 usa verify con code. Para recuperar usa restore con el respaldo y después confirm con el nuevo TOTP. Cancelar con cancel. Cinco intentos y cinco minutos por desafío, diez intentos por cuenta en 15 minutos. El desafío nunca concede acceso. No registres cuerpos, cookies ni respuestas.",
+          cookie
+            ? "Usa el mismo origen y X-Requested-With como en login. El navegador recibe el desafío en una cookie HttpOnly Secure separada."
+            : "Conserva challenge de la última respuesta 202 solo en memoria y envíalo en el JSON. Conserva Authorization de la sesión para confirmar el alta o sustitución desde una sesión. Solo verify emite el token de acceso tras un desafío de login.",
+          "Si el principal pierde también sus respaldos, verifica su identidad por separado y ejecuta npm run auth:recover-admin -- --emergency-totp desde la terminal operativa. Confirma REINSCRIBIR y cambia la contraseña. El siguiente acceso exige action emergency y confirm, entrega nuevos respaldos y requiere volver a entrar. Sin excepción para terceros.",
+          "### Custodia y rotación",
+          "En Linux setup genera AUTH_TOTP_ENCRYPTION_KEY al crear .env para una base nueva. Son 32 bytes aleatorios en 64 caracteres hexadecimales minúsculos. Guárdala solo en backend y respáldala cifrada por separado. Al restaurar, recupera la clave de esa copia antes de arrancar. Una clave distinta bloquea el inicio con factores inscritos. No la sustituyas para recuperar un autenticador.",
+          "Detén todos los procesos y respalda la BD y la clave. Desde el backend proporciona en el entorno privado la clave vigente y otra independiente en AUTH_TOTP_NEXT_KEY. Usa " +
+            (options.database === "postgres"
+              ? "MIGRATION_DATABASE_URL con table_owner"
+              : "DATABASE_URL del archivo privado") +
+            " y ejecuta npm run auth:rotate-totp-key. El comando recifra y cancela desafíos en una transacción auditada. Solo tras confirmar el éxito cambia AUTH_TOTP_ENCRYPTION_KEY, respalda la nueva, retira AUTH_TOTP_NEXT_KEY y reinicia. Ante un resultado incierto mantén el servicio detenido y verifica la pareja BD y clave antes de restaurar.",
+        )
+      : "",
     options.google
       ? "## Google\n\nCrea un cliente OAuth web y registra exactamente el origen HTTPS de AUTH_PUBLIC_ORIGIN seguido de /api/auth/google/callback. Usa el mismo origen para /activate. Configura GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET solo en el entorno del backend (con Compose, .env privado de raíz). No uses VITE_*. Limita AUTH_TRUSTED_PROXIES a las IP del proxy que sobrescribe X-Forwarded-Proto. Excluye consultas, cuerpos, cookies y respuestas de estas rutas de logs y telemetría. El retorno no debe cargar analítica. No uses el proxy HTTP de desarrollo para el canje.\n\nEl principal usa solo contraseña. Una invitación requiere la cuenta Google con el correo invitado. Para acreditar la dirección se solicita openid email y se exige correo verificado de Gmail o Workspace con dominio hd coincidente. El inicio de sesión usa issuer y sub. Nunca se vincula por correo. Prueba el recorrido real en un entorno aislado antes de desplegar." +
           (options.googleOnly

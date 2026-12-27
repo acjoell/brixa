@@ -623,6 +623,7 @@ async function composeDockerEnv(outputDir: string, options: UserOptions): Promis
         '      AUTH_ADMIN_DENIAL_WINDOW_MINUTES: "${AUTH_ADMIN_DENIAL_WINDOW_MINUTES-15}"\n' +
         '      LOGIN_ABUSE_HMAC_KEY: "${LOGIN_ABUSE_HMAC_KEY-}"\n' +
         '      AUTH_TRUSTED_PROXIES: "${AUTH_TRUSTED_PROXIES-}"\n' +
+        (options.totp ? '      AUTH_TOTP_ENCRYPTION_KEY: "${AUTH_TOTP_ENCRYPTION_KEY-}"\n' : "") +
         (options.google
           ? '      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID-}"\n      GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET-}"\n'
           : "") +
@@ -633,6 +634,7 @@ async function composeDockerEnv(outputDir: string, options: UserOptions): Promis
       await appendEnvBlock(
         envPath,
         AUTH_ENV_EXAMPLE +
+          (options.totp ? "AUTH_TOTP_ENCRYPTION_KEY=\n" : "") +
           (options.google ? GOOGLE_ENV : "") +
           "AUTH_PUBLIC_ORIGIN=https://localhost:8443\n",
         "auth",
@@ -738,6 +740,7 @@ async function applyAuthUiOverlay(
   google: boolean,
   googleOnly: boolean,
   publicRegistration: boolean,
+  totp: boolean,
 ): Promise<void> {
   const overlay = path.join(templatesDir(), "auth-ui");
   await copyDir(path.join(overlay, language), frontend, path.basename(frontend));
@@ -764,6 +767,57 @@ async function applyAuthUiOverlay(
           landing: [{ contributor: "auth-ui", lines: ["Welcome,"] }],
         }
       : { imports: [], landing: [] };
+  const totpUi = path.join(templatesDir(), "totp-ui");
+  const client = path.join(authDir, "authClient." + language);
+  await fs.writeFile(
+    client,
+    resolveInsertionPoints(
+      await fs.readFile(client, "utf8"),
+      totp
+        ? {
+            challengeStatus: [
+              { contributor: "totp-ui", lines: ["...(operation==='login'?[202]:[]),"] },
+            ],
+            challenge: [
+              {
+                contributor: "totp-ui",
+                lines: [
+                  "if(operation==='login'&&responseResult.kind==='ok'&&responseResult.data.status===202){",
+                  " const reply=await readJson(responseResult.data,signal)",
+                  " if(reply.kind==='ok'&&reply.data&&typeof reply.data==='object'&&'purpose' in reply.data){",
+                  " globalThis.location.replace(reply.data.purpose==='emergency'?'/login/totp?enroll':'/login/totp')",
+                  " return {kind:'aborted'}",
+                  " }",
+                  " return {kind:'unexpected_response',status:202}",
+                  "}",
+                ],
+              },
+            ],
+          }
+        : {},
+    ),
+  );
+  if (totp) {
+    for (const dir of [language, "shared"])
+      await copyDir(path.join(totpUi, dir), frontend, path.basename(frontend));
+    insertions.imports.push({
+      contributor: "totp-ui",
+      lines: [
+        `import { TotpSettings, TotpChallenge, RecoveryCode } from './features/auth/Totp.${ext}'`,
+        "import totpLabels from './features/auth/totp.json'",
+        ...(google ? [`import { start } from './features/auth/googleStart.js'`] : []),
+      ],
+    });
+    insertions.landing.push({
+      contributor: "totp-ui",
+      lines: [
+        "security: TotpSettings,",
+        "recoveryCode: RecoveryCode,",
+        "challenge: {path:'/login/totp',title:(t)=>t('auth.totp.title',totpLabels.title),element:<TotpChallenge/>},",
+        ...(google ? ["reauthenticate: ()=>start({}, 'totp'),"] : []),
+      ],
+    });
+  }
   const googleUi = path.join(templatesDir(), "google-ui");
   if (google) {
     for (const dir of [language, "shared"])
@@ -861,6 +915,20 @@ async function applyAuthUiOverlay(
       },
     ];
   }
+  if (totp)
+    loginTests.methodTests = [
+      ...(loginTests.methodTests ?? []),
+      {
+        contributor: "totp-ui",
+        lines: [
+          "it('ofrece el segundo paso fuera del espacio protegido',()=>{",
+          "const html=renderRoute('/login/totp',{status:'unauthenticated'})",
+          "expect(html).toContain('one-time-code')",
+          "expect(html).not.toContain(messages.appWelcome)",
+          "})",
+        ],
+      },
+    ];
   await fs.writeFile(test, resolveInsertionPoints(await fs.readFile(test, "utf-8"), loginTests));
   if (rbac)
     for (const suite of ["admin", "roles"]) {
@@ -886,6 +954,13 @@ async function applyAuthUiOverlay(
             : path.join(admin, "es.json");
         auth.admin = JSON.parse(await fs.readFile(file, "utf-8")) as unknown;
       }
+      if (totp)
+        auth.totp = JSON.parse(
+          await fs.readFile(
+            locale === "en" ? path.join(authDir, "totp.json") : path.join(totpUi, "es.json"),
+            "utf8",
+          ),
+        ) as unknown;
       if (google) {
         const file =
           locale === "en" ? path.join(authDir, "google.json") : path.join(googleUi, "es.json");
@@ -953,14 +1028,17 @@ async function documentAuthRoutes(backendDir: string, options: UserOptions, rbac
       },
     };
   const credential = { type: "string", format: "password", maxLength: 128 };
-  const requestBody = (properties: Record<string, unknown>) => ({
+  const requestBody = (
+    properties: Record<string, unknown>,
+    required = Object.keys(properties),
+  ) => ({
     required: true,
     content: {
       "application/json": {
         schema: {
           type: "object",
           properties,
-          required: Object.keys(properties),
+          required,
           additionalProperties: false,
         },
       },
@@ -1042,6 +1120,9 @@ async function documentAuthRoutes(backendDir: string, options: UserOptions, rbac
         }),
         responses: {
           ...rejected,
+          ...(options.totp
+            ? { 202: { description: "Segundo factor pendiente. Sin acceso." } }
+            : {}),
           ...(bearer ? { 200: jsonResponse("token") } : { 204: noContent }),
           429: { description: "Límite de intentos alcanzado", ...retry },
           503: { description: "Verificación saturada", ...retry },
@@ -1207,12 +1288,16 @@ async function documentAuthRoutes(backendDir: string, options: UserOptions, rbac
           ...secured,
           ...csrf,
           summary: "Bloquear y emitir un enlace privado como principal",
-          requestBody: requestBody({
-            userId: { type: "string", format: "uuid" },
-            password: credential,
-            verified: { type: "boolean", enum: [true] },
-            confirmed: { type: "boolean", enum: [true] },
-          }),
+          requestBody: requestBody(
+            {
+              userId: { type: "string", format: "uuid" },
+              password: credential,
+              ...(options.totp ? { code: credential } : {}),
+              verified: { type: "boolean", enum: [true] },
+              confirmed: { type: "boolean", enum: [true] },
+            },
+            ["userId", "password", "verified", "confirmed"],
+          ),
           responses: { ...errors, 200: jsonResponse("url") },
         },
       },
@@ -1232,6 +1317,64 @@ async function documentAuthRoutes(backendDir: string, options: UserOptions, rbac
           responses: { ...errors, 204: noContent },
         },
       },
+    });
+  }
+  if (options.totp) {
+    Object.assign(spec.paths, {
+      "/auth/totp": {
+        get: {
+          ...secured,
+          summary: "Estado del autenticador",
+          responses: { ...rejected, 200: { description: "Estado del factor propio" } },
+        },
+        post: {
+          ...csrf,
+          summary: "Gestionar o verificar el autenticador según sesión o desafío",
+          requestBody: requestBody(
+            {
+              action: {
+                type: "string",
+                enum: [
+                  "setup",
+                  "replace",
+                  "disable",
+                  "regenerate",
+                  "verify",
+                  "restore",
+                  "confirm",
+                  "emergency",
+                  "cancel",
+                ],
+              },
+              password: credential,
+              code: credential,
+              confirmed: { type: "boolean", enum: [true] },
+              ...(bearer ? { challenge: credential } : {}),
+            },
+            ["action"],
+          ),
+          responses: {
+            ...rejected,
+            200: { description: "Lote único de respaldos o token Bearer según acción" },
+            202: { description: "Desafío pendiente" },
+            204: noContent,
+            429: { description: "Límite de intentos", ...retry },
+          },
+        },
+      },
+      ...(options.google
+        ? {
+            "/auth/google/totp": {
+              post: {
+                ...secured,
+                ...csrf,
+                summary: "Reacreditar Google para configurar TOTP",
+                requestBody: requestBody({}),
+                responses: { ...rejected, 200: jsonResponse("url") },
+              },
+            },
+          }
+        : {}),
     });
   }
   if (options.google) {
@@ -1321,7 +1464,13 @@ async function documentAuthRoutes(backendDir: string, options: UserOptions, rbac
             ...errors,
             200: { description: "Vínculo confirmado" },
             201: { description: "Cuenta acreditada. Iniciar sesión por separado." },
-            202: { description: "Acreditación para la primera contraseña" },
+            202: {
+              description:
+                "Acreditación para la primera contraseña" + (options.totp ? " o desafío TOTP" : ""),
+            },
+            ...(options.totp
+              ? { 203: { description: "Google acreditado para gestionar TOTP" } }
+              : {}),
             204: noContent,
             409: { description: "Cancelación" },
           },
@@ -1564,7 +1713,19 @@ async function applyAuthOverlay(
     ? mergePackageJson(local, { dependencies: { "openid-client": "6.9.1" } }, "google")
     : local;
   if (options.totp)
-    merged = mergePackageJson(merged, { dependencies: { otpauth: "9.6.0" } }, "totp");
+    merged = mergePackageJson(
+      merged,
+      {
+        dependencies: { otpauth: "9.6.0" },
+        scripts: {
+          "auth:rotate-totp-key":
+            language === "ts"
+              ? "node --import tsx src/auth/rotate-totp.ts"
+              : "node src/auth/rotate-totp.js",
+        },
+      },
+      "totp",
+    );
   const persistence = path.join(templatesDir(), `auth-${database}`);
   if (database === "postgres") {
     await fs.copyFile(
@@ -1595,6 +1756,7 @@ async function applyAuthOverlay(
   await appendEnvBlock(
     path.join(backendDir, ".env.example"),
     AUTH_ENV_EXAMPLE +
+      (options.totp ? "AUTH_TOTP_ENCRYPTION_KEY=\n" : "") +
       (options.google ? GOOGLE_ENV : "") +
       (composeRoot === backendDir
         ? "AUTH_PUBLIC_ORIGIN=https://app.example.test\n"
@@ -1642,9 +1804,25 @@ async function applySetup(options: UserOptions): Promise<void> {
   const provider = (...lines: string[]) => [{ contributor: "google", lines }];
   await fs.writeFile(
     path.join(scripts, "setup.mjs"),
-    resolveInsertionPoints(
-      await fs.readFile(path.join(setup, "setup.mjs"), "utf8"),
-      options.google
+    resolveInsertionPoints(await fs.readFile(path.join(setup, "setup.mjs"), "utf8"), {
+      ...(options.totp
+        ? {
+            factorSecrets: provider(
+              'secretNames.push("AUTH_TOTP_ENCRYPTION_KEY","AUTH_TOTP_NEXT_KEY");',
+            ),
+            factorConfig: provider(
+              'if(!/^[a-f0-9]{64}$/.test(values.AUTH_TOTP_ENCRYPTION_KEY??"")||values.AUTH_TOTP_ENCRYPTION_KEY===values.LOGIN_ABUSE_HMAC_KEY)issues.push("AUTH_TOTP_ENCRYPTION_KEY");',
+            ),
+            factorExample: provider(
+              'if(example.AUTH_TOTP_ENCRYPTION_KEY)fail("Retira AUTH_TOTP_ENCRYPTION_KEY de .env.example.");',
+              "if(project.docker||process.env.AUTH_TOTP_ENCRYPTION_KEY===undefined){",
+              'view.warn("Clave TOTP nueva solo para una BD nueva. Si restauras datos, recupera la clave original antes de iniciar.");',
+              'content=setExampleValue(content,"AUTH_TOTP_ENCRYPTION_KEY",randomBytes(32).toString("hex"));',
+              "}",
+            ),
+          }
+        : {}),
+      ...(options.google
         ? {
             providerSecrets: provider(
               'const credentials = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"];',
@@ -1671,8 +1849,8 @@ async function applySetup(options: UserOptions): Promise<void> {
                 lines: ['next.push("http://localhost:5173 (puerto habitual)");'],
               },
             ],
-          },
-    ),
+          }),
+    }),
   );
   if (docker)
     await fs.copyFile(
@@ -1835,6 +2013,7 @@ export async function generate(input: UserOptions): Promise<GenerateResult> {
           options.google === true,
           !!options.googleOnly,
           !!options.publicRegistration,
+          !!options.totp,
         );
       }
       await composeFrontendInsertionPoints(frontendDest, language, options);
@@ -2371,6 +2550,8 @@ async function composePersistence(backend: string, options: UserOptions, rbac: b
       const folder = path.join(templatesDir(), "totp-" + database);
       for (const dir of [folder, path.join(templatesDir(), "totp")])
         await copyDir(path.join(dir, language), backend, path.basename(backend));
+      await compose("auth/totp-crypto", {});
+      await compose("auth/rotate-totp", {});
       await appendTotpMigration(folder, history, recoveryTag, journal.entries, postgres);
     }
     await fs.writeFile(journalFile, JSON.stringify(journal, null, 2) + "\n");
@@ -2872,6 +3053,7 @@ async function composeFrontendInsertionPoints(
 
 export function formatGenerateError(error: GenerateError): string {
   switch (error.kind) {
+    case "invalid_totp":
     case "invalid_google":
     case "rbac_requires_auth":
     case "auth_requires_backend_database":
@@ -2916,6 +3098,7 @@ export function nextStepsMessage(
   google?: boolean,
   googleOnly?: boolean,
   publicRegistration?: boolean,
+  totp?: boolean,
 ): string {
   const name = path.basename(outputDir);
 
@@ -2934,6 +3117,7 @@ export function nextStepsMessage(
           google,
           googleOnly,
           publicRegistration,
+          totp,
           publicOrigin,
           authAppMode:
             auth && modality === "fullstack" ? (authAppMode ?? DEFAULT_AUTH_APP_MODE) : undefined,

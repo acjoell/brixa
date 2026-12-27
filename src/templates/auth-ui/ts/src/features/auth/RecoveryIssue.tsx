@@ -1,3 +1,4 @@
+import { navigation } from '../../navigation.tsx'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { apiRequest, readJson } from '../../http.js'
@@ -44,6 +45,7 @@ export function RecoveryIssue({ target, onIssued }: { target?: string; onIssued?
     const response = await apiRequest(root + 'issue', 'POST', [200], undefined, {
       userId,
       password: data.get('password'),
+      ...(data.has('code') ? { code: data.get('code') } : {}),
       verified: data.has('verified'),
       confirmed: data.has('confirmed'),
     })
@@ -119,6 +121,7 @@ export function RecoveryIssue({ target, onIssued }: { target?: string; onIssued?
             showLabel={label('showPassword')}
             hideLabel={label('hidePassword')}
           />
+          {navigation.recoveryCode && <navigation.recoveryCode />}
           <label>
             <input type="checkbox" required name="verified" /> {label('verifiedOwner')}
           </label>

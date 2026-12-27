@@ -108,6 +108,25 @@ async function account(checkInvalid = true) {
 }
 const verify = (proof, code) => request({ action: "verify", code }, "", proof.challenge);
 try {
+  if (!pg) {
+    const checked = await account(false);
+    tick();
+    const challenge = await checked.login();
+    runtime.client.exec(
+      "CREATE TRIGGER fixture_fail BEFORE INSERT ON audit_log_system WHEN NEW.event='login_succeeded' BEGIN SELECT RAISE(ABORT,'fixture'); END",
+    );
+    try {
+      assert.equal((await verify(challenge, otp(checked.seed))).status, 500);
+    } finally {
+      runtime.client.exec("DROP TRIGGER fixture_fail");
+    }
+    assert.equal((await verify(challenge, otp(checked.seed))).status, valid);
+    const pending = await checked.login();
+    await db.update(users).set({ status: "disabled" }).where(eq(users.id, checked.id));
+    tick();
+    assert.equal((await verify(pending, otp(checked.seed))).status, 401);
+    console.log("OK audit rollback and disabled account");
+  }
   const a = await account();
   const proof = await a.login();
   assert.equal(proof.status, 202);

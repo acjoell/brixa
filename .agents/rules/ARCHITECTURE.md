@@ -326,3 +326,7 @@ El UUID y el estado de users son independientes de password_hash. recovery_metho
 D-140 compone el alta únicamente en Fullstack público con Google y selección explícita. El servidor distingue el alta de una invitación ligada a enlace. Ambos caminos comparten el canje OIDC y la activación transaccional. Solo el alta pública añade insertSession y login_succeeded tras acreditar la identidad, con entrega posterior mediante el transporte de login (204). Invitación y recuperación conservan el retorno 201 a login.
 
 En Fullstack con Auth, navigation aporta la entrada alternativa /signup solo con registro seleccionado. La ruta protegida /app/account agrupa los métodos disponibles y enlaza el cambio de contraseña local. El retorno Google 202 vuelve allí para completar la primera contraseña. Workspace conserva las entradas de negocio y administración. Sin RBAC la emisión de enlaces se presenta al principal en la sección de cuenta, con autorización en servidor.
+
+### T-028 · Segundo factor opcional
+
+El generador compone el overlay TOTP únicamente con Auth y selección expresa. Tanto contraseña como Google consultan el factor bajo bloqueo de cuenta antes de emitir sesión. Los desafíos, factores y resúmenes de respaldo usan las transacciones y auditoría existentes. Un desafío no produce ActorContext. Account settings administra el factor propio sin permisos RBAC y la ruta de verificación queda fuera del espacio protegido. La emergencia del principal reside en la consola operativa. Véanse [D-141 y D-142](../../docs/t028.md).

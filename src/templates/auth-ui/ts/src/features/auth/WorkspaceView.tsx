@@ -85,6 +85,9 @@ export function AccountView({ changePassword = false }: { changePassword?: boole
           <p role="status">{label(methods === null ? 'communicationError' : 'operationPending')}</p>
         )}
         {!changePassword && navigation.accountMethods}
+        {!changePassword && methods && navigation.security && (
+          <navigation.security local={methods.local} reauthenticate={navigation.reauthenticate} />
+        )}
         {methods?.canIssue && navigation.recoveryAction}
         <Link
           className="border-t border-line py-3 font-semibold text-accent hover:underline"

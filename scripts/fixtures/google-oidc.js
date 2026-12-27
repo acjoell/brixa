@@ -22,6 +22,7 @@ const writer = pg ? db : write.sqliteActivationDatabase({ url: process.env.DATAB
 const origin = "https://app.example.test",
   clientId = "test.apps.googleusercontent.com";
 const env = {
+  AUTH_TOTP_ENCRYPTION_KEY: process.env.AUTH_TOTP_ENCRYPTION_KEY,
   AUTH_PUBLIC_ORIGIN: origin,
   AUTH_TRUSTED_PROXIES: "127.0.0.1",
   ACTIVATION_PAGE_URL: origin + "/activate",
@@ -121,8 +122,14 @@ function post(path, data, cookies = "", source = origin) {
 }
 async function start(session = "", fault = "", hook, intent) {
   const res = await post(
-    intent?.purpose === "signup" ? "/google/signup" : "/google/start",
-    intent ?? (session ? { purpose: "link", password } : { purpose: "login" }),
+    intent?.purpose === "totp"
+      ? "/google/totp"
+      : intent?.purpose === "signup"
+        ? "/google/signup"
+        : "/google/start",
+    intent?.purpose === "totp"
+      ? {}
+      : (intent ?? (session ? { purpose: "link", password } : { purpose: "login" })),
     session,
   );
   assert.equal(res.status, 200);
@@ -131,7 +138,7 @@ async function start(session = "", fault = "", hook, intent) {
   const params = url.searchParams;
   assert.equal(
     params.get("scope"),
-    intent && intent.purpose !== "first" ? "openid email" : "openid",
+    intent && !["totp", "first"].includes(intent.purpose) ? "openid email" : "openid",
   );
   assert.equal(params.get("code_challenge_method"), "S256");
   const code = randomUUID();
@@ -294,7 +301,39 @@ async function checkSignup() {
   console.log("OK public registration", exchanges);
 }
 try {
-  if (lifecycle === "signup" || lifecycle === "private") await checkSignup();
+  if (lifecycle === "totp") {
+    const { TOTP, Secret } = await import("otpauth");
+    const claims = { email: randomUUID() + "@gmail.com", sub: randomUUID() };
+    const signup = await (await start("", claims, undefined, { purpose: "signup" })).finish();
+    assert.equal(signup.status, 204);
+    const session = cookie(signup, "");
+    const input = { action: "setup", confirmed: true };
+    assert.equal((await post("/totp", input, session)).status, 403);
+    const primary = await (await start(session, claims, undefined, { purpose: "totp" })).finish();
+    assert.equal(primary.status, 203);
+    const proof = cookie(primary, "-totp-primary");
+    const setup = await post("/totp", input, session + "; " + proof);
+    assert.equal(setup.status, 202);
+    const factor = new TOTP({ secret: Secret.fromBase32((await setup.json()).seed) });
+    const confirm = await post(
+      "/totp",
+      { action: "confirm", code: factor.generate({ timestamp: Date.now() - 30000 }) },
+      session + "; " + cookie(setup, "-totp"),
+    );
+    assert.equal(confirm.status, 200);
+    assert.equal((await confirm.json()).codes.length, 10);
+    const login = await (await start("", claims)).finish();
+    assert.equal(login.status, 202);
+    assert.equal(cookie(login, ""), undefined);
+    const verified = await post(
+      "/totp",
+      { action: "verify", code: factor.generate() },
+      cookie(login, "-totp"),
+    );
+    assert.equal(verified.status, 204);
+    assert.ok(cookie(verified, ""));
+    console.log("OK Google TOTP");
+  } else if (lifecycle === "signup" || lifecycle === "private") await checkSignup();
   else if (lifecycle) await checkLifecycle();
   else {
     const response = await fetch(base + "/google/callback?code=example-private-code", {
