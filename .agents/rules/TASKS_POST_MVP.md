@@ -21,6 +21,8 @@
 
 ## 2. Estados y aprobación
 
+**Hito de publicación v0.4.0 (D-143).** Agrupa la consolidación desarrollada durante v0.3.x. Se mantienen las exclusiones de la etapa y el aplazamiento de T-014c y T-014d sin versión asignada.
+
 Se mantienen los estados de `TASKS.md` (`PENDIENTE`, `EN PROGRESO`, `BLOQUEADA`, `COMPLETADA`), como exige su sección 2. Para distinguir el nivel de acuerdo se añade el campo **Aprobación**:
 
 | Aprobación | Significado |
@@ -77,7 +79,7 @@ En v0.3.x, **aprobado** indica qué se autorizó, **implementado** exige código
 | T-024 | COMPLETADA | Identidad y vinculación aceptadas (D-136). Evidencia focalizada en §7 |
 | T-025 | COMPLETADA | Aceptado el alcance inicial (D-137). Prueba real focalizada con límites y acreditación integral pendiente (§7) |
 | T-026 y T-027 | COMPLETADAS | Aceptación definitiva. Verificación focalizada y límites en §7 |
-| T-028 | COMPLETADA | Implementación focalizada aceptada. Alcance y límites en §7 |
+| T-028 | COMPLETADA | Cierre funcional aceptado. Alcance y límites en §7 |
 | T-030 | COMPLETADA | A–D e incrementos ①–③ aceptados dentro del alcance verificado |
 | T-031 | COMPLETADA | T-029 completada. Independiente de las extensiones de Auth |
 | T-032 | PENDIENTE | Frontend. Diseño PWA pendiente de aprobación |
@@ -1067,7 +1069,11 @@ Se generaron y validaron cuatro muestras aisladas sin instalar dependencias: ful
 
 **T-026 y T-027 · INV-11.** Implementadas conforme a D-138 a D-140. [Verificación focalizada](../../docs/t026-t027.md) en PostgreSQL TS y SQLite JS/TS. La limitación de contraseña de la evidencia histórica anterior corresponde al alcance inicial. Aceptación definitiva. Verificada la migración PostgreSQL desde 0005 y la recuperación posterior, con los límites del informe. Completados los cuatro recorridos reales en JS SQLite RBAC con el contrato anterior. Acceso directo tras alta probado por separado con proveedor simulado. Acceso directo tras alta verificado también con Google real en el proyecto de T-028. Sigue pendiente la acreditación integral. Ninguna de estas comprobaciones acredita MFA.
 
-**T-028 · INV-12.** [Implementación y evidencia](../../docs/t028.md) de TOTP opcional. Se verificaron cookies en TS PostgreSQL con RBAC, Bearer en JS SQLite sin RBAC, OIDC firmado simulado, recuperación, rotación y composición de Account settings. Implementación focalizada aceptada. En Fullstack TS PostgreSQL con RBAC se comprobó el alta con sesión directa, la inscripción por QR y el acceso por Google y por contraseña con TOTP. Reinscripción real con respaldo omitida por decisión del responsable. Acreditación integral por variante pendiente. Sin modificación del inventario acreditado.
+**T-028 · INV-12.** [Implementación y evidencia](../../docs/t028.md) de TOTP opcional. Se verificaron cookies en TS PostgreSQL con RBAC, Bearer en JS SQLite sin RBAC, OIDC firmado simulado, recuperación, rotación y composición de Account settings. Cierre funcional aceptado. En Fullstack TS PostgreSQL con RBAC se comprobó el alta con sesión directa, la inscripción por QR y el acceso por Google y por contraseña con TOTP. Reinscripción real con respaldo omitida por decisión del responsable. Acreditación integral por variante pendiente. Sin modificación del inventario acreditado.
+
+**Consolidación final de Auth.** La observación de cero contraseñas y cero sesiones es compatible con la revocación tras inscribir el factor y con el desafío previo a la segunda prueba. En TS SQLite con cookies, sin RBAC, se amplió temporalmente la fixture google-oidc.js en modo totp con bootstrap y proveedor simulado con firma real. Para el mismo UUID con passwordHash nulo, Google sin factor devolvió 204 y sesión persistida. Con factor devolvió 202, sin sesión ni nuevo login_succeeded hasta el TOTP válido. En ambos casos se comprobó el UUID en /session, acceso a /recovery/status, logout auditado y rechazo posterior. Sin cambio de seguridad.
+
+Account settings separa métodos y seguridad. Acciones bajo demanda, entrada TOTP única y respaldos en lista. Build, lint, i18n y AuthApp en cuatro frontends generados (TS y JS mixtos con alta y MFA, TS local y JS Google exclusivo sin alta ni MFA). Chromium con respuestas sintéticas a 360, 768 y 1366 px, español claro e inglés oscuro. Sin desbordamiento horizontal de página. Comprobados foco, teclado, errores, carga, copia exacta con portapapeles simulado y entrada de seis cifras en bloque. Pegado nativo sin confirmar en el navegador aislado. Estos datos complementan la evidencia real anterior y mantienen sus límites.
 
 **Alcance diferido de D-111.** Se conserva el historial de identificadores (correo, teléfono y nombre de usuario), OTP y canales opcionales. En v0.3.x quedan fuera inicio de sesión y verificación por teléfono, OTP por SMS, proveedores SMS, recuperación autónoma por correo o SMS, SMTP, correo transaccional y comunicaciones automatizadas. Las aplicaciones pueden usar teléfonos y correos como datos de negocio.
 

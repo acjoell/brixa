@@ -2514,3 +2514,9 @@ Contrato aprobado. Auth opcional, factor individual por UUID sin políticas de r
 ### D-142 — Recuperación TOTP y excepción del principal (INV-12)
 
 Diez respaldos aleatorios de 128 bits con resumen SHA-256. La primaria y un respaldo reservado temporalmente solo permiten reinscribir, con consumo al confirmar, sustitución del lote y revocación atómicos. Regeneración con sesión, primaria y TOTP vigentes. T-027 conserva MFA y exige también TOTP al emisor inscrito. Extensión aprobada de D-109 únicamente para el principal mediante auth:recover-admin --emergency-totp en terminal privilegiada, confirmación explícita y contraseña distinta. Tras invalidar factor, respaldos, sesiones y desafíos se exige reinscripción antes de obtener acceso. No hay emergencia HTTP ni delegación. Ver [procedimiento](../../docs/t028.md).
+
+### D-143 — Objetivo de publicación de la consolidación
+
+**Aprobada.** Publicar como v0.4.0 el alcance de consolidación trabajado durante v0.3.x. Incluye modularidad, seguridad transaccional, auditoría extensible, calidad del frontend y Auth, con PWA opcional, estabilidad y DX pendientes de completar según el roadmap. Se conserva D-017. El incremento de versión corresponde a la preparación final de publicación.
+
+Esta decisión reemplaza únicamente la previsión de versiones de D-128. Multitenancy permanece pospuesto sin versión asignada. T-014c sigue técnicamente habilitada y sin iniciar. T-014d depende de T-014b1 y T-014c. Se mantienen los contratos y las condiciones de retorno de D-133.

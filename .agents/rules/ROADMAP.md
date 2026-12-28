@@ -23,6 +23,8 @@ Por decisión D-044, la Fase 6 (publicación) se ejecuta antes que la Fase 5 (se
 
 ## Consolidación v0.3.x
 
+**Objetivo de publicación [v0.4.0](DECISIONS.md#d-143--objetivo-de-publicación-de-la-consolidación).** La denominación v0.3.x identifica la etapa de trabajo posterior a v0.3.0. T-030, T-031 y el alcance funcional de Auth están cerrados. Quedan PWA opcional, estabilidad, DX y las comprobaciones de cierre. La versión del paquete se actualizará al preparar la publicación.
+
 **Dirección aprobada tras INV-09 e INV-10 (D-128 a D-133).** v0.3.0 está publicada en GitHub. La etapa busca reducir el trabajo de crear y mantener aplicaciones reales. La estabilidad y la experiencia de desarrollo (DX) son prioritarias desde el primer incremento. Los grupos son orientativos y pueden combinarse con aprobación. Las mejoras independientes del frontend pueden avanzar sin esperar a todas las extensiones de Auth. D-017 rige cada release según su alcance, sin versiones individuales ni plazos prefijados.
 
 ### 1. Consolidación arquitectónica · T-030
@@ -40,7 +42,7 @@ T-031 cerrada y aceptada con [verificación focalizada y límites documentados](
 
 ### 3. Ampliación funcional de Auth · T-024 a T-028
 
-Aplicar [el alcance actualizado de D-111](TASKS_POST_MVP.md#extensiones-futuras-de-auth-d-111) según D-131 y D-132. Conservar Auth y RBAC propios. Identidad y vinculación (T-024) y Google opcional (T-025) completados y aceptados en su alcance inicial con verificación focalizada satisfactoria según D-136 y D-137. Recorrido real de Google verificado con los límites de §7 del registro de tareas. Sigue pendiente la acreditación integral por variante. Registro Google opcional y recuperación administrada implementados según INV-11 (D-138 a D-140), con verificación focalizada. Aceptación definitiva. El estado de las pruebas reales se detalla en §7 del registro de tareas. MFA opcional con QR local aceptada en su alcance focalizado según INV-12 (D-141 y D-142), última ampliación funcional de Auth de esta etapa. Evaluar y aprobar componentes especializados antes de integrarlos.
+Aplicar [el alcance actualizado de D-111](TASKS_POST_MVP.md#extensiones-futuras-de-auth-d-111) según D-131 y D-132. Conservar Auth y RBAC propios. Identidad y vinculación (T-024) y Google opcional (T-025) completados y aceptados en su alcance inicial con verificación focalizada satisfactoria según D-136 y D-137. Recorrido real de Google verificado con los límites de §7 del registro de tareas. Sigue pendiente la acreditación integral por variante. Registro Google opcional y recuperación administrada implementados según INV-11 (D-138 a D-140), con verificación focalizada. Aceptación definitiva. El estado de las pruebas reales se detalla en §7 del registro de tareas. Cierre funcional aceptado de MFA opcional con QR local según INV-12 (D-141 y D-142), última ampliación funcional de Auth de esta etapa. Evaluar y aprobar componentes especializados antes de integrarlos.
 
 ### 4. PWA opcional · T-032
 
@@ -203,7 +205,7 @@ Estas capacidades no deben tratarse como simples fragmentos de código. Cada una
 
 **Evolución de Auth después de T-014a:** D-111 establece la dirección de las extensiones [T-024 a T-028](TASKS_POST_MVP.md#extensiones-futuras-de-auth-d-111). El alcance y estado de cada tarea se mantienen en ese registro.
 
-**Prioridad tras v0.3.0 ([D-128](DECISIONS.md#d-128--consolidación-antes-de-multitenancy)).** Consolidar arquitectura y extensibilidad, corregir deficiencias y mejorar la utilidad y la experiencia de desarrolladores y usuarios. Validar con productos reales en incrementos sujetos a aprobación y evidencia. v0.3.x es la familia prevista, sujeta a D-017. T-014c y T-014d se difieren por prioridad, con v0.4.0 como objetivo provisional. T-014d sigue dependiendo de T-014c.
+**Prioridad tras v0.3.0 ([D-128](DECISIONS.md#d-128--consolidación-antes-de-multitenancy)).** Consolidar arquitectura y extensibilidad, corregir deficiencias y mejorar la utilidad y la experiencia de desarrolladores y usuarios. Validar con productos reales en incrementos sujetos a aprobación y evidencia. D-143 fija v0.4.0 como objetivo de la consolidación. T-014c y T-014d se difieren por prioridad, sin versión asignada. T-014d sigue dependiendo de T-014c.
 
 ### Fase 6 — Publicación y mantenimiento
 
