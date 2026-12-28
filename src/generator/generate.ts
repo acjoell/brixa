@@ -8,6 +8,7 @@ import { writeProjectDocs } from "./documentation.js";
  * Aplica overlays opcionales (proxy fullstack, persistencia con PostgreSQL y Drizzle ORM).
  * Sin dependencias externas ni motor de plantillas.
  */
+import { validateTargetDir, formatTargetDirError, type TargetDirError } from "./files.js";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -31,6 +32,7 @@ import { resolveInsertionPoints, cleanupInsertionPoints, type InsertionMap } fro
 // ---------------------------------------------------------------------------
 
 export type GenerateError =
+  | { kind: "invalid_target_dir"; inner: TargetDirError }
   | { kind: "invalid_public_origin" }
   | AuthOptionsError
   | { kind: "unsupported_combination"; modality: string; language: string; database?: string }
@@ -1913,6 +1915,9 @@ export async function generate(input: UserOptions): Promise<GenerateResult> {
     };
   }
 
+  const target = await validateTargetDir(outputDir);
+  if (!target.ok) return { ok: false, error: { kind: "invalid_target_dir", inner: target.error } };
+
   // Resumen previo a la generación
   if (!isVerified(options)) {
     const label = variantLabel(options);
@@ -3068,6 +3073,8 @@ async function applyPwaOverlay(frontendDir: string, language: Language, name: st
 
 export function formatGenerateError(error: GenerateError): string {
   switch (error.kind) {
+    case "invalid_target_dir":
+      return formatTargetDirError(error.inner);
     case "invalid_totp":
     case "invalid_google":
     case "rbac_requires_auth":
@@ -3116,7 +3123,10 @@ export function nextStepsMessage(
   totp?: boolean,
   pwa?: boolean,
 ): string {
-  const name = path.basename(outputDir);
+  const directory = path.resolve(outputDir);
+  const changeDirectory = /^[\p{L}\p{N} ._:/\\-]+$/u.test(directory)
+    ? `  cd "${directory}"`
+    : "  Abre una terminal en el directorio del proyecto.";
 
   const variant =
     modality && language
@@ -3150,7 +3160,7 @@ export function nextStepsMessage(
   return [
     "",
     `✔ Proyecto creado en: ${outputDir}`,
-    `  cd "${name}"`,
+    changeDirectory,
     "  npm run setup  # Preparación opcional",
     "  Consulta el README.md generado para la preparación manual, los comandos de desarrollo y las guías.",
     experimentalWarning,

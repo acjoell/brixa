@@ -226,10 +226,11 @@ describe("persistencia de Auth", () => {
     ).toMatchObject({
       ok: false,
       error: {
-        kind: "copy_error",
-        message: expect.stringContaining("Conflicto de migraciones Auth"),
+        kind: "invalid_target_dir",
+        inner: { kind: "not_empty" },
       },
     });
+    expect(await fs.readdir(outputDir)).toEqual(["drizzle"]);
     expect(await fs.readFile(target)).toEqual(original);
     expect((await fs.readdir(drizzle, { recursive: true })).sort()).toEqual(entries.sort());
   });
@@ -696,6 +697,28 @@ afterEach(async () => {
     await fs.rm(tmpDir, { recursive: true, force: true });
     tmpDir = undefined;
   }
+});
+
+it("rechaza nombres que romperían las plantillas antes de crear el destino", async () => {
+  const outputDir = await mkTmp('mi"app');
+  expect(await generate({ modality: "frontend", language: "ts", outputDir })).toMatchObject({
+    ok: false,
+    error: { kind: "invalid_target_dir", inner: { kind: "invalid_name" } },
+  });
+  await expect(fs.stat(outputDir)).rejects.toMatchObject({ code: "ENOENT" });
+  expect(nextStepsMessage("/tmp/$HOME/project")).not.toContain("cd ");
+});
+
+it("evita escribir en un destino enlazado aunque apunte a un directorio vacío", async () => {
+  const outputDir = await mkTmp("link");
+  const target = path.join(path.dirname(outputDir), "real");
+  await fs.mkdir(target);
+  await fs.symlink(target, outputDir, "junction");
+  expect(await generate({ modality: "backend", language: "js", outputDir })).toMatchObject({
+    ok: false,
+    error: { kind: "invalid_target_dir", inner: { kind: "not_a_directory" } },
+  });
+  expect(await fs.readdir(target)).toEqual([]);
 });
 
 describe("PWA opcional", () => {
@@ -1907,7 +1930,7 @@ describe("generate — i18n opcional (T-013c)", () => {
       false,
       true,
     );
-    expect(frontendMsg).toContain('cd "my-app"');
+    expect(frontendMsg).toContain(`cd "${path.resolve("/tmp/my-app")}"`);
     expect(frontendMsg).toContain("npm run setup");
 
     const fullstackMsg = nextStepsMessage(

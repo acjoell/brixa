@@ -78,10 +78,10 @@ it.skipIf(process.platform === "win32")(
 
     const outputDir = path.join(root, "existing");
     const backend = path.join(outputDir, "backend");
-    await mkdir(backend, { recursive: true });
+    await mkdir(outputDir);
     await chmod(outputDir, 0o750);
-    await chmod(backend, 0o775);
     generateWithPermissiveUmask({ ...auth, outputDir });
+    await chmod(backend, 0o775);
     expect((await stat(outputDir)).mode & 0o777).toBe(0o750);
     expect((await stat(backend)).mode & 0o777).toBe(0o775);
     if (linux) {

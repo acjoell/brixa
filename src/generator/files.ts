@@ -17,6 +17,7 @@ import { type Result } from "../types.js";
 /** Razones por las que el directorio de destino no es aceptable. */
 export type TargetDirError =
   | { kind: "empty_path" }
+  | { kind: "invalid_name" }
   | { kind: "not_a_directory"; resolved: string }
   | { kind: "not_empty"; resolved: string }
   | { kind: "permission_denied"; resolved: string }
@@ -36,7 +37,7 @@ export interface TargetDirInfo {
 
 export interface FsAccess {
   /**
-   * Equivalente a `fs.stat`. Lanza si la ruta no existe o hay un error.
+   * Equivalente a `fs.lstat`. Lanza si la ruta no existe o hay un error.
    * El resultado solo necesita `isDirectory()` y `isFile()`.
    */
   stat(p: string): Promise<{ isDirectory(): boolean; isFile(): boolean }>;
@@ -55,7 +56,7 @@ import fs from "node:fs/promises";
 
 /** FsAccess que usa el sistema de archivos real. */
 export const realFsAccess: FsAccess = {
-  stat: (p) => fs.stat(p),
+  stat: (p) => fs.lstat(p),
   readdir: (p) => fs.readdir(p),
 };
 
@@ -98,6 +99,12 @@ export async function validateTargetDir(
   resolved: string,
   fs: FsAccess = realFsAccess,
 ): Promise<Result<TargetDirInfo, TargetDirError>> {
+  // El nombre también se inserta en HTML, JSON y Markdown.
+  if (
+    /[\p{Cc}\p{Cf}]/u.test(resolved) ||
+    !/^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u.test(path.basename(resolved))
+  )
+    return { ok: false, error: { kind: "invalid_name" } };
   let stat: { isDirectory(): boolean; isFile(): boolean };
 
   try {
@@ -157,10 +164,12 @@ export async function validateTargetDir(
 /** Convierte un TargetDirError en un mensaje legible para el usuario. */
 export function formatTargetDirError(error: TargetDirError): string {
   switch (error.kind) {
+    case "invalid_name":
+      return "Usa una ruta sin caracteres de control y un nombre de proyecto que comience por letra o número y solo contenga letras, números, espacios, puntos, guiones o guiones bajos.";
     case "empty_path":
       return "La ruta del directorio no puede estar vacía.";
     case "not_a_directory":
-      return `La ruta ya existe y no es un directorio: "${error.resolved}"`;
+      return `Usa un directorio real, sin enlaces simbólicos en el destino: "${error.resolved}"`;
     case "not_empty":
       return `El directorio no está vacío: "${error.resolved}"\nBrixa no sobrescribe directorios existentes. Usa un directorio vacío o nuevo.`;
     case "permission_denied":
