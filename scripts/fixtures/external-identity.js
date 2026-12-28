@@ -30,16 +30,14 @@ const deadline = () => Date.now() + 300000;
 const newUser = async () => {
   const id = randomUUID(),
     canonicalIdentifier = id + "@example.test";
-  await db
-    .insert(users)
-    .values({
-      id,
-      canonicalIdentifier,
-      status: "active",
-      passwordHash,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
+  await db.insert(users).values({
+    id,
+    canonicalIdentifier,
+    status: "active",
+    passwordHash,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
   return id;
 };
 const authenticate = async (id) => service.current(await sessions.createSession(id));
