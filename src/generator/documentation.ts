@@ -213,19 +213,28 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
     back
       ? "Elige el recorrido descrito en [primera inicialización manual](deployment.md#primera-inicialización-manual). Instala las dependencias en cada aplicación que ejecutes en el host. Configura las variables de Express en el .env del backend y arranca desde los directorios indicados en el [README](../README.md#desarrollo-diario)."
       : "Desde la raíz instala con `npm install` y arranca Vite con `npm run dev`. Consulta la URL publicada por Vite.",
-    tls
+    tls && !options.google
       ? "En el host, Vite y Express pueden trabajar por HTTP en desarrollo local con el origen y proxy indicados en la guía. En la topología completa de Docker con Auth, Nginx es el punto de entrada HTTPS y Express y la base permanecen internos. Si aplazas HTTPS, queda pendiente la preparación con Docker. El procedimiento de host usa una base accesible desde el host; el servicio PostgreSQL de Compose no publica su puerto."
       : "",
     "## Estructura y primera funcionalidad",
     back
       ? "Agrupa cada funcionalidad en " +
           code(backend + "src/modules/") +
-          ". Empieza con su router y sus reglas. Separa validación, casos de uso o consultas cuando crezcan o se reutilicen. Mantén las decisiones de negocio en el módulo y la composición en app."
+          ". Coloca el router en routes." +
+          language +
+          " y la lógica de negocio en service." +
+          language +
+          " dentro de cada módulo. Guarda sus pruebas en " +
+          code(backend + "tests/") +
+          " con sufijo " +
+          code(".test." + language) +
+          ". Separa validación, casos de uso o consultas cuando crezcan o se reutilicen. Mantén las decisiones de negocio en el módulo y la composición en app."
       : "",
     front
       ? "En " +
           code(frontend + "src/") +
-          ", coloca un componente React junto a la funcionalidad que lo usa. " +
+          ", agrupa vistas y componentes por funcionalidad en features/." +
+          (auth ? " Coloca las pruebas .test." + jsx + " junto a la vista. " : " ") +
           "Importa el componente desde " +
           code(frontend + (auth ? `src/navigation.${jsx}` : frontApp)) +
           (auth
@@ -328,6 +337,9 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
       : "",
     options.rbac ? reservationExample(options) : "",
     "## Comprobaciones",
+    docker
+      ? "Para ejecutar estos comandos en el host, instala primero las dependencias con `npm install` en cada aplicación. El setup de Compose las instala dentro de las imágenes."
+      : "",
     front
       ? (full ? "Frontend: " : "") +
           code("npm run lint") +
@@ -346,7 +358,12 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
           (language === "ts"
             ? ", " + code("npm run typecheck") + " y " + code("npm run build")
             : "") +
-          (db ? ". Para comprobar la conexión configurada usa " + code("npm run test:db") : "") +
+          (db
+            ? ". Para omitir la prueba de conexión usa " +
+              code("npm run test:unit") +
+              ". Para ejecutarla configura DATABASE_URL de prueba y usa " +
+              code("npm run test:db")
+            : "") +
           "."
       : "",
     front && options.pwa
@@ -831,6 +848,9 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
         ? "Genera 32 bytes aleatorios con un generador criptográfico y guarda su representación hexadecimal en " +
             code("LOGIN_ABUSE_HMAC_KEY") +
             " con un editor privado, sin imprimir ni registrar el valor. " +
+            (options.totp
+              ? "Configura también AUTH_TOTP_ENCRYPTION_KEY como se indica en Variables de Auth. "
+              : "") +
             (options.google
               ? "Usa HTTPS también en desarrollo. Configura [Google](authentication.md#google) y ACTIVATION_PAGE_URL en el mismo origen."
               : "Para desarrollo local usa " +
@@ -868,6 +888,12 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
               : "Usa los valores suministrados en compose.yaml. ") +
             "El build instala las dependencias dentro de las imágenes. La preparación mediante Docker no las instala en el host. Instálalas localmente si el editor las necesita para el autocompletado o si vas a ejecutar comprobaciones estáticas, pruebas o generar migraciones. " +
             (auth ? "En Compose configura la clave HMAC en el .env raíz. " : "") +
+            (options.totp
+              ? "Incluye AUTH_TOTP_ENCRYPTION_KEY en ese mismo archivo privado. "
+              : "") +
+            (options.google
+              ? "Completa GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET según la [guía de Google](authentication.md#google). "
+              : "") +
             (postgres
               ? "Completa POSTGRES_USER y POSTGRES_DB si no usas postgres y app. Genera tres secretos independientes para la cuenta administrativa y los dos roles. El único .env raíz protege " +
                 code("POSTGRES_PASSWORD") +
@@ -1110,6 +1136,9 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
           : ""),
       auth
         ? "## Variables de Auth\n\n" +
+            (options.totp
+              ? "- `AUTH_TOTP_ENCRYPTION_KEY` debe contener 32 bytes aleatorios en 64 caracteres hexadecimales minúsculos, independientes de LOGIN_ABUSE_HMAC_KEY. Para una base existente restaura la clave original desde tu copia cifrada. Consulta la [guía de Auth](authentication.md) antes de rotarla.\n"
+              : "") +
             "- " +
             code("AUTH_PUBLIC_ORIGIN") +
             " y " +

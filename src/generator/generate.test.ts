@@ -3138,7 +3138,7 @@ describe("Google OIDC", () => {
     expect(JSON.parse(await read("backend/package.json")).dependencies.otpauth).toBe(
       totp ? "9.6.0" : undefined,
     );
-    for (const file of ["backend/.env.example", "scripts/setup.mjs"])
+    for (const file of ["backend/.env.example", "scripts/setup.mjs", "docs/deployment.md"])
       expect((await read(file)).includes("AUTH_TOTP_ENCRYPTION_KEY")).toBe(totp);
     expect((await read("frontend/src/navigation.jsx")).includes("/login/totp")).toBe(totp);
     expect((await read("backend/src/auth/http.js")).includes("services.totp")).toBe(totp);

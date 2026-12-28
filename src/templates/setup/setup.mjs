@@ -477,6 +477,8 @@ function summarize(plan, complete, docker) {
       if (!tls && !project.auth)
         next.push("", "Tras completar los requisitos:", `$ ${command} up -d`);
       if (tls) view.detail("Completa la preparación TLS y repite npm run setup.");
+    } else if (!complete) {
+      next.push("Revisa los requisitos indicados y vuelve a ejecutar desde la raíz:", "$ npm run setup");
     } else {
       const fullstack = project.modality === "fullstack";
       if (project.modality !== "frontend") {
@@ -617,7 +619,12 @@ async function setup() {
           `Instalando dependencias en ${appName}`,
           ["install", "--loglevel=silent", "--no-audit", "--no-fund"],
           path.join(root, app),
-          { timed: true, resultLabel: appName === "frontend" ? "Frontend" : "Backend" },
+          {
+            timed: true,
+            resultLabel: appName === "frontend" ? "Frontend" : "Backend",
+            failureHint: () =>
+              `Comprueba la conexión al registro y los permisos. Ejecuta npm install en ${app} para diagnosticar el fallo sin compartir los registros.`,
+          },
         );
       }
     }
@@ -629,6 +636,7 @@ async function setup() {
       if (plan.pending.length) view.warn(`Configuración pendiente: ${plan.pending.join(", ")}.`);
     }
     checkInterruption();
+    // @@INSERT:providerReady@@
     const backend = path.join(root, project.modality === "fullstack" ? "backend" : ".");
     if (project.docker) {
       const { setupDocker } = await import("./setup-docker.mjs");

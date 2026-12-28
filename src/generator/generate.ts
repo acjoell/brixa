@@ -1834,6 +1834,12 @@ async function applySetup(options: UserOptions): Promise<void> {
             providerPending: provider(
               "if (creating) pending.push(...credentials.filter((name) => issues.includes(name)));",
             ),
+            providerReady: provider(
+              "if (plan.pending.some((name) => credentials.includes(name))) {",
+              '  view.warn("Preparación parcial. Completa Google en " + envLabel + " según docs/authentication.md y repite npm run setup antes de migrar o arrancar.");',
+              "  return;",
+              "}",
+            ),
             providerExample: provider(
               'if (example.GOOGLE_CLIENT_SECRET) fail("Guarda GOOGLE_CLIENT_SECRET solo en el entorno privado del backend.");',
             ),

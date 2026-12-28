@@ -209,7 +209,11 @@ export const terminalView = {
       terminalView.info(label);
       return () => {};
     }
-    if (interrupted || !color(stdout) || (stdout.columns || 0) < 16) return () => {};
+    if (interrupted) return () => {};
+    if (!color(stdout) || (stdout.columns || 0) < 16) {
+      terminalView.info(label);
+      return () => {};
+    }
 
     const frames = unicode ? "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏" : "|/-\\";
     let frame = 0;

@@ -312,7 +312,34 @@ it.runIf(linux)(
     const failed = run(app, { ...env, SETUP_TEST_FAILURE: secret });
     expect(failed).toMatchObject({ status: 1, output: expect.stringContaining("código 31") });
     expect(failed.output).not.toContain(secret);
+    expect(failed.output).toContain("npm install en backend");
     await expect(access(location)).rejects.toMatchObject({ code: "ENOENT" });
+  },
+);
+
+it.runIf(linux)(
+  "espera las credenciales Google antes de migrar o arrancar y conserva las claves",
+  async () => {
+    const { root, app } = await project({ ...auth, google: true, totp: true });
+    const { env, trace } = await npmFixture(root);
+    delete env.GOOGLE_CLIENT_ID;
+    delete env.GOOGLE_CLIENT_SECRET;
+    delete env.AUTH_TOTP_ENCRYPTION_KEY;
+    delete env.AUTH_PUBLIC_ORIGIN;
+    const pending = run(app, env);
+    expect(pending.status).toBe(0);
+    expect(pending.output).toContain("Completa Google en backend/.env");
+    expect(pending.output).not.toContain("npm run dev");
+    await expect(access(trace + ".db")).rejects.toMatchObject({ code: "ENOENT" });
+    const file = path.join(app, "backend/.env");
+    const initial = await readFile(file, "utf8");
+    const key = parseEnv(initial).AUTH_TOTP_ENCRYPTION_KEY ?? "";
+    expect(key).toMatch(/^[a-f0-9]{64}$/);
+    expect(pending.output).not.toContain(key);
+    const resumed = run(app, env);
+    expect(resumed.status).toBe(1);
+    expect(resumed.output).toContain("GOOGLE_CLIENT_SECRET");
+    expect(await readFile(file, "utf8")).toBe(initial);
   },
 );
 
@@ -335,6 +362,8 @@ it.runIf(linux)(
     expect(pending).toContain("npm run db:generate");
     expect(pending).toContain("Preparación parcial");
     expect(pending).not.toContain("Preparación completada");
+    expect(pending).not.toContain("npm run dev");
+    expect(pending).toContain("npm run setup");
     await mkdir(path.join(plain.app, "backend/drizzle"), { recursive: true });
     await writeFile(path.join(plain.app, "backend/drizzle/0000_fixture.sql"), "SELECT 1;");
     expect(run(plain.app, plainFixture.env).status).toBe(0);
