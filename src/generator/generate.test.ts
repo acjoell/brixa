@@ -1,3 +1,4 @@
+import { check } from "prettier";
 import { parsers } from "prettier/plugins/markdown";
 /**
  * Brixa — pruebas de generate.ts
@@ -719,6 +720,31 @@ it("evita escribir en un destino enlazado aunque apunte a un directorio vacío",
     error: { kind: "invalid_target_dir", inner: { kind: "not_a_directory" } },
   });
   expect(await fs.readdir(target)).toEqual([]);
+});
+
+it("entrega código y metadatos compuestos con el formato del backend", async () => {
+  const outputDir = await mkTmp("formatted");
+  expect(
+    await generate({
+      outputDir,
+      modality: "backend",
+      language: "ts",
+      database: "postgres",
+      auth: true,
+      rbac: true,
+      totp: true,
+      apiDocs: true,
+    }),
+  ).toEqual({ ok: true });
+  const config = JSON.parse(await fs.readFile(path.join(outputDir, ".prettierrc"), "utf8"));
+  for (const filepath of [
+    "src/auth/login.ts",
+    "src/docs/openapi.json",
+    "drizzle/meta/0018_snapshot.json",
+  ]) {
+    const source = await fs.readFile(path.join(outputDir, filepath), "utf8");
+    expect(await check(source, { ...config, filepath }), filepath).toBe(true);
+  }
 });
 
 describe("PWA opcional", () => {

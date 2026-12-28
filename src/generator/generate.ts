@@ -1941,6 +1941,11 @@ export async function generate(input: UserOptions): Promise<GenerateResult> {
       const staged = path.join(staging, path.basename(outputDir));
       const result = await composeProject({ ...options, outputDir: staged });
       if (!result.ok) return result;
+      if (options.auth)
+        await formatAuthOverlay(
+          modality === "fullstack" ? path.join(staged, "backend") : staged,
+          language,
+        );
       if (fresh) {
         await fs.rename(staged, outputDir);
       } else {
@@ -1965,6 +1970,30 @@ export async function generate(input: UserOptions): Promise<GenerateResult> {
         message: error instanceof Error ? error.message : String(error),
       },
     };
+  }
+}
+
+// Solo los archivos afectados por la composición de Auth y sus extensiones.
+// Leer la configuración de la plantilla sin cargar plugins ni configuración del directorio padre.
+async function formatAuthOverlay(backend: string, language: Language) {
+  const { format } = await import("prettier");
+  const config = JSON.parse(
+    await fs.readFile(path.join(backend, ".prettierrc"), "utf8"),
+  ) as import("prettier").Options;
+  const patterns = [
+    `src/auth/{audit-events,external-identity,google-http,http-runtime,http,login-abuse,login,managed-recovery,recover-admin-console,recover-admin,rotate-totp,sessions,totp-crypto}.${language}`,
+    `src/db/{check-auth-privileges,migrate,schema}.${language}`,
+    `src/rbac/catalog.${language}`,
+    `src/index.${language}`,
+    `tests/historical-bootstrap.${language}`,
+    "src/docs/openapi.json",
+    "drizzle/meta/*_snapshot.json",
+  ];
+  for await (const file of fs.glob(patterns, { cwd: backend })) {
+    const filepath = path.join(backend, file);
+    const raw = await fs.readFile(filepath, "utf8");
+    const formatted = await format(raw, { ...config, filepath });
+    if (raw !== formatted) await fs.writeFile(filepath, formatted);
   }
 }
 
