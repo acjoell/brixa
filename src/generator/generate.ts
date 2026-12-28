@@ -1888,7 +1888,6 @@ async function applySetup(options: UserOptions): Promise<void> {
 const SETUP_DIRECTORY_MODE = 0o755;
 
 export async function generate(input: UserOptions): Promise<GenerateResult> {
-  const rbac = input.rbac === true;
   const authOptions = validateAuthOptions(input);
   if (!authOptions.ok) return authOptions;
 
@@ -1926,6 +1925,45 @@ export async function generate(input: UserOptions): Promise<GenerateResult> {
     );
   }
 
+  // Componer fuera del árbol final evita dejar plantillas a medias si falla un overlay.
+  const fresh = target.value.willBeCreated;
+  const parent = fresh ? path.dirname(outputDir) : outputDir;
+  try {
+    if (fresh) await fs.mkdir(parent, { recursive: true, mode: SETUP_DIRECTORY_MODE });
+    const staging = await fs.mkdtemp(path.join(parent, ".brixa-"));
+    try {
+      const staged = path.join(staging, path.basename(outputDir));
+      const result = await composeProject({ ...options, outputDir: staged });
+      if (!result.ok) return result;
+      if (fresh) {
+        await fs.rename(staged, outputDir);
+      } else {
+        // Conservar el directorio elegido (puede ser el cwd), su propietario y sus permisos.
+        for (const entry of await fs.readdir(staged)) {
+          await fs.cp(path.join(staged, entry), path.join(outputDir, entry), {
+            recursive: true,
+            force: false,
+            errorOnExist: true,
+          });
+        }
+      }
+      return { ok: true };
+    } finally {
+      await fs.rm(staging, { recursive: true, force: true });
+    }
+  } catch (error) {
+    return {
+      ok: false,
+      error: {
+        kind: "copy_error",
+        message: error instanceof Error ? error.message : String(error),
+      },
+    };
+  }
+}
+
+async function composeProject(options: UserOptions): Promise<GenerateResult> {
+  const { modality, language, outputDir, database = "none", rbac = false } = options;
   if (modality === "fullstack") {
     try {
       const projectName = path.basename(outputDir);
@@ -3096,7 +3134,7 @@ export function formatGenerateError(error: GenerateError): string {
       );
     }
     case "copy_error":
-      return `Error al copiar la plantilla: ${error.message}`;
+      return `Error al copiar la plantilla: ${error.message}\nRevisa los permisos y el espacio disponible. Conserva cualquier archivo existente y reintenta en un directorio vacío.`;
   }
 }
 

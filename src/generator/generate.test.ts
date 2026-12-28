@@ -2033,6 +2033,7 @@ describe("generate — i18n opcional (T-013c)", () => {
     });
 
     readSpy.mockRestore();
+    expect(await fs.readdir(path.dirname(dest))).toEqual([]);
 
     expect(res.ok).toBe(false);
     if (!res.ok) {
