@@ -1,3 +1,4 @@
+import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useLocation } from 'react-router'
@@ -269,14 +270,32 @@ function Flow({ enabled, local, reauthenticate }: Props & { enabled?: boolean })
     >
       {seed && (
         <>
-          <p>{label('instructions')}</p>
-          <code className="select-all break-all rounded bg-canvas p-3">{seed}</code>
           {uri && (
-            <details>
-              <summary className="cursor-pointer py-2">{label('uri')}</summary>
-              <code className="select-all break-all">{uri}</code>
-            </details>
+            <>
+              <p className="m-0">{label('instructions')}</p>
+              <QRCodeSVG
+                value={uri}
+                size={256}
+                marginSize={4}
+                level="M"
+                bgColor="#ffffff"
+                fgColor="#000000"
+                title={label('qr')}
+                className="mx-auto block h-auto max-w-full forced-color-adjust-none"
+              />
+            </>
           )}
+          <details open={!uri} className="min-w-0 rounded-lg border border-line px-3">
+            <summary className="cursor-pointer py-3 font-semibold">{label('manualSetup')}</summary>
+            <p className="mt-0">{label('manualInstructions')}</p>
+            <code className="mb-3 block select-all break-all rounded bg-canvas p-3">{seed}</code>
+            {uri && (
+              <details>
+                <summary className="cursor-pointer py-2">{label('uri')}</summary>
+                <code className="select-all break-all">{uri}</code>
+              </details>
+            )}
+          </details>
         </>
       )}
       {settings && !seed && local && (

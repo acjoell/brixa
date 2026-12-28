@@ -3048,6 +3048,10 @@ describe("Google OIDC", () => {
       "backend/src/db/totp-schema.js",
     ])
       expect(files.includes(name.split("/").join(path.sep))).toBe(totp);
+    expect(JSON.parse(await read("frontend/package.json")).dependencies["qrcode.react"]).toBe(
+      totp ? "4.2.0" : undefined,
+    );
+    if (totp) expect(await read("frontend/src/features/auth/Totp.jsx")).toContain("QRCodeSVG");
     if (totp)
       expect(await read("backend/src/auth/rotate-totp.js")).toContain(
         "await withAdministrator(rotate)",

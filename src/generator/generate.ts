@@ -751,10 +751,11 @@ async function applyAuthUiOverlay(
   const deps = JSON.parse(
     await fs.readFile(path.join(overlay, "package.json"), "utf-8"),
   ) as PackageJsonOverlay;
-  await fs.writeFile(
-    manifest,
-    JSON.stringify(mergePackageJson(base, deps, "auth-ui"), null, 2) + "\n",
-  );
+  const authPackage = mergePackageJson(base, deps, "auth-ui");
+  const frontendPackage = totp
+    ? mergePackageJson(authPackage, { dependencies: { "qrcode.react": "4.2.0" } }, "totp-ui")
+    : authPackage;
+  await fs.writeFile(manifest, JSON.stringify(frontendPackage, null, 2) + "\n");
 
   const ext = language === "ts" ? "tsx" : "jsx";
   const authDir = path.join(frontend, "src", "features", "auth");

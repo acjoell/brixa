@@ -449,7 +449,9 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
           "## Segundo factor voluntario",
           "El alta requiere sesión, contraseña actual" +
             (options.google ? " o nueva acreditación Google para cuentas sin contraseña" : "") +
-            " y confirmación del primer código. Configura el autenticador con la clave Base32 o la URI privada, SHA-1, seis cifras y 30 segundos. Sincroniza el reloj. Guarda los diez respaldos fuera del dispositivo, solo se muestran una vez. Cambiar el factor o los respaldos cierra las sesiones. Usa el siguiente código para volver a entrar.",
+            " y confirmación del primer código. Configura el autenticador " +
+            (options.modality === "fullstack" ? "escaneando el QR local o " : "") +
+            "con la clave Base32 o la URI privada, SHA-1, seis cifras y 30 segundos. Sincroniza el reloj. Guarda los diez respaldos fuera del dispositivo, solo se muestran una vez. Cambiar el factor o los respaldos cierra las sesiones. Usa el siguiente código para volver a entrar.",
           options.modality === "fullstack"
             ? "En Account settings gestiona el autenticador. Para recuperar tras perderlo, inicia sesión y elige la opción de respaldo. Los enlaces administrados conservan el segundo factor. El principal inscrito debe aportar un código vigente al emitirlos."
             : "",

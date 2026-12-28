@@ -17,7 +17,7 @@
   "password": "Current password",
   "show": "Show password",
   "hide": "Hide password",
-  "instructions": "Enter this private key manually in your authenticator. Choose time-based codes (SHA-1, 6 digits, 30 seconds). Enter the new code within five minutes.",
+  "instructions": "Scan this private QR code with your authenticator app. Enter the six-digit code within five minutes.",
   "codes": "Your backup codes",
   "store": "Shown only once. Save these codes separately from your device. All previous codes are invalid.",
   "copy": "Copy codes",
@@ -29,5 +29,8 @@
   "error": "Unable to continue. Check your code or restart if the verification expired.",
   "lost": "I lost my authenticator",
   "cancel": "Cancel",
-  "uri": "Private URI for your authenticator"
+  "uri": "Private URI for your authenticator",
+  "manualInstructions": "Enter this private key manually in your authenticator. Choose time-based codes (SHA-1, 6 digits, 30 seconds). Enter the new code within five minutes.",
+  "qr": "Authenticator setup QR code",
+  "manualSetup": "Can’t scan? Enter the key manually"
 }

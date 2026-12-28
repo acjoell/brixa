@@ -17,7 +17,7 @@
   "password": "Contraseña actual",
   "show": "Mostrar contraseña",
   "hide": "Ocultar contraseña",
-  "instructions": "Introduce esta clave privada en tu autenticador. Elige códigos por tiempo (SHA-1, 6 dígitos, 30 segundos). Confirma el código nuevo en cinco minutos.",
+  "instructions": "Escanea este QR privado con tu aplicación autenticadora. Introduce el código de seis dígitos antes de cinco minutos.",
   "codes": "Tus códigos de respaldo",
   "store": "Solo se muestran una vez. Guárdalos fuera del dispositivo. Los códigos anteriores ya no son válidos.",
   "copy": "Copiar códigos",
@@ -29,5 +29,8 @@
   "error": "No se pudo continuar. Comprueba el código o vuelve a empezar si caducó la verificación.",
   "lost": "Perdí mi autenticador",
   "cancel": "Cancelar",
-  "uri": "URI privada para tu aplicación autenticadora"
+  "uri": "URI privada para tu aplicación autenticadora",
+  "manualInstructions": "Introduce esta clave privada en tu autenticador. Elige códigos por tiempo (SHA-1, 6 dígitos, 30 segundos). Confirma el código nuevo en cinco minutos.",
+  "qr": "Código QR para configurar el autenticador",
+  "manualSetup": "¿No puedes escanear? Introduce la clave manualmente"
 }

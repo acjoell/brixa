@@ -302,7 +302,7 @@ const groups = {
   },
   "totp-ui": {
     files: ["src/features/auth/Totp.tsx"],
-    modules: ["react-router"],
+    modules: ["react-router", "qrcode.react"],
     overlays: ["auth-ui"],
   },
   "google-ui": {
