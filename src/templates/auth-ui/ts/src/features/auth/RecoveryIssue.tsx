@@ -68,7 +68,7 @@ export function RecoveryIssue({ target, onIssued }: { target?: string; onIssued?
   }
   return (
     <details
-      className="my-4 min-w-0 rounded-lg border border-line p-4"
+      className="my-4 min-w-0 rounded-lg border border-solid border-line bg-canvas p-3"
       onToggle={(event) => {
         if (!event.currentTarget.open) setUrl('')
       }}
@@ -77,10 +77,10 @@ export function RecoveryIssue({ target, onIssued }: { target?: string; onIssued?
         {label('issueRecovery')}
       </summary>
       {url ? (
-        <div className="grid min-w-0 gap-2">
+        <div className="grid min-w-0 grid-cols-1 gap-2 text-sm">
           <p>{label('deliver')}</p>
           <textarea
-            className="w-full bg-canvas text-heading"
+            className="box-border w-full min-w-0 rounded-lg border border-solid border-control bg-panel p-3 text-base text-heading"
             aria-label={label('issueRecovery')}
             readOnly
             value={url}
@@ -95,21 +95,25 @@ export function RecoveryIssue({ target, onIssued }: { target?: string; onIssued?
           <span role="status">{copy && label(copy)}</span>
           <button
             type="button"
-            className="min-h-11 cursor-pointer text-accent"
+            className="min-h-11 w-fit cursor-pointer border-0 bg-transparent text-accent hover:underline"
             onClick={() => setUrl('')}
           >
             {label('dismissRecovery')}
           </button>
         </div>
       ) : (
-        <form method="post" className="grid gap-3" onSubmit={(event) => void issue(event)}>
+        <form
+          method="post"
+          className="grid grid-cols-1 gap-4 pt-3 text-sm leading-relaxed"
+          onSubmit={(event) => void issue(event)}
+        >
           {!target && (
             <label>
               {label('targetId')}
               <input
                 name="userId"
                 required
-                className="block min-h-11 w-full bg-canvas text-heading"
+                className="block min-h-11 box-border w-full min-w-0 rounded-lg border border-solid border-control bg-panel p-3 text-base text-heading"
               />
             </label>
           )}
@@ -125,10 +129,13 @@ export function RecoveryIssue({ target, onIssued }: { target?: string; onIssued?
           <label>
             <input type="checkbox" required name="verified" /> {label('verifiedOwner')}
           </label>
-          <label>
+          <label className="rounded-lg bg-hero p-3 font-medium">
             <input type="checkbox" required name="confirmed" /> {label('confirmRecovery')}
           </label>
-          <button disabled={busy} className="min-h-11 rounded bg-brand px-3 text-white">
+          <button
+            disabled={busy}
+            className="min-h-11 cursor-pointer rounded-lg border-0 bg-brand px-3 font-semibold text-white disabled:opacity-60"
+          >
             {label(busy ? 'operationPending' : 'issueRecovery')}
           </button>
           {error && <p role="alert">{label('issueFailed')}</p>}

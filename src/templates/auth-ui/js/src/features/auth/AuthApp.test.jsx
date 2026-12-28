@@ -224,7 +224,10 @@ it("muestra comprobación neutra, reintento recuperable y acceso desde un enlace
   const checking = renderToStaticMarkup(<ActivationForm feedback="activationChecking" />);
   expect(checking).toContain('role="status"');
   expect(checking).not.toContain(messages.activationIntro);
-  expect(checking).toContain(messages.chooseMethod);
+  expect(checking).not.toContain(messages.chooseMethod);
+  const restored = renderToStaticMarkup(<LoginForm feedback="recovered" />);
+  expect(restored).toContain(messages.recoveredTitle);
+  expect(restored).not.toContain(messages.activationSuccessTitle);
   expect(checking).not.toContain('type="submit"');
   const retry = renderToStaticMarkup(
     <ActivationForm feedback="rateLimited" onRetry={vi.fn()} retryDisabled />,
@@ -299,6 +302,7 @@ it("protege el cambio de contraseña y ofrece la acción solo en el espacio priv
   expect(workspace).not.toContain('href="/app/password"');
   const account = renderRoute("/app/account", active);
   expect(account).toContain(messages.accountSettings);
+  expect(account).toContain(messages.accessMethods);
   expect(account).not.toContain('type="password"');
   expect(renderRoute("/app/account", { status: "unauthenticated" })).not.toContain("<main");
   if (navigation.accountMethods) {

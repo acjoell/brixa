@@ -1,14 +1,14 @@
 import { start } from "./googleStart.js";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { apiRequest, readJson } from "../../http.js";
 import { useAppContent } from "../../useAppContent.jsx";
-import { PasswordField } from "./AuthForm.jsx";
+import { AuthIcon, MethodRow, PasswordField } from "./AuthForm.jsx";
 import messages from "./google.json";
 
 const root = "/api/auth/google/";
 const button =
-  "min-h-12 cursor-pointer rounded-lg border border-control bg-canvas px-4 text-sm font-semibold text-heading disabled:opacity-70";
+  "min-h-11 cursor-pointer rounded-lg border-0 bg-hero px-3 py-2 text-sm font-semibold text-accent hover:underline disabled:opacity-70";
 
 function GoogleButton({ text, disabled, onClick }) {
   return (
@@ -83,7 +83,14 @@ export function GoogleLogin({ endpoint }) {
         onClick={() => void login()}
       />
 
-      {notice && <span role={notice === "error" ? "alert" : "status"}>{label(notice)}</span>}
+      {notice && (
+        <span
+          className="text-sm leading-relaxed text-muted"
+          role={notice === "error" ? "alert" : "status"}
+        >
+          {label(notice)}
+        </span>
+      )}
     </>
   );
 }
@@ -92,6 +99,8 @@ export function GoogleSettings() {
   const label = useLabels();
   const { search } = useLocation();
   const [editing, setEditing] = useState(false);
+  const editForm = useRef(null);
+  const firstStep = useRef(null);
   const notice =
     search === "?signin=cancelled" ? "cancelled" : search === "?signin=error" ? "error" : undefined;
   const [mode, setMode] = useState();
@@ -129,6 +138,12 @@ export function GoogleSettings() {
     void check();
     return () => controller.abort();
   }, [search]);
+  useEffect(() => {
+    if (editing || mode === "newPassword") {
+      firstStep.current?.querySelector("button")?.focus();
+      editForm.current?.querySelector("input")?.focus();
+    }
+  }, [editing, mode]);
   async function submit(password) {
     setState("pending");
     if (mode === "newPassword") {
@@ -142,91 +157,121 @@ export function GoogleSettings() {
     }
     setState("error");
   }
-  if (mode === "linked") return <p className="m-0 text-muted">{label("linked")}</p>;
-  if (mode === "first")
-    return (
-      <>
-        <p className="m-0 text-muted">{label("linked")}</p>
-        <GoogleButton
-          text={label("first")}
-          disabled={state === "pending"}
-          onClick={() => {
-            setState("pending");
-            void start({ purpose: "first" }).then((ok) => {
-              if (!ok) setState("error");
-            });
-          }}
-        />
-
-        {(state || notice) && <p role="status">{label(state ?? notice ?? "pending")}</p>}
-      </>
-    );
-
   if (mode === "unavailable") return null;
   if (!mode || mode === "error") return <p role="status">{label(mode ?? notice ?? "pending")}</p>;
-  if (!editing && mode !== "newPassword") {
-    return (
-      <>
-        {notice && <p role="status">{label(notice)}</p>}
-        <p className="m-0 text-muted">{label(mode === "link" ? "unlinked" : "linked")}</p>
-        {mode === "link" ? (
-          <GoogleButton text={label(mode)} disabled={false} onClick={() => setEditing(true)} />
-        ) : (
-          <button className={button} type="button" onClick={() => setEditing(true)}>
+  const adding = mode === "first" || mode === "newPassword";
+  return (
+    <>
+      <MethodRow
+        title="Google"
+        status={label(mode === "link" ? "unlinked" : "linked")}
+        icon={
+          <img
+            src="/google-g.svg"
+            alt=""
+            width="22"
+            height="22"
+            className="rounded-full bg-white p-1"
+          />
+        }
+      >
+        {!editing && (mode === "link" || mode === "remove") && (
+          <button type="button" className={button} onClick={() => setEditing(true)}>
             {label(mode)}
           </button>
         )}
-      </>
-    );
-  }
-  return (
-    <form
-      method="post"
-      className="mt-5 grid gap-3 border-t border-line pt-4"
-      aria-label={label(mode)}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (state === "pending") return;
-        const input = event.currentTarget.elements.namedItem("password");
-        if (input instanceof globalThis.HTMLInputElement) {
-          void submit(input.value);
-          input.value = "";
-        }
-      }}
-    >
-      {notice && !state && <p role="status">{label(notice)}</p>}
-      <p className="text-sm text-muted">
-        {label(mode === "newPassword" ? "firstHint" : "warning")}
-      </p>
-      <PasswordField
-        name="password"
-        autoComplete={mode === "newPassword" ? "new-password" : "current-password"}
-        label={label(mode === "newPassword" ? "newPassword" : "password")}
-        showLabel={label("show")}
-        hideLabel={label("hide")}
-      />
-
-      {mode === "link" ? (
-        <GoogleButton text={label(mode)} disabled={state === "pending"} />
-      ) : (
-        <button type="submit" disabled={state === "pending"} className={button}>
-          {label(mode)}
-        </button>
+      </MethodRow>
+      {adding && (
+        <MethodRow
+          title={label("passwordName")}
+          status={label("unset")}
+          icon={<AuthIcon path="M4 10h16v11H4z M7 10V7a5 5 0 0 1 10 0v3 M12 14v3" />}
+        >
+          {mode === "first" && !editing && (
+            <button type="button" className={button} onClick={() => setEditing(true)}>
+              {label("first")}
+            </button>
+          )}
+        </MethodRow>
       )}
-      {mode !== "newPassword" && (
-        <button
-          type="button"
-          className={button}
-          disabled={state === "pending"}
-          onClick={() => {
-            setState(undefined);
-            setEditing(false);
+      {notice && !state && <p role="status">{label(notice)}</p>}
+      {editing && mode === "first" && (
+        <div ref={firstStep} className="mt-4 grid gap-3">
+          <p className="m-0 text-muted">{label("proof")}</p>
+          <GoogleButton
+            text={label("continue")}
+            disabled={state === "pending"}
+            onClick={() => {
+              setState("pending");
+              void start({ purpose: "first" }).then((ok) => {
+                if (!ok) setState("error");
+              });
+            }}
+          />
+
+          <button
+            type="button"
+            disabled={state === "pending"}
+            className={button + " justify-self-start"}
+            onClick={() => {
+              setEditing(false);
+              setState(undefined);
+            }}
+          >
+            {label("cancel")}
+          </button>
+        </div>
+      )}
+      {((editing && (mode === "link" || mode === "remove")) || mode === "newPassword") && (
+        <form
+          ref={editForm}
+          method="post"
+          className="mt-4 grid grid-cols-1 gap-3"
+          aria-label={label(mode)}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (state === "pending") return;
+            const input = event.currentTarget.elements.namedItem("password");
+            if (input instanceof globalThis.HTMLInputElement) {
+              void submit(input.value);
+              input.value = "";
+            }
           }}
         >
-          {label("cancel")}
-        </button>
+          <p className="text-sm text-muted">
+            {label(mode === "newPassword" ? "firstHint" : "warning")}
+          </p>
+          <PasswordField
+            name="password"
+            autoComplete={mode === "newPassword" ? "new-password" : "current-password"}
+            label={label(mode === "newPassword" ? "newPassword" : "password")}
+            showLabel={label("show")}
+            hideLabel={label("hide")}
+          />
+
+          {mode === "link" ? (
+            <GoogleButton text={label(mode)} disabled={state === "pending"} />
+          ) : (
+            <button type="submit" disabled={state === "pending"} className={button}>
+              {label(mode)}
+            </button>
+          )}
+          {mode !== "newPassword" && (
+            <button
+              type="button"
+              className={button + " justify-self-start"}
+              disabled={state === "pending"}
+              onClick={() => {
+                setState(undefined);
+                setEditing(false);
+              }}
+            >
+              {label("cancel")}
+            </button>
+          )}
+        </form>
       )}
-      {state && <span role={state === "error" ? "alert" : "status"}>{label(state)}</span>}
-    </form>
+      {state && <p role={state === "error" ? "alert" : "status"}>{label(state)}</p>}
+    </>
   );
 }

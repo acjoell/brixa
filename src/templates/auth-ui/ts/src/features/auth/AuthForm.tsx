@@ -14,7 +14,6 @@ export function AuthForm({
   pending = false,
   submitDisabled = false,
   noValidate,
-  ambient = false,
   children,
   afterAction,
 }: {
@@ -26,24 +25,20 @@ export function AuthForm({
   pending?: boolean
   submitDisabled?: boolean
   noValidate?: boolean
-  ambient?: boolean
   children?: ReactNode
   afterAction?: ReactNode
 }) {
   const noticeId = useId()
   return (
-    <main
-      className={`box-border grid w-full flex-1 justify-items-center px-6 pt-6 pb-10 sm:content-center sm:py-12 ${
-        ambient
-          ? 'bg-[radial-gradient(ellipse_at_top,color-mix(in_srgb,var(--color-hero)_55%,transparent),transparent_65%)]'
-          : ''
-      }`}
-    >
-      <section aria-labelledby="route-heading" className="w-full max-w-96">
+    <main className="box-border grid w-full flex-1 content-start justify-items-center bg-[radial-gradient(ellipse_at_top,color-mix(in_srgb,var(--color-hero)_55%,transparent),transparent_65%)] px-4 pt-6 pb-10 sm:content-center sm:py-12">
+      <section
+        aria-labelledby="route-heading"
+        className="box-border w-full min-w-0 max-w-md rounded-2xl border border-solid border-line bg-panel p-5 shadow-sm sm:p-8"
+      >
         <h1
           id="route-heading"
           tabIndex={-1}
-          className="mt-4 mb-0 text-3xl leading-tight font-semibold tracking-tight text-heading outline-none sm:text-4xl"
+          className="m-0 text-3xl leading-tight font-semibold tracking-tight text-heading outline-none sm:text-4xl"
         >
           {title}
         </h1>
@@ -65,7 +60,7 @@ export function AuthForm({
           aria-describedby={notice ? noticeId : undefined}
           method="post"
           noValidate={noValidate}
-          className="mt-6 grid gap-4"
+          className="mt-6 grid grid-cols-1 gap-4"
           onSubmit={onSubmit ?? ((event) => event.preventDefault())}
         >
           {children}
@@ -97,7 +92,7 @@ export function AuthForm({
 export function EmailField({ label, error }: { label: string; error?: string }) {
   const id = useId()
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 gap-2">
       <label htmlFor={id} className="text-sm font-medium text-heading">
         {label}
       </label>
@@ -139,7 +134,7 @@ export function PasswordField({
   const [visible, setVisible] = useState(false)
   const description = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ')
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 gap-2">
       <label htmlFor={id} className="text-sm font-medium text-heading">
         {label}
       </label>
@@ -193,5 +188,54 @@ export function PasswordField({
         {error}
       </p>
     </div>
+  )
+}
+
+export function MethodRow({
+  icon,
+  title,
+  status,
+  children,
+}: {
+  icon: ReactNode
+  title: string
+  status?: string
+  children?: ReactNode
+}) {
+  return (
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-solid border-line [border-width:0_0_1px] py-4">
+      <div className="flex min-w-0 items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="grid size-10 shrink-0 place-items-center rounded-xl bg-hero text-accent"
+        >
+          {icon}
+        </span>
+        <div className="min-w-0">
+          <h3 className="m-0 text-base font-semibold text-heading [overflow-wrap:anywhere]">
+            {title}
+          </h3>
+          {status && <p className="m-0 mt-1 text-sm text-muted">{status}</p>}
+        </div>
+      </div>
+      {children && <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>}
+    </div>
+  )
+}
+
+export function AuthIcon({ path }: { path: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-5"
+    >
+      <path d={path} />
+    </svg>
   )
 }

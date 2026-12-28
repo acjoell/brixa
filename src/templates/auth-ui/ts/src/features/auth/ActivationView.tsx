@@ -166,7 +166,10 @@ export function ActivationView() {
 
     if (result.kind === 'ok') {
       setFlow(undefined)
-      void navigate('/login', { replace: true, state: { accountActivated: true } })
+      void navigate('/login', {
+        replace: true,
+        state: recovery ? { recovered: true } : { accountActivated: true },
+      })
       return
     }
     if (result.kind === 'http' && result.status === 400) {

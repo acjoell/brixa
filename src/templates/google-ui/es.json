@@ -1,6 +1,6 @@
 {
-  "linked": "Google vinculado",
-  "unlinked": "Google sin vincular",
+  "linked": "Vinculado",
+  "unlinked": "Sin vincular",
   "cancel": "Cancelar",
   "login": "Iniciar sesión con Google",
   "link": "Vincular Google",
@@ -17,9 +17,13 @@
   "activate": "Activar con Google",
   "reenroll": "Recuperar con Google",
   "ready": "Cuenta preparada. Inicia sesión para continuar.",
-  "first": "Verificar Google para añadir contraseña",
+  "first": "Añadir contraseña",
   "firstHint": "Elige una contraseña nueva. Se cerrarán todas tus sesiones.",
   "newPassword": "Guardar primera contraseña",
   "recoverHelp": "Recupera el acceso a esta aplicación. Tu cuenta de Google no cambiará. Elige una cuenta de Google que acredite el correo registrado originalmente aquí.",
-  "activationHelp": "Elige la cuenta de Google que acredite el correo de tu invitación."
+  "activationHelp": "Elige la cuenta de Google que acredite el correo de tu invitación.",
+  "passwordName": "Contraseña",
+  "unset": "Sin configurar",
+  "proof": "Confirma tu identidad con Google antes de añadir una contraseña.",
+  "continue": "Continuar con Google"
 }

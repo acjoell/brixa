@@ -6,15 +6,15 @@ import messages from './messages.json'
 
 export function SessionPanel({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="mx-auto box-border w-full max-w-2xl flex-1 px-5 py-12 sm:py-16">
+    <main className="mx-auto box-border w-full max-w-2xl flex-1 px-4 py-6 sm:py-12">
       <section
         aria-labelledby="route-heading"
-        className="rounded-2xl border border-solid border-line bg-panel p-6 sm:p-9"
+        className="rounded-2xl border border-solid border-line bg-panel p-4 sm:p-8"
       >
         <h1
           id="route-heading"
           tabIndex={-1}
-          className="outline-none m-0 text-3xl font-semibold tracking-tight"
+          className="outline-none m-0 text-2xl sm:text-3xl leading-tight font-semibold tracking-tight"
         >
           {title}
         </h1>

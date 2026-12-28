@@ -45,7 +45,7 @@ export function LoginForm({ additionalLogin, feedback, fieldErrors, retryAfter, 
           {additionalLogin && navigation.alternateEntry && (
             <Link
               to={navigation.alternateEntry.path}
-              className="py-2 text-center text-sm font-semibold text-accent hover:underline"
+              className="border-0 border-t border-solid border-line pt-4 pb-1 text-center text-sm font-semibold text-accent hover:underline"
             >
               {navigation.alternateEntry.link(t)}
             </Link>
@@ -62,13 +62,18 @@ export function LoginForm({ additionalLogin, feedback, fieldErrors, retryAfter, 
               text: retryAfter
                 ? `${translate(feedback)} ${translate("retryAfter").replace("{seconds}", String(retryAfter))}`
                 : translate(feedback),
-              error: feedback !== "activationSuccess" && feedback !== "changed",
+              error:
+                feedback !== "activationSuccess" &&
+                feedback !== "recovered" &&
+                feedback !== "changed",
               title:
                 feedback === "changed"
                   ? translate("changedTitle")
-                  : feedback === "activationSuccess"
-                    ? translate("activationSuccessTitle")
-                    : undefined,
+                  : feedback === "recovered"
+                    ? translate("recoveredTitle")
+                    : feedback === "activationSuccess"
+                      ? translate("activationSuccessTitle")
+                      : undefined,
             }
           : undefined
       }
@@ -182,7 +187,7 @@ export function LoginView({ alternate = false }) {
       <AuthForm title={navigation.alternateEntry.title(t)}>
         {navigation.alternateEntry.action}
         <Link
-          className="py-2 text-center text-sm font-semibold text-accent hover:underline"
+          className="border-0 border-t border-solid border-line pt-4 pb-1 text-center text-sm font-semibold text-accent hover:underline"
           to="/login"
         >
           {t("auth.loginAction", messages.loginAction)}
@@ -200,9 +205,11 @@ export function LoginView({ alternate = false }) {
         feedback ??
         (state.status === "unauthenticated" && state.passwordChanged
           ? "changed"
-          : navigationState?.accountActivated === true
-            ? "activationSuccess"
-            : undefined)
+          : navigationState?.recovered === true
+            ? "recovered"
+            : navigationState?.accountActivated === true
+              ? "activationSuccess"
+              : undefined)
       }
     />
   );
@@ -231,9 +238,11 @@ export function ActivationForm({
   return (
     <AuthForm
       title={translate(recovery ? "recoverTitle" : "activationTitle")}
-      description={translate(
-        alternative || !onSubmit ? "chooseMethod" : recovery ? "recoverIntro" : "activationIntro",
-      )}
+      description={
+        onSubmit
+          ? translate(alternative ? "chooseMethod" : recovery ? "recoverIntro" : "activationIntro")
+          : undefined
+      }
       action={onSubmit ? translate(recovery ? "recoverAction" : "activationAction") : undefined}
       onSubmit={onSubmit}
       pending={feedback === "operationPending"}
@@ -241,14 +250,22 @@ export function ActivationForm({
       notice={
         feedback
           ? {
-              text: translate(fieldError ? "formError" : feedback),
+              text: translate(
+                fieldError
+                  ? "formError"
+                  : recovery && feedback === "activationUnconfirmed"
+                    ? "recoverFailed"
+                    : feedback,
+              ),
               error: feedback !== "operationPending" && feedback !== "activationChecking",
             }
           : undefined
       }
-      ambient
     >
       {alternative}
+      {alternative && onSubmit && (
+        <div className="text-center text-sm text-muted">{translate("methodOr")}</div>
+      )}
       {feedback === "activationInvalid" && (
         <Link
           to="/login"

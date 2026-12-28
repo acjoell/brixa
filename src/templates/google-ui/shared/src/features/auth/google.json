@@ -1,6 +1,6 @@
 {
-  "linked": "Google linked",
-  "unlinked": "Google not linked",
+  "linked": "Linked",
+  "unlinked": "Not linked",
   "cancel": "Cancel",
   "login": "Sign in with Google",
   "link": "Link Google",
@@ -17,9 +17,13 @@
   "activate": "Activate with Google",
   "reenroll": "Recover with Google",
   "ready": "Account ready. Sign in to continue.",
-  "first": "Verify Google to add a password",
+  "first": "Add password",
   "firstHint": "Choose a new password. This signs you out everywhere.",
   "newPassword": "Save first password",
   "recoverHelp": "Recover access to this application. Your Google account will not change. Choose a Google account that verifies the email address originally registered here.",
-  "activationHelp": "Choose the Google account that verifies the email address on your invitation."
+  "activationHelp": "Choose the Google account that verifies the email address on your invitation.",
+  "passwordName": "Password",
+  "unset": "Not set",
+  "proof": "Confirm your identity with Google before adding a password.",
+  "continue": "Continue with Google"
 }

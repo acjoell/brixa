@@ -924,7 +924,8 @@ async function applyAuthUiOverlay(
         lines: [
           "it('ofrece el segundo paso fuera del espacio protegido',()=>{",
           "const html=renderRoute('/login/totp',{status:'unauthenticated'})",
-          "expect(html).toContain('one-time-code')",
+          "expect(html.match(/one-time-code/g)).toHaveLength(1)",
+          "expect(html).toContain('pattern=\"[0-9]{6}\"')",
           "expect(html).not.toContain(messages.appWelcome)",
           "})",
         ],

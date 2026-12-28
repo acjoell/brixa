@@ -1,3 +1,4 @@
+import { AuthIcon, MethodRow } from "./AuthForm.jsx";
 import { useState, useEffect } from "react";
 import { apiRequest, readJson } from "../../http.js";
 import { navigation } from "../../navigation.jsx";
@@ -70,29 +71,37 @@ export function AccountView({ changePassword = false }) {
   return (
     <SessionPanel title={label("accountSettings")}>
       <div className="mt-5 grid gap-4 text-sm">
-        {methods ? (
-          <>
-            <p className="m-0 text-muted">
-              {label(methods.local ? "passwordEnabled" : "passwordDisabled")}
-            </p>
-            {methods.local && (
-              <Link className="py-2 font-semibold text-accent hover:underline" to="/app/password">
+        <section aria-labelledby="access-heading">
+          <h2 id="access-heading" className="m-0 text-lg font-semibold text-accent">
+            {label("accessMethods")}
+          </h2>
+          {!changePassword && navigation.accountMethods}
+          {methods?.local ? (
+            <MethodRow
+              title={label("passwordLabel")}
+              status={label("passwordEnabled")}
+              icon={<AuthIcon path="M4 10h16v11H4z M7 10V7a5 5 0 0 1 10 0v3 M12 14v3" />}
+            >
+              <Link
+                className="inline-flex min-h-11 items-center rounded-lg bg-hero px-3 font-semibold text-accent hover:underline"
+                to="/app/password"
+              >
                 {label("changePassword")}
               </Link>
-            )}
-          </>
-        ) : (
-          <p role="status">{label(methods === null ? "communicationError" : "operationPending")}</p>
-        )}
-        {!changePassword && navigation.accountMethods}
+            </MethodRow>
+          ) : (
+            !methods && (
+              <p role="status">
+                {label(methods === null ? "communicationError" : "operationPending")}
+              </p>
+            )
+          )}
+        </section>
         {!changePassword && methods && navigation.security && (
           <navigation.security local={methods.local} reauthenticate={navigation.reauthenticate} />
         )}
         {methods?.canIssue && navigation.recoveryAction}
-        <Link
-          className="border-t border-line py-3 font-semibold text-accent hover:underline"
-          to="/app"
-        >
+        <Link className="py-3 font-semibold text-accent hover:underline" to="/app">
           {label("workspaceAction")}
         </Link>
       </div>
