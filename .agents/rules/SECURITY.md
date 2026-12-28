@@ -792,3 +792,7 @@ La activación de MFA exige custodiar AUTH_TOTP_ENCRYPTION_KEY fuera de la BD. L
 ### D-144 · Caché de la PWA
 
 El worker solo escribe respuestas sintéticas de HTML, CSS y JavaScript públicos del build. Nunca guarda una petición de usuario ni respuestas de red. Solo interviene en los dos recursos auxiliares versionados y en [navegaciones GET delimitadas](../../docs/t032.md). Las API, escrituras, consultas, activación, recuperación, callback y desafíos conservan su transporte. Sin persistencia adicional de identidad, sesión, MFA o negocio. El servidor sigue validando cada operación. Aislar la aplicación en su propio origen HTTPS.
+
+### D-145 · Destino y preparación
+
+No seguir enlaces simbólicos en la entrada final del destino. Rechazar nombres incompatibles con la interpolación y caracteres de control en la ruta. Usar un directorio padre de confianza sin escritores concurrentes. La validación no ofrece aislamiento frente a sustituciones simultáneas del árbol. Ante un fallo conservar los archivos del usuario. No cargar configuraciones externas de Prettier ni incluir registros de instalación en los diagnósticos. Si faltan las credenciales de Google, completar el entorno privado antes de las migraciones asistidas.

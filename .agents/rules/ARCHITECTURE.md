@@ -334,3 +334,7 @@ El generador compone el overlay TOTP únicamente con Auth y selección expresa. 
 ### D-144 · PWA opcional
 
 El generador resuelve en una pasada el proxy Fullstack y los plugins de Vite. El overlay común a JS y TS solo se copia con PWA. El build emite un worker con recursos offline independientes de React y del backend. La identidad de caché combina paquete, ámbito y versión del contenido. [Contrato de despliegue](../../docs/t032.md).
+
+### D-145 · Generación y entrega
+
+Se valida el destino antes de componer las plantillas en una carpeta temporal local con el mismo nombre final de proyecto. Con Auth, el CLI carga Prettier bajo demanda y aplica las opciones de la plantilla del backend. Solo escribe archivos cuyo formato cambia. El traslado de un destino nuevo usa rename. En directorios vacíos existentes la copia exclusiva por entrada conserva el directorio y sus permisos. La limpieza ordinaria se limita al espacio temporal creado por la ejecución. [Límites ante interrupciones](../../docs/t033.md).

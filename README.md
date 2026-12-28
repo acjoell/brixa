@@ -55,6 +55,8 @@ node dist/cli.js
 
 _La demo genera una aplicación Fullstack con JavaScript, SQLite, Auth y una landing pública con aplicación protegida._
 
+Usa una carpeta nueva o vacía, sin enlace simbólico final. El nombre debe empezar por una letra o un número y solo puede contener letras, números, espacios, puntos, guiones y guiones bajos. Para facilitar el uso con npm y Compose, elige un nombre breve en minúsculas como `mi-app`.
+
 Para empezar con un solo proceso, elige **Frontend** y usa `./my-app` como destino. Desde el repositorio, entra al proyecto generado y abre la URL que indique Vite:
 
 ```bash
@@ -150,6 +152,8 @@ Las capturas muestran el frontend de una composición Fullstack con Auth, landin
 Consulta la [arquitectura del generador](.agents/rules/ARCHITECTURE.md) y los [criterios de diseño de seguridad](.agents/rules/SECURITY.md).
 
 ## Calidad y compatibilidad
+
+Consulta el [ejercicio de estabilidad y preparación de v0.4.0](docs/t033.md) para distinguir los recorridos comprobados de las variantes acreditadas.
 
 |     Ubuntu      |      macOS      |            Windows             |
 | :-------------: | :-------------: | :----------------------------: |

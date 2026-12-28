@@ -83,7 +83,7 @@ La clasificación de D-130 distingue qué recibe cada proyecto y qué debe elegi
 | A. Infraestructura base | Inherente al proyecto. Arquitectura, composición, organización modular, configuración, contratos compartidos, validación, tratamiento de errores y herramientas de desarrollo pertinentes. |
 | B. Calidad intrínseca | Incorporar por defecto donde aplique seguridad, responsive, accesibilidad, rendimiento, HTML semántico, SEO técnico básico y consistencia visual y funcional. Sin preguntas individuales. |
 | C. Capacidades opcionales | Según modalidad y dependencias. Persistencia, Auth, RBAC, i18n, Docker, OpenAPI y PWA cuentan con implementaciones. El SEO avanzado para contenido público tiene alcance futuro. Se posponen archivos e imágenes y multitenancy. |
-| D. Configuración de capacidades | Preguntar solo cuando proceda por métodos de autenticación, modalidad de registro u otros ajustes de una capacidad elegida. El proveedor de almacenamiento solo aplicaría al retomar T-033. |
+| D. Configuración de capacidades | Preguntar solo cuando proceda por métodos de autenticación, modalidad de registro u otros ajustes de una capacidad elegida. El proveedor de almacenamiento solo aplicaría al retomar la investigación aplazada de archivos e imágenes. |
 
 Estas categorías definen el tratamiento del producto. Consultar el [roadmap](ROADMAP.md#consolidación-v03x) para el trabajo pendiente y D-053 para la acreditación exacta. La verificación de calidad acompaña a cada capacidad.
 

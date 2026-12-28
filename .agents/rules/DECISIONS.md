@@ -2524,3 +2524,9 @@ Esta decisión reemplaza únicamente la previsión de versiones de D-128. Multit
 ### D-144 — PWA opcional de Frontend y Fullstack (INV-13)
 
 Alcance autorizado e implementado para T-032. Una confirmación desactivada por defecto. Vite compone el manifest y el registro de producción con un worker nativo sin dependencias adicionales. Solo se precargan los tres archivos públicos de la pantalla sin conexión. La activación respeta las ventanas abiertas. [Fundamento, despliegue y evidencia focalizada](../../docs/t032.md). Sin ampliación de D-053 ni del inventario de Auth. Cierre funcional de Auth aceptado definitivamente con las limitaciones de §7 de TASKS_POST_MVP.
+
+### D-145 — Estabilidad y experiencia de desarrollo para v0.4.0
+
+El responsable aceptó definitivamente el cierre funcional de T-032 con los límites de D-144. Asignó T-033 al grupo 5 de consolidación. La mención histórica de T-033 en D-133 se refiere a archivos e imágenes, que siguen aplazados sin número nuevo.
+
+Se aplica D-031 tanto al CLI como al generador. Componer en un directorio temporal y entregar tras éxito, sin reemplazar carpetas preexistentes de usuario. D-032 conserva el token fijo con un nombre de proyecto validado. El responsable autorizó mover Prettier 3.9.10 a dependencias de ejecución del CLI para normalizar los archivos afectados por la composición de Auth. D-072 sigue vigente en los backends. Se aceptó el coste de instalación frente a pedir al desarrollador que arregle el formato inicial. [Evidencia y límites](../../docs/t033.md).
