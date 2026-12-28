@@ -211,8 +211,8 @@ export const terminalView = {
     }
     if (interrupted) return () => {};
     if (!color(stdout) || (stdout.columns || 0) < 16) {
-      terminalView.info(label);
-      return () => {};
+      const notice = setTimeout(() => terminalView.info(label), 2000);
+      return () => clearTimeout(notice);
     }
 
     const frames = unicode ? "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏" : "|/-\\";

@@ -122,6 +122,7 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
       options.rbac && "RBAC",
       options.google && "Google OIDC (experimental)",
       auth && "Auth por " + (cookie ? "cookies" : "Bearer"),
+      options.totp && "MFA TOTP opcional",
       docker && "Docker Compose",
       i18n && "i18next",
       front && options.pwa && "PWA experimental (ver docs/development.md)",

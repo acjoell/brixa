@@ -476,7 +476,9 @@ function summarize(plan, complete, docker) {
       next.push(`$ ${command} ps`);
       if (!tls && !project.auth)
         next.push("", "Tras completar los requisitos:", `$ ${command} up -d`);
-      if (tls) view.detail("Completa la preparación TLS y repite npm run setup.");
+      if (tls && (!settings.TLS_CERT_PATH || !settings.TLS_KEY_PATH || !settings.TLS_CA_PATH))
+        view.detail("Completa la preparación TLS y repite npm run setup.");
+      else if (tls || project.auth) next.push("$ npm run setup");
     } else if (!complete) {
       next.push("Revisa los requisitos indicados y vuelve a ejecutar desde la raíz:", "$ npm run setup");
     } else {
