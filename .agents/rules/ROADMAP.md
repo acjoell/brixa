@@ -23,7 +23,7 @@ Por decisión D-044, la Fase 6 (publicación) se ejecuta antes que la Fase 5 (se
 
 ## Consolidación v0.3.x
 
-**Objetivo de publicación [v0.4.0](DECISIONS.md#d-143--objetivo-de-publicación-de-la-consolidación).** La denominación v0.3.x identifica la etapa de trabajo posterior a v0.3.0. T-030, T-031 y el alcance funcional de Auth están cerrados. Quedan PWA opcional, estabilidad, DX y las comprobaciones de cierre. La versión del paquete se actualizará al preparar la publicación.
+**Objetivo de publicación [v0.4.0](DECISIONS.md#d-143--objetivo-de-publicación-de-la-consolidación).** La denominación v0.3.x identifica la etapa de trabajo posterior a v0.3.0. T-030, T-031 y el alcance funcional de Auth están cerrados. PWA opcional implementada con verificación focalizada. Quedan la aceptación de T-032, estabilidad, DX y las comprobaciones de cierre. La versión del paquete se actualizará al preparar la publicación.
 
 **Dirección aprobada tras INV-09 e INV-10 (D-128 a D-133).** v0.3.0 está publicada en GitHub. La etapa busca reducir el trabajo de crear y mantener aplicaciones reales. La estabilidad y la experiencia de desarrollo (DX) son prioritarias desde el primer incremento. Los grupos son orientativos y pueden combinarse con aprobación. Las mejoras independientes del frontend pueden avanzar sin esperar a todas las extensiones de Auth. D-017 rige cada release según su alcance, sin versiones individuales ni plazos prefijados.
 
@@ -46,7 +46,7 @@ Aplicar [el alcance actualizado de D-111](TASKS_POST_MVP.md#extensiones-futuras-
 
 ### 4. PWA opcional · T-032
 
-Planificar un manifiesto web, iconos, instalación y actualización segura. Delimitar el alcance del service worker y preservar las garantías de sesión. Excluir por defecto el almacenamiento offline de respuestas privadas. Sin sincronización offline compleja ni generación nativa.
+Implementada según D-144 con [verificación focalizada y límites](../../docs/t032.md). La instalación física y la acreditación integral siguen pendientes.
 La investigación de almacenamiento de archivos e imágenes (T-033) y las passkeys (T-025) quedan pospuestas fuera de v0.3.x. Ninguna condiciona el cierre.
 
 ### 5. Estabilidad, experiencia de desarrollo y distribución

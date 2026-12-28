@@ -82,7 +82,7 @@ En v0.3.x, **aprobado** indica qué se autorizó, **implementado** exige código
 | T-028 | COMPLETADA | Cierre funcional aceptado. Alcance y límites en §7 |
 | T-030 | COMPLETADA | A–D e incrementos ①–③ aceptados dentro del alcance verificado |
 | T-031 | COMPLETADA | T-029 completada. Independiente de las extensiones de Auth |
-| T-032 | PENDIENTE | Frontend. Diseño PWA pendiente de aprobación |
+| T-032 | EN PROGRESO | Implementación y verificación focalizada completadas. Pendiente aceptación de cierre |
 | T-033 | PENDIENTE | Investigación pospuesta fuera de v0.3.x (D-133) |
 
 **Prioridad vigente tras v0.3.0 (D-128 a D-133).** Consolidación y validación con productos reales antes de multitenancy. T-014c y T-014d quedan diferidas por prioridad. Se mantienen los estados técnicos y dependencias de la tabla. T-030 fue aceptada por el responsable. El [roadmap](ROADMAP.md#consolidación-v03x) agrupa el alcance y los criterios de cierre.
@@ -121,6 +121,7 @@ Cada ficha indica qué pregunta resuelve, qué condiciona, qué evidencia debe e
 | INV-10 | ¿Conservar o sustituir Auth y RBAC, o reutilizar componentes de Better Auth? | Estrategia de seguridad y T-024 a T-028 | Comparación estática de Brixa v0.3.0 con Better Auth 1.7.31, documentación, código, pruebas publicadas y avisos. Evidencia y límites en D-131 | No | COMPLETADA. A + D aprobadas. B y C descartadas para v0.3.x. Sin dependencia seleccionada. |
 | INV-11 | ¿Cómo admitir altas y recuperación sin correo automatizado ni pérdida de identidad? | T-026 y T-027 | [Contrato y evidencia](../../docs/t026-t027.md) | D-138 a D-140 | Investigación cerrada y contratos aprobados |
 | INV-12 | ¿Cómo interponer TOTP sin eludir MFA al recuperar? | T-028 | [Contrato, fuentes y evidencia](../../docs/t028.md) | D-141 y D-142 | Contratos aprobados |
+| INV-13 | ¿Cómo ofrecer instalación y reintento sin guardar respuestas privadas? | T-032 | [Fuentes, contrato y pruebas](../../docs/t032.md) | D-144 | Investigación completada |
 
 ### Seguimiento tras las investigaciones ejecutadas
 
@@ -1123,7 +1124,7 @@ Se comprobaron ambos órdenes frente a logout y retirada de permiso, identidad, 
 
 ### T-032 — PWA opcional
 
-**Estado:** PENDIENTE. Planificada según el grupo 4 del roadmap. Diseño por aprobar. Acreditar instalación, actualización segura, límites de caché y comportamiento con sesión vigente, caducada o revocada. Comprobar la ausencia de artefactos PWA al omitirla.
+**Estado:** EN PROGRESO. Alcance autorizado, implementado y verificado de forma focalizada. [INV-13 y evidencia](../../docs/t032.md) según D-144. Chromium con HTTPS local, comprobación técnica de instalación, reintento, actualización, limpieza selectiva, sesión vigente, logout, caducidad y revocación. Omisión comprobada al desactivar PWA. Se recomienda el cierre funcional. Pendientes la aceptación del responsable y la acreditación final, incluidos dispositivos físicos. Se mantiene el cierre definitivo de Auth y las limitaciones de §7.
 
 ### T-033 — Archivos e imágenes
 

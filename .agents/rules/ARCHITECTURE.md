@@ -330,3 +330,7 @@ En Fullstack con Auth, navigation aporta la entrada alternativa /signup solo con
 ### T-028 · Segundo factor opcional
 
 El generador compone el overlay TOTP únicamente con Auth y selección expresa. Tanto contraseña como Google consultan el factor bajo bloqueo de cuenta antes de emitir sesión. Los desafíos, factores y resúmenes de respaldo usan las transacciones y auditoría existentes. Un desafío no produce ActorContext. Account settings administra el factor propio sin permisos RBAC y la ruta de verificación queda fuera del espacio protegido. La emergencia del principal reside en la consola operativa. Véanse [D-141 y D-142](../../docs/t028.md).
+
+### D-144 · PWA opcional
+
+El generador resuelve en una pasada el proxy Fullstack y los plugins de Vite. El overlay común a JS y TS solo se copia con PWA. El build emite un worker con recursos offline independientes de React y del backend. La identidad de caché combina paquete, ámbito y versión del contenido. [Contrato de despliegue](../../docs/t032.md).

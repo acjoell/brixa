@@ -2520,3 +2520,7 @@ Diez respaldos aleatorios de 128 bits con resumen SHA-256. La primaria y un resp
 **Aprobada.** Publicar como v0.4.0 el alcance de consolidación trabajado durante v0.3.x. Incluye modularidad, seguridad transaccional, auditoría extensible, calidad del frontend y Auth, con PWA opcional, estabilidad y DX pendientes de completar según el roadmap. Se conserva D-017. El incremento de versión corresponde a la preparación final de publicación.
 
 Esta decisión reemplaza únicamente la previsión de versiones de D-128. Multitenancy permanece pospuesto sin versión asignada. T-014c sigue técnicamente habilitada y sin iniciar. T-014d depende de T-014b1 y T-014c. Se mantienen los contratos y las condiciones de retorno de D-133.
+
+### D-144 — PWA opcional de Frontend y Fullstack (INV-13)
+
+Alcance autorizado e implementado para T-032. Una confirmación desactivada por defecto. Vite compone el manifest y el registro de producción con un worker nativo sin dependencias adicionales. Solo se precargan los tres archivos públicos de la pantalla sin conexión. La activación respeta las ventanas abiertas. [Fundamento, despliegue y evidencia focalizada](../../docs/t032.md). Sin ampliación de D-053 ni del inventario de Auth. Cierre funcional de Auth aceptado definitivamente con las limitaciones de §7 de TASKS_POST_MVP.
