@@ -15,6 +15,7 @@ export type Database = "none" | "postgres" | "sqlite";
 /** Opciones crudas devueltas por el flujo de prompts. */
 export interface RawOptions extends Pick<
   UserOptions,
+  | "pwa"
   | "publicOrigin"
   | "publicRegistration"
   | "googleOnly"
@@ -37,6 +38,7 @@ export interface RawOptions extends Pick<
 
 /** Opciones validadas y normalizadas listas para la generación. */
 export interface UserOptions {
+  pwa?: boolean | undefined;
   publicRegistration?: boolean | undefined;
   googleOnly?: boolean | undefined;
   totp?: boolean | undefined;

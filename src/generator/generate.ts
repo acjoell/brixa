@@ -24,12 +24,7 @@ import {
   validateAuthOptions,
   type AuthOptionsError,
 } from "../validation/options.js";
-import {
-  resolveInsertionPoints,
-  cleanupInsertionPoints,
-  KNOWN_FRONTEND_INSERTION_POINTS,
-  type InsertionMap,
-} from "./insertions.js";
+import { resolveInsertionPoints, cleanupInsertionPoints, type InsertionMap } from "./insertions.js";
 
 // ---------------------------------------------------------------------------
 // Tipos públicos
@@ -1949,8 +1944,6 @@ export async function generate(input: UserOptions): Promise<GenerateResult> {
         SETUP_DIRECTORY_MODE,
       );
 
-      await applyFullstackViteProxy(frontendDest, language);
-
       if (database === "postgres") {
         await applyPostgresOverlay(backendDest, language);
       } else if (database === "sqlite") {
@@ -2945,39 +2938,34 @@ async function composeBackendInsertionPoints(
   }
 }
 
-export async function applyFullstackViteProxy(
-  frontendDest: string,
-  language: Language,
-): Promise<void> {
-  const viteFile = language === "ts" ? "vite.config.ts" : "vite.config.js";
-  const vitePath = path.join(frontendDest, viteFile);
+async function composeVite(frontend: string, { language, modality, pwa }: UserOptions) {
+  const vitePath = path.join(frontend, `vite.config.${language}`);
   const content = await fs.readFile(vitePath, "utf-8");
-
-  const insertions: InsertionMap = {
-    imports: [
-      {
-        contributor: "fullstack-proxy",
-        lines: ["import process from 'node:process'"],
-      },
-    ],
-    config: [
-      {
-        contributor: "fullstack-proxy",
-        lines: [
-          "server: {",
-          "  proxy: {",
-          "    '/api': {",
-          "      target: process.env.BACKEND_URL || 'http://localhost:3000',",
-          "      changeOrigin: true,",
-          "      rewrite: (path) => path.replace(/^\\/api(?=\\/|$)/, ''),",
-          "    },",
-          "  },",
-          "},",
-        ],
-      },
-    ],
-  };
-
+  const imports = [];
+  const config = [];
+  const plugins = [];
+  if (pwa) {
+    imports.push({ contributor: "pwa", lines: ["import pwa from './pwa.mjs'"] });
+    plugins.push({ contributor: "pwa", lines: ["pwa,"] });
+  }
+  if (modality === "fullstack") {
+    imports.push({ contributor: "fullstack-proxy", lines: ["import process from 'node:process'"] });
+    config.push({
+      contributor: "fullstack-proxy",
+      lines: [
+        "server: {",
+        "  proxy: {",
+        "    '/api': {",
+        "      target: process.env.BACKEND_URL || 'http://localhost:3000',",
+        "      changeOrigin: true,",
+        "      rewrite: (path) => path.replace(/^\\/api(?=\\/|$)/, ''),",
+        "    },",
+        "  },",
+        "},",
+      ],
+    });
+  }
+  const insertions = { imports, plugins, config };
   const resolved = resolveInsertionPoints(content, insertions);
   await fs.writeFile(vitePath, resolved, "utf-8");
 }
@@ -3026,8 +3014,9 @@ async function composeMetadata(frontend: string, privateApp: boolean, publicOrig
 async function composeFrontendInsertionPoints(
   frontendDir: string,
   language: Language,
-  { i18n, authAppMode, publicOrigin }: Pick<UserOptions, "i18n" | "authAppMode" | "publicOrigin">,
+  options: UserOptions,
 ): Promise<void> {
+  const { i18n, authAppMode, publicOrigin, pwa, outputDir } = options;
   await composeMetadata(frontendDir, authAppMode === "private", publicOrigin);
   const mainExt = language === "ts" ? "tsx" : "jsx";
   const main = path.join(frontendDir, "src", `main.${mainExt}`);
@@ -3041,11 +3030,35 @@ async function composeFrontendInsertionPoints(
     }),
   );
 
-  const vite = path.join(frontendDir, `vite.config.${language}`);
-  const config = await fs.readFile(vite, "utf-8");
-  const cleaned = cleanupInsertionPoints(config, KNOWN_FRONTEND_INSERTION_POINTS);
-  if (cleaned !== config) {
-    await fs.writeFile(vite, cleaned);
+  await composeVite(frontendDir, options);
+  if (pwa) await applyPwaOverlay(frontendDir, language, path.basename(outputDir));
+}
+
+async function applyPwaOverlay(frontendDir: string, language: Language, name: string) {
+  await copyDir(path.join(templatesDir(), "pwa"), frontendDir, name);
+  const manifest = {
+    name,
+    short_name: Array.from(name).slice(0, 12).join(""),
+    start_url: "/",
+    scope: "/",
+    display: "standalone",
+    theme_color: "#574bc7",
+    background_color: "#10101c",
+    icons: ["192", "512"].map((size) => ({
+      src: `/icon-${size}.png`,
+      sizes: `${size}x${size}`,
+      type: "image/png",
+    })),
+  };
+  await fs.writeFile(
+    path.join(frontendDir, "public/manifest.webmanifest"),
+    JSON.stringify(manifest, null, 2) + "\n",
+  );
+  if (language === "ts") {
+    await fs.writeFile(
+      path.join(frontendDir, "pwa.d.mts"),
+      "declare const pwa: import('vite').Plugin\nexport default pwa\n",
+    );
   }
 }
 
@@ -3101,6 +3114,7 @@ export function nextStepsMessage(
   googleOnly?: boolean,
   publicRegistration?: boolean,
   totp?: boolean,
+  pwa?: boolean,
 ): string {
   const name = path.basename(outputDir);
 
@@ -3121,6 +3135,7 @@ export function nextStepsMessage(
           publicRegistration,
           totp,
           publicOrigin,
+          pwa,
           authAppMode:
             auth && modality === "fullstack" ? (authAppMode ?? DEFAULT_AUTH_APP_MODE) : undefined,
         }

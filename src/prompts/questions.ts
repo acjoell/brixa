@@ -127,6 +127,12 @@ export async function runPrompts(): Promise<RawOptions | null> {
         message: "¿Habilitar autenticación de dos factores (TOTP)?",
         default: false,
       }));
+    const pwa =
+      modality !== "backend" &&
+      (await confirm({
+        message: "¿Habilitar aplicación web instalable (PWA)?",
+        default: false,
+      }));
     const outputDir = await input({
       message: "¿En qué directorio quieres generar el proyecto?",
       default: DEFAULT_OUTPUT_DIR,
@@ -147,6 +153,7 @@ export async function runPrompts(): Promise<RawOptions | null> {
       docker,
       apiDocs,
       i18n,
+      ...(pwa ? { pwa: true } : {}),
       auth,
       ...(methods === "google" ? { googleOnly: true } : {}),
       ...(publicRegistration ? { publicRegistration: true } : {}),

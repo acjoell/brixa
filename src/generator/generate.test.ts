@@ -698,6 +698,57 @@ afterEach(async () => {
   }
 });
 
+describe("PWA opcional", () => {
+  it.each(["js", "ts"] as const)(
+    "compone PWA y proxy solo al seleccionarla en %s",
+    async (language) => {
+      const root = await mkTmp("pwa");
+      for (const pwa of [false, true]) {
+        const outputDir = path.join(root, pwa ? "portal" : "plain");
+        expect(
+          await generate({
+            modality: "fullstack",
+            language,
+            database: "sqlite",
+            auth: true,
+            authAppMode: "public",
+            pwa,
+            outputDir,
+          }),
+        ).toEqual({ ok: true });
+        const front = path.join(outputDir, "frontend");
+        const vite = await fs.readFile(path.join(front, `vite.config.${language}`), "utf8");
+        expect(vite).toContain("proxy:");
+        expect(vite.includes("pwa")).toBe(pwa);
+        const files = await fs.readdir(front, { recursive: true });
+        for (const file of [
+          "pwa.mjs",
+          "sw.js",
+          "offline.html",
+          "offline.css",
+          "offline.js",
+          "public/register-sw.js",
+          "public/manifest.webmanifest",
+          "public/icon-192.png",
+          "public/icon-512.png",
+        ]) {
+          expect(files.includes(path.normalize(file))).toBe(pwa);
+        }
+        expect(files).toContain(path.normalize("public/brand/logo.png"));
+        expect(
+          (await fs.readFile(path.join(outputDir, "docs/development.md"), "utf8")).includes(
+            "manifest.webmanifest",
+          ),
+        ).toBe(pwa);
+        if (pwa)
+          expect(
+            JSON.parse(await fs.readFile(path.join(front, "public/manifest.webmanifest"), "utf8")),
+          ).toMatchObject({ name: "portal", short_name: "portal", display: "standalone" });
+      }
+    },
+  );
+});
+
 describe("metadatos de portada", () => {
   it.each(["ts", "js"] as const)(
     "solo publica la raíz con origen explícito en %s",
@@ -2417,7 +2468,7 @@ describe("composición de Tailwind CSS en proyectos generados", () => {
 
     const vite = await fs.readFile(path.join(frontend, `vite.config.${language}`), "utf-8");
     expect(vite).toMatch(/import tailwindcss from ['"]@tailwindcss\/vite['"]/);
-    expect(vite).toContain("plugins: [react(), tailwindcss()]");
+    expect(vite).toMatch(/plugins: \[\s*react\(\),\s*tailwindcss\(\),\s*\]/);
     expect(vite).not.toContain("@@INSERT:");
 
     const css = await fs.readFile(path.join(frontend, "src", "index.css"), "utf-8");

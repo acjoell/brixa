@@ -21,6 +21,7 @@ export function variantLabel(opts: VerifiedVariant): string {
   if (opts.docker) parts.push("docker");
   if (opts.apiDocs) parts.push("docs");
   if (opts.i18n) parts.push("i18n");
+  if (opts.pwa) parts.push("pwa");
   if (opts.auth) {
     parts.push("auth", opts.authTransport ?? DEFAULT_AUTH_TRANSPORT);
     if (opts.authAppMode) parts.push(opts.authAppMode);

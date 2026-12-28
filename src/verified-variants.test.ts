@@ -112,6 +112,11 @@ describe("VERIFIED_VARIANTS", () => {
 });
 
 describe("variantLabel", () => {
+  it("no hereda acreditación al activar PWA", () => {
+    const variant = { modality: "frontend", language: "ts", pwa: true } as const;
+    expect(variantLabel(variant)).toBe("frontend+ts+pwa");
+    expect(isVerified(variant)).toBe(false);
+  });
   it("distingue una portada indexable sin acreditar variantes ni exponer el origen", () => {
     const variant = {
       modality: "frontend",

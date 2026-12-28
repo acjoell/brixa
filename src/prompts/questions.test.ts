@@ -26,13 +26,17 @@ describe("runPrompts", () => {
 
   it("devuelve las opciones cuando el usuario completa los prompts en frontend sin preguntar BD", async () => {
     selectMock.mockResolvedValueOnce("frontend").mockResolvedValueOnce("ts");
-    confirmMock.mockResolvedValueOnce(true);
+    confirmMock.mockResolvedValueOnce(true).mockResolvedValueOnce(true);
     inputMock.mockResolvedValueOnce("./my-app");
 
     const result = await runPrompts();
 
     expect(selectMock).toHaveBeenCalledTimes(2);
-    expect(confirmMock).toHaveBeenCalledTimes(1);
+    expect(confirmMock).toHaveBeenCalledTimes(2);
+    expect(confirmMock).toHaveBeenLastCalledWith({
+      message: "¿Habilitar aplicación web instalable (PWA)?",
+      default: false,
+    });
     expect(confirmMock).toHaveBeenCalledWith(
       expect.objectContaining({ message: "¿Internacionalización (i18n)?" }),
     );
@@ -43,6 +47,7 @@ describe("runPrompts", () => {
       docker: false,
       apiDocs: false,
       i18n: true,
+      pwa: true,
       auth: false,
       authTransport: undefined,
       authAppMode: undefined,
@@ -196,7 +201,7 @@ describe("runPrompts", () => {
       expect(inputMock).toHaveBeenCalledTimes(mode === "public" ? 2 : 1);
       expect(selectMock).toHaveBeenCalledTimes(5);
       expect(selectMock).toHaveBeenLastCalledWith(expect.objectContaining({ default: "local" }));
-      expect(confirmMock).toHaveBeenCalledTimes(mode === "public" ? 7 : 6);
+      expect(confirmMock).toHaveBeenCalledTimes(mode === "public" ? 8 : 7);
       if (mode === "public")
         expect(confirmMock).toHaveBeenCalledWith({
           message: "¿Permitir registro público con Google?",

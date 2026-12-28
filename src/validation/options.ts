@@ -195,6 +195,7 @@ export function validateOptions(
       apiDocs,
       ...(raw.publicOrigin ? { publicOrigin: new URL(raw.publicOrigin).origin } : {}),
       i18n,
+      ...(raw.modality !== "backend" && raw.pwa ? { pwa: true } : {}),
       ...(raw.publicRegistration ? { publicRegistration: true } : {}),
       ...(raw.googleOnly ? { googleOnly: true } : {}),
       ...(raw.totp ? { totp: true } : {}),

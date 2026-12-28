@@ -22,6 +22,7 @@ import { provisionPostgres, runStep } from "../../verify-auth.js";
 import { startBackendServer, stopProcess } from "../../verify-generated.js";
 
 const mime = {
+  ".webmanifest": "application/manifest+json",
   ".html": "text/html",
   ".js": "text/javascript",
   ".css": "text/css",
@@ -63,11 +64,21 @@ function bootstrapEnv(admin) {
   return { BRIXA_FIXTURE_EMAIL: admin.email, BRIXA_FIXTURE_PASSWORD: admin.password };
 }
 
-export async function startSqliteUi({ project, workspace, tls, csp, admin, cleanup, signal }) {
+export async function startSqliteUi({
+  project,
+  workspace,
+  tls,
+  csp,
+  admin,
+  cleanup,
+  signal,
+  offline,
+}) {
   const cwd = path.join(project, "backend");
   const dist = path.join(project, "frontend", "dist");
   let backend;
   const server = https.createServer(tls, async (req, res) => {
+    if (offline?.()) return req.socket.destroy();
     const pathname = new URL(req.url, "https://fixture.test").pathname;
     if (pathname.startsWith("/api/")) {
       if (!backend) return res.writeHead(503).end();

@@ -124,6 +124,7 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
       auth && "Auth por " + (cookie ? "cookies" : "Bearer"),
       docker && "Docker Compose",
       i18n && "i18next",
+      front && options.pwa && "PWA experimental (ver docs/development.md)",
       apiDocs && "OpenAPI y Swagger UI",
     ]
       .filter(Boolean)
@@ -347,6 +348,16 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
             : "") +
           (db ? ". Para comprobar la conexión configurada usa " + code("npm run test:db") : "") +
           "."
+      : "",
+    front && options.pwa
+      ? doc(
+          "## Aplicación instalable (PWA)",
+          "Desde la carpeta del frontend ejecuta `npm run build`. Sirve `dist/` en la raíz de un origen HTTPS propio, con rutas SPA y tipos MIME correctos para JavaScript y `.webmanifest`. Usa otro origen para desarrollo. Vite dev no registra el worker. Abre la aplicación con conexión y usa Instalar o Añadir a pantalla de inicio si el navegador lo ofrece. La disponibilidad y presentación varían según el dispositivo.",
+          "Edita `public/manifest.webmanifest` para cambiar `name`, `short_name`, `theme_color`, `background_color` y otras propiedades. Sustituye `public/icon-192.png` y `public/icon-512.png` por PNG cuadrados de esos tamaños. Mantén `scope` y `start_url` en la raíz para este despliegue.",
+          "Cuando el worker está activo, una navegación GET sin consulta a `/`, `/login`, `/app` o sus rutas bajo `/app/` usa la red. Si falla, aparece una pantalla genérica con Reintentar. No sustituye errores HTTP ni modifica una vista ya abierta. Se requiere conexión para trabajar y validar la sesión. La primera visita y la eliminación del almacenamiento por el navegador pueden dejar la pantalla sin disponibilidad.",
+          "Solo se guardan en Cache Storage el HTML, CSS y JavaScript públicos de la pantalla sin conexión, incluido el tema. Mantén `offline.*` libres de datos privados. No se guardan respuestas de red, API, credenciales ni datos de sesión. No hay sincronización ni reenvío de escrituras.",
+          "Vuelve a compilar y despliega todo `dist/` junto. Permite revalidar `/sw.js` e `index.html`. El navegador busca actualizaciones automáticamente. Al cambiar el worker o sus recursos se instala una versión nueva que espera a que se cierren todas las pestañas y ventanas de la aplicación. Al activarse elimina solo las versiones anteriores de su caché. No fuerza recargas.",
+        )
       : "",
     i18n
       ? "## Internacionalización\n\nEdita el mismo conjunto de claves en " +
