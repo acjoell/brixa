@@ -1986,6 +1986,7 @@ async function formatAuthOverlay(backend: string, language: Language) {
     `src/rbac/catalog.${language}`,
     `src/index.${language}`,
     `tests/historical-bootstrap.${language}`,
+    "scripts/setup.mjs",
     "src/docs/openapi.json",
     "drizzle/meta/*_snapshot.json",
   ];

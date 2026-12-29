@@ -57,25 +57,31 @@ function generateWithPermissiveUmask(options: UserOptions) {
   expect(result.status, result.stderr).toBe(0);
 }
 
+it.skipIf(process.platform === "win32").each([
+  ["local", auth, "backend"],
+  ["docker", dockerApp, "."],
+  ["standalone", { modality: "backend", language: "js" }, "."],
+] as const)(
+  "crea directorios aptos para setup con umask permisiva (%s)",
+  async (name, options, envDirectory) => {
+    const root = await mkdtemp(path.join(tmpdir(), "brixa setup modes "));
+    roots.push(root);
+    const outputDir = path.join(root, name);
+    generateWithPermissiveUmask({ ...options, outputDir });
+    const directory = path.join(outputDir, envDirectory);
+    expect((await stat(outputDir)).mode & 0o777).toBe(0o755);
+    expect((await stat(directory)).mode & 0o777).toBe(0o755);
+    if (linux && name !== "docker")
+      expect(run(outputDir, (await npmFixture(root)).env).status).toBe(0);
+  },
+);
+
 it.skipIf(process.platform === "win32")(
-  "crea directorios aptos para setup con umask permisiva y conserva los existentes",
+  "conserva los permisos existentes y rechaza la escritura de grupo en el backend",
   async () => {
     const root = await mkdtemp(path.join(tmpdir(), "brixa setup modes "));
     roots.push(root);
     const { env } = await npmFixture(root);
-    for (const [name, options, envDirectory] of [
-      ["local", auth, "backend"],
-      ["docker", dockerApp, "."],
-      ["standalone", { modality: "backend", language: "js" }, "."],
-    ] as const) {
-      const outputDir = path.join(root, name);
-      generateWithPermissiveUmask({ ...options, outputDir });
-      const directory = path.join(outputDir, envDirectory);
-      expect((await stat(outputDir)).mode & 0o777).toBe(0o755);
-      expect((await stat(directory)).mode & 0o777).toBe(0o755);
-      if (linux && name !== "docker") expect(run(outputDir, env).status).toBe(0);
-    }
-
     const outputDir = path.join(root, "existing");
     const backend = path.join(outputDir, "backend");
     await mkdir(outputDir);

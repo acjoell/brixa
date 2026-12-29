@@ -738,6 +738,7 @@ it("entrega código y metadatos compuestos con el formato del backend", async ()
   ).toEqual({ ok: true });
   const config = JSON.parse(await fs.readFile(path.join(outputDir, ".prettierrc"), "utf8"));
   for (const filepath of [
+    "scripts/setup.mjs",
     "src/auth/login.ts",
     "src/docs/openapi.json",
     "drizzle/meta/0018_snapshot.json",

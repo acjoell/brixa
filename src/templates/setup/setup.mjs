@@ -480,7 +480,10 @@ function summarize(plan, complete, docker) {
         view.detail("Completa la preparación TLS y repite npm run setup.");
       else if (tls || project.auth) next.push("$ npm run setup");
     } else if (!complete) {
-      next.push("Revisa los requisitos indicados y vuelve a ejecutar desde la raíz:", "$ npm run setup");
+      next.push(
+        "Revisa los requisitos indicados y vuelve a ejecutar desde la raíz:",
+        "$ npm run setup",
+      );
     } else {
       const fullstack = project.modality === "fullstack";
       if (project.modality !== "frontend") {
