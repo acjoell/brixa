@@ -23,7 +23,7 @@ Por decisión D-044, la Fase 6 (publicación) se ejecuta antes que la Fase 5 (se
 
 ## Consolidación v0.3.x
 
-**Objetivo de publicación [v0.4.0](DECISIONS.md#d-143--objetivo-de-publicación-de-la-consolidación).** La denominación v0.3.x identifica la etapa de trabajo posterior a v0.3.0. T-030, T-031 y el alcance funcional de Auth están cerrados. PWA opcional implementada con verificación focalizada. T-032 aceptada y T-033 implementada con verificación focalizada. Quedan la aceptación de T-033 y las comprobaciones de cierre. La versión del paquete se actualizará al preparar la publicación.
+**Objetivo de publicación [v0.4.0](DECISIONS.md#d-143--objetivo-de-publicación-de-la-consolidación).** La denominación v0.3.x identifica la etapa de trabajo posterior a v0.3.0. T-030, T-031 y el alcance funcional de Auth están cerrados. T-032 y T-033 aceptadas definitivamente. Desarrollo funcional cerrado. [Acreditación local y límites](../../docs/acreditacion-v040.md). La versión del paquete se actualizará al preparar la publicación.
 
 **Dirección aprobada tras INV-09 e INV-10 (D-128 a D-133).** v0.3.0 está publicada en GitHub. La etapa busca reducir el trabajo de crear y mantener aplicaciones reales. La estabilidad y la experiencia de desarrollo (DX) son prioritarias desde el primer incremento. Los grupos son orientativos y pueden combinarse con aprobación. Las mejoras independientes del frontend pueden avanzar sin esperar a todas las extensiones de Auth. D-017 rige cada release según su alcance, sin versiones individuales ni plazos prefijados.
 
@@ -46,12 +46,12 @@ Aplicar [el alcance actualizado de D-111](TASKS_POST_MVP.md#extensiones-futuras-
 
 ### 4. PWA opcional · T-032
 
-Cierre funcional aceptado según D-144 con [verificación focalizada y límites](../../docs/t032.md). La instalación física y la acreditación integral siguen pendientes.
+Cierre funcional aceptado según D-144 con [verificación focalizada y límites](../../docs/t032.md). La instalación física sigue pendiente. Las variantes con PWA continúan como experimentales.
 La investigación de almacenamiento de archivos e imágenes y las passkeys (T-025) quedan pospuestas fuera de v0.3.x. Ninguna condiciona el cierre.
 
 ### 5. Estabilidad, experiencia de desarrollo y distribución
 
-T-033 implementada según D-145. [Ejercicio de DX e inventario previo a la acreditación](../../docs/t033.md). El cierre funcional de esta intervención no acredita las nuevas variantes.
+T-033 completada y aceptada según D-145. [Ejercicio de DX e inventario previo a la acreditación](../../docs/t033.md). El cierre funcional de esta intervención no acredita las nuevas variantes.
 
 Resolver pendientes relevantes de T-020 y T-021 contrastando la evidencia más reciente. Revisar T-013e cuando corresponda. Mejorar preparación y documentación de desarrollo, extensión y despliegue. Conservar el inventario acreditado y verificar las nuevas combinaciones (D-053 y D-098). Mantener la revisión periódica de dependencias e imágenes. Revisar criterios de cierre y publicación. Reanudar T-015 al resolverse el bloqueo externo de npm.
 

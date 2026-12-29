@@ -83,7 +83,7 @@ En v0.3.x, **aprobado** indica qué se autorizó, **implementado** exige código
 | T-030 | COMPLETADA | A–D e incrementos ①–③ aceptados dentro del alcance verificado |
 | T-031 | COMPLETADA | T-029 completada. Independiente de las extensiones de Auth |
 | T-032 | COMPLETADA | Cierre funcional aceptado con límites de acreditación |
-| T-033 | EN PROGRESO | Estabilidad y DX implementadas y verificadas. Pendiente aceptación de cierre |
+| T-033 | COMPLETADA | Cierre definitivo de estabilidad y DX aceptado. [Acreditación de v0.4.0](../../docs/acreditacion-v040.md) |
 
 **Prioridad vigente tras v0.3.0 (D-128 a D-133).** Consolidación y validación con productos reales antes de multitenancy. T-014c y T-014d quedan diferidas por prioridad. Se mantienen los estados técnicos y dependencias de la tabla. T-030 fue aceptada por el responsable. El [roadmap](ROADMAP.md#consolidación-v03x) agrupa el alcance y los criterios de cierre.
 
@@ -1124,11 +1124,15 @@ Se comprobaron ambos órdenes frente a logout y retirada de permiso, identidad, 
 
 ### T-032 — PWA opcional
 
-**Estado:** COMPLETADA. Cierre funcional aceptado definitivamente. [INV-13 y evidencia](../../docs/t032.md) según D-144. Chromium con HTTPS local, comprobación técnica de instalación, reintento, actualización, limpieza selectiva, sesión vigente, logout, caducidad y revocación. Omisión comprobada al desactivar PWA. Pendiente la acreditación final, incluidos dispositivos físicos. Se mantiene el cierre definitivo de Auth y las limitaciones de §7.
+**Estado:** COMPLETADA. Cierre funcional aceptado definitivamente. [INV-13 y evidencia](../../docs/t032.md) según D-144. Chromium con HTTPS local, comprobación técnica de instalación, reintento, actualización, limpieza selectiva, sesión vigente, logout, caducidad y revocación. Omisión comprobada al desactivar PWA. Ver [acreditación local](../../docs/acreditacion-v040.md). Pendientes dispositivos físicos. Se mantiene el cierre definitivo de Auth y las limitaciones de §7.
 
 ### T-033 — Estabilidad y experiencia de desarrollo
 
-**Estado:** EN PROGRESO. Alcance autorizado, implementación y validación focalizada completadas. Pendiente aceptación del responsable. [Hallazgos, ejercicio desechable e inventario de acreditación](../../docs/t033.md). D-145 corrige la referencia anterior de esta numeración. Se conserva el alcance aplazado de D-133.
+**Estado:** COMPLETADA. El responsable aceptó definitivamente T-033 y cerró el desarrollo funcional de v0.4.0. [Hallazgos, ejercicio desechable e inventario de acreditación](../../docs/t033.md). D-145 corrige la referencia anterior de esta numeración. Se conserva el alcance aplazado de D-133.
+
+### Acreditación de v0.4.0
+
+[Resultados, incidencias y límites](../../docs/acreditacion-v040.md). Se conserva el inventario de D-053 y D-127. La evidencia actual complementa los registros históricos de §7, incluidos el pegado nativo TOTP, la recuperación con respaldo y segundo QR por software, Firefox de escritorio y el recorrido Docker con y sin lockfiles. T-015 sigue bloqueada para npm. Sin avance de versión ni publicación.
 
 ### Investigación aplazada — Archivos e imágenes
 

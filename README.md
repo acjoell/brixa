@@ -109,7 +109,7 @@ Desde la raíz del proyecto generado, `npm run setup` prepara el entorno, instal
 
 ![Asistente de Brixa aprovisionando PostgreSQL en Docker y verificando la salud de la aplicación por HTTPS](docs/assets/setup-docker.gif)
 
-- **Dependencias.** Docker las instala dentro de las imágenes. Instálalas también en el host si las necesitas para el editor, las pruebas o para generar las primeras migraciones de un esquema nuevo.
+- **Dependencias.** Antes del primer setup o build puedes ejecutar `npm install --package-lock-only` en cada aplicación (en Fullstack, en `backend/` y `frontend/`). Versiona los lockfiles para que Docker use `npm ci`. Sin ellos, `npm install` resuelve las dependencias dentro de cada imagen y las transitivas pueden variar. Para el editor, pruebas o nuevas migraciones, instala también las dependencias en el host.
 - **PostgreSQL.** El asistente puede aprovisionar una instancia local dedicada y nueva. El aprovisionamiento de una instancia externa queda a cargo del operador.
 - **HTTPS local.** Es obligatorio para Fullstack con Auth y Docker. El asistente admite certificados existentes o puede emitirlos con `mkcert` y una CA local existente. El operador prepara el acceso de Nginx a la clave y configura la confianza de la CA.
 - **Entornos.** La preparación interactiva con Docker se acreditó en Linux con daemon local. En macOS y Windows se mantiene el procedimiento manual. Rootless, `userns-remap` y Docker Desktop requieren comprobar por separado los permisos y el mapeo de identidades.
@@ -153,7 +153,7 @@ Consulta la [arquitectura del generador](.agents/rules/ARCHITECTURE.md) y los [c
 
 ## Calidad y compatibilidad
 
-Consulta el [ejercicio de estabilidad y preparación de v0.4.0](docs/t033.md) para distinguir los recorridos comprobados de las variantes acreditadas.
+Consulta la [acreditación local de v0.4.0](docs/acreditacion-v040.md) y el [ejercicio de estabilidad](docs/t033.md) para distinguir los recorridos comprobados de las variantes acreditadas.
 
 |     Ubuntu      |      macOS      |            Windows             |
 | :-------------: | :-------------: | :----------------------------: |
@@ -174,7 +174,7 @@ El CLI identifica como **experimentales** las combinaciones que carecen de acred
 
 - **Implementado** · Generador interactivo, Frontend, Backend y Fullstack, persistencia y migraciones, Docker y preparación asistida, Auth de backend, vistas de Auth, API y panel de administración de usuarios, roles, permisos y delegación.
 - **Hito v0.3.0** · [Administración RBAC de aplicación](https://github.com/acjoell/brixa/releases/tag/v0.3.0).
-- **Prioridad actual** · Priorizar estabilidad y experiencia de desarrollo al consolidar la extensibilidad, el frontend y Auth con productos reales. Multitenancy en PostgreSQL y su integración con RBAC quedan pospuestas hasta que exista una necesidad justificada y se apruebe retomarlas.
+- **Prioridad actual** · Preparar v0.4.0 tras el cierre funcional de la consolidación y la revisión de la evidencia de publicación. Multitenancy en PostgreSQL y su integración con RBAC quedan pospuestas hasta que exista una necesidad justificada y se apruebe retomarlas.
 
 Consulta el [roadmap](.agents/rules/ROADMAP.md) y el [seguimiento posterior al MVP](.agents/rules/TASKS_POST_MVP.md).
 
