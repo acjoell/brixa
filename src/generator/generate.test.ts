@@ -2952,6 +2952,15 @@ describe("documentación por variante", () => {
     const docs = await Promise.all(
       markdown.map(async (file) => {
         const content = await fs.readFile(path.join(dest, file), "utf8");
+        if (file === "README.md") {
+          expect(content.includes("npm install --package-lock-only")).toBe("docker" in options);
+          if ("docker" in options) {
+            expect(content).toContain(
+              options.modality === "fullstack" ? "en `backend/` y en `frontend/`" : "en la raíz",
+            );
+            expect(content).toContain("Docker usa `npm ci`");
+          }
+        }
         const parseMarkdown = parsers.markdown.parse;
         const ast: unknown = await parseMarkdown(
           content,

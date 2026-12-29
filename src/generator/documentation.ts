@@ -141,6 +141,11 @@ export async function writeProjectDocs(options: UserOptions): Promise<void> {
     options.google
       ? "Configura un cliente web de Google y un proxy HTTPS antes de iniciar Auth. Consulta [Google](docs/authentication.md#google). El principal conserva el acceso local. Iniciar sesión nunca crea usuarios."
       : "",
+    docker
+      ? "Para fijar dependencias antes del primer setup o build, ejecuta `npm install --package-lock-only` " +
+          (full ? "en `backend/` y en `frontend/`" : "en la raíz") +
+          " y versiona cada `package-lock.json`. Docker usa `npm ci` cuando existe. Sin ese archivo ejecuta `npm install` dentro de la imagen, sin guardar la resolución en el host. Los builds posteriores pueden obtener versiones transitivas diferentes."
+      : "",
     "Desde la raíz, ejecuta " +
       code("npm run setup") +
       ". En Linux es la vía recomendada. En macOS y Windows la automatización completa no está acreditada." +

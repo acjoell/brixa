@@ -3235,6 +3235,11 @@ export function nextStepsMessage(
     "",
     `✔ Proyecto creado en: ${outputDir}`,
     changeDirectory,
+    ...(docker
+      ? [
+          "  Para fijar las dependencias de Docker antes del setup, consulta el inicio rápido del README.md.",
+        ]
+      : []),
     "  npm run setup  # Preparación opcional",
     "  Consulta el README.md generado para la preparación manual, los comandos de desarrollo y las guías.",
     experimentalWarning,
