@@ -36,17 +36,21 @@ const roleOperations = new Map([
 const publicRoutes = [
   "GET /health",
   "POST /auth/login",
+  "POST /auth/recovery/validate",
+  "POST /auth/recovery/complete",
   "POST /auth/activate",
   "POST /auth/activate/validate",
 ];
 const personal = [
   "GET /auth/session",
+  "GET /auth/recovery/status",
   "POST /auth/session/renew",
   "POST /auth/logout",
   "POST /auth/password",
 ];
 // La autorización de estas rutas se revalida dentro de la escritura.
 const managed = new Map([
+  ["POST /auth/recovery/issue", "issue"],
   ["POST /auth/users/disable", "disableUser"],
   ["POST /auth/users/reactivate", "reactivateUser"],
   ["POST /auth/register", "registerAccount"],
@@ -169,7 +173,10 @@ for (const language of ["ts", "js"]) {
             );
             expect(registration).toMatch(/if \(!session\) return;|if \(session\) res\.json/);
           }
-          if (managed.has(key))
+          if (key === "POST /auth/recovery/issue") {
+            expect(registration).toMatch(/recovery\.issue\(\s*session\.userId,\s*session\.token,/);
+            expect(registration).toContain("if (!result) return res.sendStatus(403)");
+          } else if (managed.has(key))
             expect(registration).toContain("activation.managed." + managed.get(key) + "(");
         }
         visit(source);

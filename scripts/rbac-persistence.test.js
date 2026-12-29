@@ -21,6 +21,7 @@ it.each(["postgres", "sqlite"])(
         expect(await file("ordinary", name)).not.toMatch(/rbac|@@INSERT:/i);
       const journal = "drizzle/meta/_journal.json";
       const previous = JSON.parse(await file("ordinary", journal));
+      expect(previous.entries.pop()).toMatchObject({ idx: 12, tag: "0012_managed_recovery" });
       expect(previous.entries.pop()).toMatchObject({ idx: 11, tag: "0011_business_audit" });
       for (const language of ["ts", "js"]) {
         const apiDocs = language === "ts";
@@ -34,6 +35,7 @@ it.each(["postgres", "sqlite"])(
           }),
         ).toEqual({ ok: true });
         const history = JSON.parse(await file(language, journal));
+        expect(history.entries.pop()).toMatchObject({ idx: 17, tag: "0017_managed_recovery" });
         expect(history.entries.pop()).toMatchObject({ idx: 16, tag: "0016_business_audit" });
         expect(history.entries.slice(0, -5)).toEqual(previous.entries);
         expect(history.entries.at(-5)).toMatchObject({ idx: 11, tag: "0011_rbac" });
@@ -48,6 +50,7 @@ it.each(["postgres", "sqlite"])(
         }
         const json = async (n) =>
           JSON.parse(await file(language, "drizzle/meta/" + n + "_snapshot.json"));
+        expect((await json("0017")).prevId).toBe((await json("0016")).id);
         expect((await json("0016")).prevId).toBe((await json("0015")).id);
         expect((await json("0015")).prevId).toBe((await json("0014")).id);
         expect((await json("0014")).prevId).toBe((await json("0013")).id);
@@ -84,6 +87,7 @@ it.each(["postgres", "sqlite"])(
           db.exec(await file("ts", "drizzle/0014_user_status.sql"));
           db.exec(await file("ts", "drizzle/0015_local_account.sql"));
           db.exec(await file("ts", "drizzle/0016_business_audit.sql"));
+          db.exec(await file("ts", "drizzle/0017_managed_recovery.sql"));
           expect(() =>
             db.exec(
               "INSERT INTO audit_log_system(id,event,resource_id,request_id,created_at) VALUES('bad','logout','fake','req',1)",
@@ -110,7 +114,7 @@ it.each(["postgres", "sqlite"])(
             other = randomUUID();
           for (const user of [holder, other])
             db.prepare(
-              "INSERT INTO users(id,canonical_identifier,status,created_at,updated_at) VALUES(?,?,'active',1,1)",
+              "INSERT INTO users(id,canonical_identifier,status,password_hash,created_at,updated_at) VALUES(?,?,'active','fixture',1,1)",
             ).run(user, user);
           const role = db.prepare("INSERT INTO rbac_roles VALUES (?,?,?)");
           role.run(principal, "Principal", 1);

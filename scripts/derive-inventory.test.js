@@ -16,21 +16,30 @@ beforeEach(async () => {
 });
 afterEach(async () => fs.rm(directory, { recursive: true, force: true }));
 
-it("restaura exactamente todos los pares y fragmentos desde sus fuentes y es idempotente", async () => {
+async function snapshotInventory(remove) {
   const snapshot = new Map();
   for (const [base, count] of [
     ["backend-express-js", 9],
     ["frontend-react-js", 7],
     ["database-sqlite/js", 7],
     ["api-docs/js", 7],
-    ["auth/js", 51],
+    ["auth/js", 52],
+    ["google/js", 4],
+    ["google-postgres/js", 1],
+    ["google-sqlite/js", 1],
+    ["google-registration/js", 1],
+    ["google-ui/js", 2],
+    ["totp/js", 5],
+    ["totp-postgres/js", 1],
+    ["totp-sqlite/js", 1],
+    ["totp-ui/js", 1],
     ["rbac/js", 22],
     ["rbac-postgres/js", 8],
-    ["rbac-sqlite/js", 9],
+    ["rbac-sqlite/js", 8],
     ["auth-postgres/js", 9],
-    ["auth-sqlite/js", 19],
+    ["auth-sqlite/js", 20],
     ["i18n/js", 3],
-    ["auth-ui/js", 18],
+    ["auth-ui/js", 19],
     ["admin-ui/js", 12],
     ["database-postgres/js", 6],
   ]) {
@@ -43,14 +52,24 @@ it("restaura exactamente todos los pares y fragmentos desde sus fuentes y es ide
     for (const name of files) {
       const relative = path.join(base, name);
       snapshot.set(relative, await read(relative));
-      await fs.unlink(file(relative));
+      if (remove) await fs.unlink(file(relative));
     }
   }
   const prepaint = "frontend-react-ts/public/theme-init.js";
   snapshot.set(prepaint, await read(prepaint));
-  await fs.unlink(file(prepaint));
+  if (remove) await fs.unlink(file(prepaint));
+  return snapshot;
+}
+
+it("restaura exactamente todos los pares y fragmentos desde sus fuentes", async () => {
+  const snapshot = await snapshotInventory(true);
   await expect(syncTemplates(directory)).rejects.toThrow("desincronizado");
   await syncTemplates(directory, true);
+  for (const [relative, expected] of snapshot) expect(await read(relative)).toBe(expected);
+}, 20_000);
+
+it("la derivación de un inventario sincronizado es idempotente", async () => {
+  const snapshot = await snapshotInventory(false);
   await syncTemplates(directory, true);
   await syncTemplates(directory);
   for (const [relative, expected] of snapshot) expect(await read(relative)).toBe(expected);

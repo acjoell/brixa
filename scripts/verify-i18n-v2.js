@@ -22,7 +22,17 @@ const interactionOnly = new Set([
   "auth.stay",
   "auth.passwordRejected",
   "auth.changeUnknown",
+  "auth.passwordEnabled",
+  "auth.deliver",
+  "auth.dismissRecovery",
+  "auth.issueFailed",
+  "auth.copyRecovery",
+  "auth.copyDone",
+  "auth.copyManual",
 ]);
+
+// A y B no incluyen el proveedor externo ni el acceso exclusivo por Google.
+const providerOnly = new Set(["auth.passwordDisabled", "auth.principalIntro", "auth.adminAccess"]);
 
 const [frontendDir, language] = process.argv.slice(2);
 if (!frontendDir || !language) {
@@ -91,6 +101,9 @@ try {
     const { SessionContext } = await vite.ssrLoadModule(
       `/src/features/auth/sessionContext.${codeExt}`,
     );
+    const { RecoveryIssue } = await vite.ssrLoadModule(
+      `/src/features/auth/RecoveryIssue.${appExt}`,
+    );
     const { ActivationForm, LoginForm } = await vite.ssrLoadModule(
       `/src/features/auth/AuthForms.${appExt}`,
     );
@@ -102,6 +115,7 @@ try {
       ["/login", { status: "error", failure: { kind: "http", status: 429 } }],
       ["/login", { status: "error", failure: { kind: "http", status: 503 } }],
       ["/login", { status: "error", failure: { kind: "communication" } }],
+      ["/app/account", { status: "authenticated", identity: { userId: "v2-fixture" } }],
       ["/app/password", { status: "authenticated", identity: { userId: "v2-fixture" } }],
       ["/app", checking],
       ["/app", { status: "unauthenticated" }],
@@ -126,7 +140,22 @@ try {
           ),
     );
     views.push(
+      () => React.createElement(RecoveryIssue),
+      () =>
+        React.createElement(ActivationForm, {
+          alternative: React.createElement("button"),
+          onSubmit() {},
+          passwordPolicy,
+        }),
+      () =>
+        React.createElement(ActivationForm, {
+          recovery: true,
+          feedback: "activationUnconfirmed",
+          onSubmit() {},
+          passwordPolicy,
+        }),
       ...[
+        "recovered",
         "loginRejected",
         "loginSessionMissing",
         "loginHttpRejected",
@@ -198,16 +227,24 @@ try {
       throw new Error("[V2 SSR es] No se renderizó el nombre del proyecto");
     }
 
+    // El separador "or" también aparece dentro de palabras como "error".
+    const containsText = (key, value) =>
+      key === "auth.methodOr" ? html.includes(`>${value}<`) : visible.includes(value);
     for (const { key, val } of leaves) {
       const cleaned = cleanVal(val);
-      const present = visible.includes(cleaned) || html.includes(`aria-label="${cleaned}"`);
+      const present = containsText(key, cleaned) || html.includes(`aria-label="${cleaned}"`);
       const welcomeOnly =
-        hasAuth &&
-        !hasWelcome &&
-        (key.startsWith("home.") || key.startsWith("launchpad.") || key === "auth.workspaceAction");
+        hasAuth && !hasWelcome && (key.startsWith("home.") || key.startsWith("launchpad."));
       const privateOnly = hasAuth && hasWelcome && key === "auth.sessionTitle";
       const resourcesOnly = hasAuth && key === "nav.docs";
-      if (present === (welcomeOnly || privateOnly || resourcesOnly || interactionOnly.has(key))) {
+      if (
+        present ===
+        (welcomeOnly ||
+          privateOnly ||
+          resourcesOnly ||
+          interactionOnly.has(key) ||
+          providerOnly.has(key))
+      ) {
         throw new Error(
           `[V2 SSR ${locale}] Valor ${present ? "inesperado" : "ausente"} en HTML: "${cleaned}"`,
         );
@@ -227,7 +264,7 @@ try {
           (html.includes(`aria-label="${english}"`) ||
             (cleanVal(localized.val).startsWith(english)
               ? html.includes(`>${english}<`)
-              : visible.includes(english)))
+              : containsText(key, english)))
         ) {
           throw new Error(`[V2 SSR es] Valor inglés encontrado en HTML español: "${english}"`);
         }
