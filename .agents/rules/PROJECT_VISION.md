@@ -34,7 +34,7 @@ La herramienta debe ser accesible para desarrolladores que están aprendiendo, s
 
 ## 4. Experiencia de uso
 
-Durante v0.3.x la CLI mantiene un flujo interactivo único con preguntas condicionales, valores predeterminados razonables y un resumen antes de generar. El usuario selecciona modalidad, lenguaje y capacidades compatibles. Solo se solicita configuración pertinente, sin repetir preguntas ni separar modos simple y avanzado (D-130).
+En v0.4.0 el CLI mantiene un flujo interactivo único con preguntas condicionales, valores predeterminados y pasos de arranque tras generar. El usuario selecciona modalidad, lenguaje y capacidades compatibles. Solo se solicita configuración pertinente, sin repetir preguntas ni separar modos simple y avanzado (D-130).
 
 
 ## 5. Tecnologías y capacidades potenciales

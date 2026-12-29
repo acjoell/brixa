@@ -16,7 +16,7 @@
 <p align="center">
   <a href="https://github.com/acjoell/brixa/actions/workflows/ci.yml"><img src="https://github.com/acjoell/brixa/actions/workflows/ci.yml/badge.svg?branch=main" alt="Estado del workflow CI en main"></a>
   <a href="https://github.com/acjoell/brixa/releases"><img src="https://img.shields.io/github/v/release/acjoell/brixa?include_prereleases&amp;sort=semver&amp;label=Versi%C3%B3n&amp;color=6945C6" alt="Última versión de Brixa en GitHub, incluidas las preliminares"></a>
-  <a href="package.json"><img src="https://img.shields.io/badge/Node.js-24%20%2F%2026-6945C6" alt="Node.js 24 y 26 verificados en CI"></a>
+  <a href="package.json"><img src="https://img.shields.io/badge/Node.js-24%20%2F%2026-6945C6" alt="Node.js 24 y 26 en la matriz de CI"></a>
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/Licencia-AGPL--3.0-6945C6" alt="Licencia AGPL-3.0"></a>
 </p>
 
@@ -40,7 +40,7 @@ Dedica tu tiempo a construir tu producto en vez de resolver una y otra vez los m
 
 ## Inicio rápido
 
-Necesitas Git, npm y Node.js **24.x o 26.0.0 en adelante**, según `engines` en [package.json](package.json). CI verifica Node.js **24 y 26**.
+Necesitas Git, npm y Node.js **24.x o 26.0.0 en adelante**, según `engines` en [package.json](package.json). La matriz de CI cubre Node.js **24 y 26**.
 
 ```bash
 git clone https://github.com/acjoell/brixa.git
@@ -67,7 +67,7 @@ npm run dev
 
 Para **Fullstack**, sigue el README generado. Sin Docker, arranca el backend y el frontend desde sus respectivas carpetas. Vite reenvía `/api` al backend en desarrollo. Con Docker, usa el recorrido de Compose indicado para tu composición.
 
-> Esta guía usa el código fuente de `main`. Consulta [GitHub Releases](https://github.com/acjoell/brixa/releases) y el [CHANGELOG.md](https://github.com/acjoell/brixa/blob/main/CHANGELOG.md) para conocer las versiones y sus cambios. Brixa todavía no está disponible oficialmente en npm.
+> Estos comandos usan la versión disponible en `main`. Comprueba la salida de `--version` antes de generar. Consulta [GitHub Releases](https://github.com/acjoell/brixa/releases) y el [CHANGELOG.md](https://github.com/acjoell/brixa/blob/main/CHANGELOG.md) para conocer las versiones y sus cambios. Brixa todavía no está disponible oficialmente en npm.
 
 ## Construye a tu manera
 
@@ -144,7 +144,7 @@ Las capturas muestran el frontend de una composición Fullstack con Auth, landin
 
 - **Sesiones y credenciales.** Auth emite sesiones opacas y revocables. El servidor almacena un resumen del token y comprueba la vigencia y la autorización en cada petición autenticada. Antes de que la sesión venza por inactividad, puedes renovarla sin superar el límite absoluto. Las contraseñas se procesan con Argon2id.
 - **Transporte.** Fullstack usa cookies y el frontend mantiene las credenciales fuera del almacenamiento de JavaScript. El backend independiente ofrece cookies o Bearer. Los recorridos con cookies incluyen protección CSRF.
-- **Operaciones sensibles.** Auth incorpora auditoría y controles de abuso específicos en operaciones como inicio de sesión y activación.
+- **Operaciones sensibles.** Auth limita abusos en el inicio de sesión y la activación. Las escrituras sensibles revalidan la sesión y la autoridad en la transacción. La guía de desarrollo muestra cómo extender la auditoría a recursos de negocio.
 - **Autorización.** El servidor comprueba cada operación. Puedes delegar la administración de un rol sin conceder sus permisos al administrador delegado. El gobierno de los roles administrativos queda reservado al principal.
 - **Persistencia.** PostgreSQL separa aprovisionamiento, migraciones (`table_owner`) y ejecución (`app_exec`). SQLite usa controles propios de una base en archivo, incluidos disparadores que protegen la auditoría frente a cambios y borrados. Su modelo de permisos es el del archivo.
 - **Operación.** El backend valida su configuración al arrancar. En un despliegue público, el operador configura HTTPS, origen y proxies confiables y gestiona los secretos según la guía generada.
@@ -174,7 +174,7 @@ El CLI identifica como **experimentales** las combinaciones que carecen de acred
 
 - **Implementado** · Generador interactivo, Frontend, Backend y Fullstack, persistencia y migraciones, Docker y preparación asistida, Auth de backend, vistas de Auth, API y panel de administración de usuarios, roles, permisos y delegación.
 - **Hito v0.3.0** · [Administración RBAC de aplicación](https://github.com/acjoell/brixa/releases/tag/v0.3.0).
-- **Prioridad actual** · Preparar v0.4.0 tras el cierre funcional de la consolidación y la revisión de la evidencia de publicación. Multitenancy en PostgreSQL y su integración con RBAC quedan pospuestas hasta que exista una necesidad justificada y se apruebe retomarlas.
+- **[Candidato v0.4.0](docs/release-v040.md)** · Modularidad, identidad, recuperación, MFA, PWA y mejoras de interfaz y desarrollo. Acreditación local aceptada con limitaciones. CI del candidato y publicación pendientes. Multitenancy en PostgreSQL y su integración con RBAC quedan pospuestas hasta que exista una necesidad justificada y se apruebe retomarlas.
 
 Consulta el [roadmap](.agents/rules/ROADMAP.md) y el [seguimiento posterior al MVP](.agents/rules/TASKS_POST_MVP.md).
 
@@ -183,7 +183,7 @@ Consulta el [roadmap](.agents/rules/ROADMAP.md) y el [seguimiento posterior al M
 - **Diseño y evolución** · [Arquitectura](.agents/rules/ARCHITECTURE.md), [decisiones técnicas](.agents/rules/DECISIONS.md) y [roadmap](.agents/rules/ROADMAP.md).
 - **Contribuciones** · [Guía de contribución](CONTRIBUTING.md) y [canal privado para reportar vulnerabilidades](SECURITY.md).
 
-Cada proyecto generado incluye su propio README y una guía de desarrollo. Las composiciones con backend añaden una guía de despliegue y las que incorporan Auth incluyen su guía de autenticación.
+Para empezar a programar, abre el README generado y `docs/development.md`. Allí encontrarás dónde añadir módulos, rutas, servicios, esquemas, funcionalidades de interfaz y pruebas según tu composición. Las composiciones con backend añaden una guía de despliegue y las que incorporan Auth incluyen su guía de autenticación.
 
 <details>
 <summary>Desarrollo y verificación de Brixa</summary>

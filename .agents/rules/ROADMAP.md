@@ -23,7 +23,7 @@ Por decisión D-044, la Fase 6 (publicación) se ejecuta antes que la Fase 5 (se
 
 ## Consolidación v0.3.x
 
-**Objetivo de publicación [v0.4.0](DECISIONS.md#d-143--objetivo-de-publicación-de-la-consolidación).** La denominación v0.3.x identifica la etapa de trabajo posterior a v0.3.0. T-030, T-031 y el alcance funcional de Auth están cerrados. T-032 y T-033 aceptadas definitivamente. Desarrollo funcional cerrado. [Acreditación local y límites](../../docs/acreditacion-v040.md). La versión del paquete se actualizará al preparar la publicación.
+**Objetivo de publicación [v0.4.0](DECISIONS.md#d-143--objetivo-de-publicación-de-la-consolidación).** La denominación v0.3.x identifica la etapa de trabajo posterior a v0.3.0. T-030, T-031 y el alcance funcional de Auth están cerrados. T-032 y T-033 aceptadas definitivamente. Desarrollo funcional cerrado. [Acreditación local y límites](../../docs/acreditacion-v040.md). Dictamen GO CON LIMITACIONES aceptado. [Candidato local 0.4.0](../../docs/release-v040.md) pendiente de CI multiplataforma y publicación. T-015 afecta solo a npm.
 
 **Dirección aprobada tras INV-09 e INV-10 (D-128 a D-133).** v0.3.0 está publicada en GitHub. La etapa busca reducir el trabajo de crear y mantener aplicaciones reales. La estabilidad y la experiencia de desarrollo (DX) son prioritarias desde el primer incremento. Los grupos son orientativos y pueden combinarse con aprobación. Las mejoras independientes del frontend pueden avanzar sin esperar a todas las extensiones de Auth. D-017 rige cada release según su alcance, sin versiones individuales ni plazos prefijados.
 

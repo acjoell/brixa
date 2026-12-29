@@ -1,5 +1,21 @@
 # Changelog de Brixa
 
+## v0.4.0 — Consolidación modular, identidad y experiencia de desarrollo
+
+### Aplicaciones generadas
+
+- **Extensión modular.** La guía de desarrollo explica cómo incorporar lógica de negocio, rutas, servicios, esquemas, permisos y pruebas. El frontend comparte transporte HTTP y compone la navegación fuera de Auth.
+- **Identidad y acceso.** Fullstack con Auth permite elegir contraseña, Google mediante OpenID Connect o ambos. La vinculación es explícita. El registro público con Google requiere portada pública y confirmación del usuario. El alta inicia sesión sin permisos iniciales. El principal conserva su contraseña local.
+- **Cuenta y recuperación.** Inicio de sesión y registro separados. Desde Account settings se gestionan los métodos de acceso y el segundo factor TOTP opcional, con QR local, clave manual y códigos de respaldo. La recuperación administrada revoca sesiones y conserva la identidad y los permisos.
+- **Interfaz.** Mejoras de adaptación a pantallas pequeñas, foco, contraste y navegación. Una portada pública con origen HTTPS configurado incorpora URL canónica, Open Graph y sitemap. Sin ese origen o en aplicaciones privadas se indica que no se indexe.
+- **PWA opcional.** Frontend y Fullstack pueden incorporar manifest, iconos locales y service worker de producción. La caché se limita a la pantalla genérica sin conexión y sus recursos públicos. Las actualizaciones respetan las ventanas abiertas.
+
+### Seguridad, herramientas y compatibilidad
+
+- Las escrituras sensibles revalidan sesión y autoridad dentro de la transacción. La auditoría permite registrar recursos de negocio. Se corrigieron inserciones con permisos por columna en PostgreSQL y la verificación de rutas y parámetros OpenAPI.
+- El CLI valida el nombre y destino, compone en una carpeta temporal y mejora las instrucciones de setup, TLS y lockfiles. Prettier pasa a ser dependencia de ejecución para entregar el backend Auth formateado. Se aislaron los proyectos Compose de prueba y se corrigieron las pruebas de migraciones RBAC.
+- **Adopción desde v0.3.0.** Los cambios se aplican a proyectos nuevos. No se actualizan aplicaciones existentes. Revisa los nuevos requisitos de configuración y migración antes de trasladar cambios. Se mantienen los requisitos de Node.js y el [inventario acreditado](src/verified-variants.ts). Consulta las [notas y límites de v0.4.0](docs/release-v040.md).
+
 ## v0.3.0 — Administración RBAC de aplicación
 
 ### Aplicaciones generadas

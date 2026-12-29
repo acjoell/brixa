@@ -1,6 +1,6 @@
 # Acreditación local para v0.4.0
 
-28 y 29 de diciembre de 2026 · Linux x64 · partida `42ed9bc`, último cambio de código `9cefe79` · desarrollo funcional cerrado por el responsable, incluida T-033. El manifiesto sigue en 0.3.0 conforme a D-143. Este informe distingue la comprobación local del candidato de la CI remota y de la autorización para publicar.
+28 y 29 de diciembre de 2026 · Linux x64 · partida `42ed9bc`, último cambio de código `9cefe79` · desarrollo funcional cerrado por el responsable, incluida T-033. Durante las pruebas el manifiesto seguía en 0.3.0 conforme a D-143. Este informe distingue la comprobación local del candidato de la CI remota y de la autorización para publicar.
 
 ## Alcance y trazabilidad
 
@@ -57,4 +57,4 @@ Los cambios de acreditación se limitan al formato, instrucciones, pruebas gener
 
 ## Dictamen
 
-**GO CON LIMITACIONES para preparar v0.4.0.** No quedaron P0 ni P1 del producto abiertos en el alcance verificado. Se completaron los alcances de generación y seguridad por partes, sin atribuir un PASS continuo a `verify:all`. Conservar los límites experimentales y comprobar la CI multiplataforma sobre el candidato que se autorice. La publicación en npm sigue bloqueada por T-015, independientemente de la preparación técnica. La versión, el changelog de lanzamiento y cualquier distribución requieren una intervención posterior.
+**GO CON LIMITACIONES para preparar v0.4.0.** No quedaron P0 ni P1 del producto abiertos en el alcance verificado. Se completaron los alcances de generación y seguridad por partes, sin atribuir un PASS continuo a `verify:all`. Conservar los límites experimentales y comprobar la CI multiplataforma sobre el candidato que se autorice. La publicación en npm sigue bloqueada por T-015, independientemente de la preparación técnica. El responsable aceptó formalmente el dictamen y autorizó preparar el [candidato 0.4.0](release-v040.md) y el changelog. La publicación sigue pendiente. Esta evaluación interna no constituye una auditoría independiente de seguridad.

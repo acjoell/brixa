@@ -77,7 +77,7 @@ En v0.3.x, **aprobado** indica qué se autorizó, **implementado** exige código
 | T-014d | BLOQUEADA | T-014b1, T-014c |
 | INV-09 e INV-10 | COMPLETADAS | Revisión de v0.3.0 y comparación con Better Auth 1.7.31 |
 | T-024 | COMPLETADA | Identidad y vinculación aceptadas (D-136). Evidencia focalizada en §7 |
-| T-025 | COMPLETADA | Aceptado el alcance inicial (D-137). Prueba real focalizada con límites y acreditación integral pendiente (§7) |
+| T-025 | COMPLETADA | Aceptado el alcance inicial (D-137). Prueba real focalizada con límites (§7). Las variantes Google siguen siendo experimentales |
 | T-026 y T-027 | COMPLETADAS | Aceptación definitiva. Verificación focalizada y límites en §7 |
 | T-028 | COMPLETADA | Cierre funcional aceptado. Alcance y límites en §7 |
 | T-030 | COMPLETADA | A–D e incrementos ①–③ aceptados dentro del alcance verificado |
@@ -1132,7 +1132,7 @@ Se comprobaron ambos órdenes frente a logout y retirada de permiso, identidad, 
 
 ### Acreditación de v0.4.0
 
-[Resultados, incidencias y límites](../../docs/acreditacion-v040.md). Se conserva el inventario de D-053 y D-127. La evidencia actual complementa los registros históricos de §7, incluidos el pegado nativo TOTP, la recuperación con respaldo y segundo QR por software, Firefox de escritorio y el recorrido Docker con y sin lockfiles. T-015 sigue bloqueada para npm. Sin avance de versión ni publicación.
+[Resultados, incidencias y límites](../../docs/acreditacion-v040.md). Se conserva el inventario de D-053 y D-127. La evidencia actual complementa los registros históricos de §7, incluidos el pegado nativo TOTP, la recuperación con respaldo y segundo QR por software, Firefox de escritorio y el recorrido Docker con y sin lockfiles. T-015 sigue bloqueada para npm. El responsable aceptó el dictamen GO CON LIMITACIONES y el cierre de T-024 a T-028 y T-030 a T-033. [Candidato local 0.4.0](../../docs/release-v040.md) pendiente de CI y publicación. Multitenancy sigue pospuesto sin versión asignada.
 
 ### Investigación aplazada — Archivos e imágenes
 
