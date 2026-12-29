@@ -112,7 +112,11 @@ async function verifySecurityVariant(variant, step, total, pgContext) {
   const tmpBase = fs.mkdtempSync(
     path.join(tmpRoot, `brixa-verify-security-${label.replace(/\+/g, "-")}-`),
   );
-  const projectDir = path.join(tmpBase, "test-project");
+  // Compose deriva el nombre de imágenes, redes y volúmenes de la carpeta.
+  const projectDir = path.join(
+    tmpBase,
+    docker ? path.basename(tmpBase).toLowerCase() : "test-project",
+  );
 
   try {
     // 1. Generar proyecto

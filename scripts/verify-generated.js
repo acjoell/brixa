@@ -1145,9 +1145,9 @@ export const testItems = sqliteTable("test_items", {
         console.log("✔ Tabla 'test_items' confirmada en SQLite vía Docker");
       }
     } finally {
-      console.log("\nLimpiando recursos Docker (docker compose down -v)...");
+      console.log("\nLimpiando recursos Docker (docker compose down -v --rmi local)...");
       try {
-        execFileSync("docker", ["compose", "down", "-v"], {
+        execFileSync("docker", ["compose", "down", "-v", "--rmi", "local"], {
           cwd: projectDir,
           env: verificationEnv(),
           stdio: "inherit",
@@ -1331,9 +1331,9 @@ export const testItems = sqliteTable("test_items", {
       console.log("✔ Tabla 'test_items' confirmada en SQLite vía Docker");
     }
   } finally {
-    console.log("\nLimpiando recursos Docker (docker compose down -v)...");
+    console.log("\nLimpiando recursos Docker (docker compose down -v --rmi local)...");
     try {
-      execFileSync("docker", ["compose", "down", "-v"], {
+      execFileSync("docker", ["compose", "down", "-v", "--rmi", "local"], {
         cwd: projectDir,
         env: verificationEnv(),
         stdio: "inherit",
@@ -1389,7 +1389,11 @@ async function verifyVariant(variant, step, total, pgContext) {
 
   const tmpRoot = fs.realpathSync.native(os.tmpdir());
   const tmpBase = fs.mkdtempSync(path.join(tmpRoot, `brixa-verify-${label.replace(/\+/g, "-")}-`));
-  const projectDir = path.join(tmpBase, "test-project");
+  // Compose deriva el nombre de imágenes, redes y volúmenes de la carpeta.
+  const projectDir = path.join(
+    tmpBase,
+    docker ? path.basename(tmpBase).toLowerCase() : "test-project",
+  );
 
   let postgres;
   try {
