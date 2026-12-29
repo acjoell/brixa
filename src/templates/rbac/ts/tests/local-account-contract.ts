@@ -34,6 +34,7 @@ export async function checkLocalAccounts(
   writer: ActivationDatabase,
   wrap: (gate: ReturnType<typeof holdWrite>["gate"]) => ActivationDatabase,
   migrate: (folder: string) => Promise<void>,
+  seedAudit: () => Promise<void>,
   fail: (table: "users" | "sessions" | "audit_log_system" | null) => Promise<void>,
   whileLocked: (operation: () => Promise<boolean>, userId: string) => Promise<void>,
 ) {
@@ -48,6 +49,16 @@ export async function checkLocalAccounts(
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
+  // El esquema de 0014 aún no tiene resource_id. Usar solo las columnas históricas.
+  await seedAudit();
+  const { id, event, actorId, requestId, createdAt } = auditLogSystem;
+  const historical = () =>
+    db.select({ id, event, actorId, requestId, createdAt }).from(auditLogSystem);
+  const history = await historical();
+  assert.equal(history.length, 1);
+  await migrate("drizzle");
+  await migrate("drizzle");
+  assert.deepEqual(await historical(), history);
   await synchronizeCatalog(db);
   const previous = "previous test credential",
     next = "replacement test credential";
@@ -56,10 +67,6 @@ export async function checkLocalAccounts(
     password: previous,
   });
   const audit = () => db.select().from(auditLogSystem).orderBy(auditLogSystem.id);
-  const history = await audit();
-  await migrate("drizzle");
-  await migrate("drizzle");
-  assert.deepEqual(await audit(), history);
   const account = async (id: string) => (await db.select().from(users).where(eq(users.id, id)))[0];
   const hash = (await account(root)).passwordHash;
   const now = new Date();

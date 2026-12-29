@@ -5,7 +5,7 @@ import { setTimeout } from "node:timers/promises";
 import { expect, it } from "vitest";
 import { authDatabase, sqliteActivationDatabase } from "../src/db/activation-write.js";
 import { openSqlite } from "../src/db/sqlite-files.js";
-import { migrateFixture } from "./sqlite-fixture.js";
+import { migrateFixture, seedHistoricalAudit } from "./sqlite-fixture.js";
 import { checkLocalAccounts } from "./local-account-contract.js";
 
 it("Recuperación y correo locales sobre SQLite con contención", async () => {
@@ -25,6 +25,7 @@ it("Recuperación y correo locales sobre SQLite con contención", async () => {
         return { database: gate(database), close };
       },
       async (migrationsFolder) => migrateFixture(a, { migrationsFolder }),
+      async () => seedHistoricalAudit(a, "logout", null, "prior"),
       async (table) => {
         a.exec(
           table

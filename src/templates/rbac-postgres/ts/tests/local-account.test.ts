@@ -34,6 +34,11 @@ it.runIf(Boolean(url && password))(
         writer,
         (gate) => gate(writer),
         async (migrationsFolder) => migrate(db, { migrationsFolder }),
+        async () => {
+          await a.query(
+            "INSERT INTO audit_log_system(id,event,request_id,created_at) VALUES(gen_random_uuid(),'logout','prior',now())",
+          );
+        },
         async (table) => {
           if (table) {
             target = table;
